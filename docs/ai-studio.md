@@ -217,8 +217,9 @@ plan and build a **complete** game from one prompt with the builder's own operat
     - Play opens Level 1 with 3 lives;
     - running into snakes ends on Game Over, and Retry restores the lives;
     - the shop's Extra life is a test purchase that adds a life.
-  - **Cost against the limits.** A whole game costs more than the default per-account allowance of $1 a day, so with
-    SpawnKit AI it would stop partway. The owner decides the limit (`SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS` on the server, default $1).
+  - **Cost against the limits.** A whole game costs about $1.50. The per-account allowance was raised from $1 to $3 a
+    day (2026-11-29), so an account can build about two whole games a day with SpawnKit AI
+    (`SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS` on the server).
 
 ## AI-first builder (C13b)
 

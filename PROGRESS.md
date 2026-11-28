@@ -23,8 +23,8 @@
     Jungle Banana Run, and Revert brought back the blank game ([screenshots](docs/ai-studio.md#ai-first-builder-c13b)).
   - Gradle `spotlessCheck allJvmAndWebTests localNativeTests`, and the Toolchain `check ktlint`, `test -p jvm -p android`
     and `test -p mingwX64`, all pass. app/shared JVM: 129 tests.
-- **Still open from C13a.** The owner decides the per-account daily allowance: a whole game costs about $1.50 against
-  the $1 default.
+- **Allowance raised (2026-11-29).** The owner raised the per-account daily allowance from $1 to $3, so a whole game
+  (about $1.50) fits twice a day.
 - **Next.** C13c: emulator evidence of a live whole-game build with SpawnKit AI. Then C11c, C19 and C8.
 
 ## Previous checkpoint — C13a Game Architect (2026-11-24)

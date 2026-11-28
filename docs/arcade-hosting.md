@@ -36,7 +36,7 @@ names it loaded, builds the installed server and starts it.
 | `OPENAI_API_KEY` | unset | The owner's image model key for Character Forge (ADR-0013). Without it, `/api/ai/character` answers that Character Forge is not set up, and the builder hides "Character from photo…". |
 | `SPAWNKIT_IMAGE_MODEL` | `gpt-image-1-mini` | The OpenAI image model Character Forge uses. |
 | `SPAWNKIT_AI_MONTHLY_DOLLARS` | `20` | Everything the server may spend on AI in one calendar month (UTC). |
-| `SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS` | `1` | What one account may spend on AI in one UTC day. |
+| `SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS` | `3` | What one account may spend on AI in one UTC day: about two whole games from one prompt. |
 
 Secrets come only from the environment. The startup log prints the configuration without them.
 `GET /api/server` tells clients whether email sign-in and AI are available.
