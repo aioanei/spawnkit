@@ -1,9 +1,11 @@
 package dev.spawnkit.ai
 
+import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.editing.OperationResult
 import dev.spawnkit.editing.Parameter
 import dev.spawnkit.editing.Picked
 import dev.spawnkit.editing.Project
+import dev.spawnkit.editing.SceneDoc
 import dev.spawnkit.editing.StagedChanges
 import dev.spawnkit.editing.ToolDefinition
 import dev.spawnkit.editing.buildFromJson
@@ -23,6 +25,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.abs
 
 /** What a tool call did, so a session can react without parsing the text given to the model. */
 public sealed interface ToolOutcome {
@@ -340,11 +343,46 @@ public class AgentToolbox(
     private fun check(id: String): String {
         val world = staged.buildWorld(id)
         val scene = checkNotNull(staged.project.scene(id))
-        if (world.diagnostics.isEmpty()) return "No problems: every object's rules are ready to run."
-        return world.diagnostics.entries.joinToString("\n") { (objectId, problems) ->
-            "${scene.find(objectId)?.name ?: objectId}: " + problems.joinToString("; ") { it.message }
-        }
+        val rules =
+            if (world.diagnostics.isEmpty()) {
+                "No problems: every object's rules are ready to run."
+            } else {
+                world.diagnostics.entries.joinToString("\n") { (objectId, problems) ->
+                    "${scene.find(objectId)?.name ?: objectId}: " + problems.joinToString("; ") { it.message }
+                }
+            }
+        val outside = offScreen(scene)
+        if (outside.isEmpty()) return rules
+        return "$rules\nOff screen on a phone: ${outside.joinToString(", ")}. A phone held upright shows about x from " +
+            "-$PHONE_HALF_WIDTH to $PHONE_HALF_WIDTH and y from -$PHONE_HALF_HEIGHT to $PHONE_HALF_HEIGHT around the centre. " +
+            "Move them inside, or add a camera that follows the player for a bigger level."
     }
+
+    /**
+     * Objects players should see that a phone held upright does not show (C13c): drawn objects whose centre is outside
+     * the phone's view, in a scene without a camera. Spawn templates and their parts are left out, since they are only
+     * copied, and a background bigger than the view is fine because its centre is inside.
+     */
+    private fun offScreen(scene: SceneDoc): List<String> {
+        if (scene.objects.any { it.component(CAMERA) != null }) return emptyList()
+
+        fun ancestry(obj: ObjectDoc): List<ObjectDoc> = listOf(obj) + (obj.parent?.let(scene::find)?.let(::ancestry) ?: emptyList())
+
+        fun coordinate(
+            obj: ObjectDoc,
+            axis: String,
+        ): Double = (obj.component(TRANSFORM)?.values?.get(axis) as? Number)?.toDouble() ?: 0.0
+        return scene.objects
+            .filter { obj -> VISUALS.any { obj.component(it) != null } && ancestry(obj).none { it.component(TEMPLATE) != null } }
+            .mapNotNull { obj ->
+                val chain = ancestry(obj)
+                val x = chain.sumOf { coordinate(it, "x") }
+                val y = chain.sumOf { coordinate(it, "y") }
+                if (abs(x) > PHONE_HALF_WIDTH || abs(y) > PHONE_HALF_HEIGHT) "${obj.name} (at ${place(x)}, ${place(y)})" else null
+            }
+    }
+
+    private fun place(value: Double): String = if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
 
     private fun trace(input: JsonObject): ToolOutcome {
         val seconds = (input["seconds"] as? JsonPrimitive)?.doubleOrNull ?: 3.0
@@ -661,6 +699,14 @@ public class AgentToolbox(
             JsonObject(mapOf("type" to JsonPrimitive("string"), "description" to JsonPrimitive(description)))
 
         private const val MAX_TRACE_SECONDS = 120.0
+
+        /** Half of what a phone held upright shows, in world units, as the preset games are laid out (C13c). */
+        private const val PHONE_HALF_WIDTH = 4.5
+        private const val PHONE_HALF_HEIGHT = 4.5
+        private const val CAMERA = "graphics:camera"
+        private const val TRANSFORM = "graphics:transform"
+        private const val TEMPLATE = "gameplay:template"
+        private val VISUALS = listOf("graphics:shape", "graphics:text", "graphics:sprite")
         private const val REMOVE_SCENE = "remove_scene"
         private const val ALL = "all"
         private const val NO_FORGE =
