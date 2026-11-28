@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -77,6 +78,8 @@ fun Viewport(
     Box(
         modifier
             .fillMaxSize()
+            // Objects beyond the scene's edges are drawn only inside the canvas, never over the toolbar or panels (C13c).
+            .clipToBounds()
             .testTag("viewport")
             .semantics { contentDescription = "Scene" }
             .focusRequester(focus)
