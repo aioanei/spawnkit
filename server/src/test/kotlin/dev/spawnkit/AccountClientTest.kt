@@ -7,9 +7,12 @@ import dev.spawnkit.accounts.testDb
 import dev.spawnkit.accounts.testPasswords
 import dev.spawnkit.ai.AccountClient
 import dev.spawnkit.ai.AccountException
+import dev.spawnkit.ai.CloudProject
+import dev.spawnkit.ai.ProjectConflict
 import dev.spawnkit.editing.GamePackage
 import dev.spawnkit.editing.GamePackageCodec
 import dev.spawnkit.editing.Project
+import dev.spawnkit.editing.ProjectCodec
 import io.ktor.server.application.Application
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -39,12 +42,40 @@ class AccountClientTest {
                 playerFixture(),
                 owners = ArcadeOwners(accounts, OwnedGames(db)),
             )
+            syncRoutes(accounts, SyncedProjects(db))
         },
         block: suspend ApplicationTestBuilder.(AccountClient) -> Unit,
     ) = testApplication {
         application(module)
         block(AccountClient("", client))
     }
+
+    @Test
+    fun keepSaveConflictOpenAndDeleteGamesInTheAccount() =
+        server { api ->
+            api.register("ada@example.com", "correct horse", "Ada")
+            val token = api.verify("ada@example.com", mail.lastCode("ada@example.com")).token
+            val rocket = ProjectCodec.encode(Project.blank("Rocket Run"))
+            val moon = ProjectCodec.encode(Project.blank("Moon Run"))
+
+            val kept = api.createProject(token, rocket)
+            assertEquals(CloudProject(kept.id, "Rocket Run", 1, kept.updatedAt, rocket.length), kept)
+            val saved = api.saveProject(token, kept.id, 1, moon)
+            assertEquals(2, saved.revision)
+            assertEquals("Moon Run", saved.name)
+
+            val conflict = assertFailsWith<ProjectConflict> { api.saveProject(token, kept.id, 1, rocket) }
+            assertEquals(409, conflict.status)
+            assertEquals(saved, conflict.current, "the newer copy, so the builder can keep both")
+            assertContains(conflict.message.orEmpty(), "Nothing was overwritten")
+
+            assertEquals(listOf(saved), api.projects(token))
+            assertEquals(saved to moon, api.openProject(token, kept.id))
+            assertEquals(400, assertFailsWith<AccountException> { api.createProject(token, "{}") }.status)
+            api.deleteProject(token, kept.id)
+            assertEquals(404, assertFailsWith<AccountException> { api.openProject(token, kept.id) }.status)
+            assertFalse(assertFailsWith<AccountException> { api.openProject(token, kept.id) } is ProjectConflict)
+        }
 
     @Test
     fun registerVerifySignInAndReadMe() =

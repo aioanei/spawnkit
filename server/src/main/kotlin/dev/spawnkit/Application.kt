@@ -35,8 +35,8 @@ fun Application.module() {
 }
 
 /**
- * Installs every route: health, server status, accounts, the Arcade with owned games, and hosted AI when a model key is
- * configured (ADR-0010, ADR-0011).
+ * Installs every route: health, server status, accounts, the Arcade with owned games, synced projects, and hosted AI
+ * when a model key is configured (ADR-0010, ADR-0011).
  */
 internal fun Application.spawnkit(config: ServerConfig) {
     log.info("Starting SpawnKit: $config")
@@ -72,6 +72,7 @@ internal fun Application.spawnkit(config: ServerConfig) {
         WebPlayerBundle { ArcadeStore::class.java.getResourceAsStream("/spawnkit/web-player.zip") },
         owners = ArcadeOwners(accounts, OwnedGames(db), AdStats(db)),
     )
+    syncRoutes(accounts, SyncedProjects(db))
     aiRoutes(accounts, hosted)
     characterRoutes(accounts, forge)
 }
