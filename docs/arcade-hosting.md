@@ -53,12 +53,19 @@ Secrets come only from the environment. The startup log prints the configuration
 | `POST /api/auth/reset/confirm` | `email`, `code`, `password` | `token` and `account`. Other sessions end. |
 | `GET /api/me`, `DELETE /api/me` | (bearer token) | The account; deleting removes it, its sessions and projects. Its games stay published, unowned. |
 | `GET /api/me/games` | (bearer token) | Games this account published. |
+| `GET /api/me/projects` | (bearer token) | Games kept in this account (C11c), newest first: `id`, `name`, `revision`, `updatedAt`, `chars`. |
+| `POST /api/me/projects` | the project file | 201 and the entry, revision 1. The name comes from the file. |
+| `GET /api/me/projects/{id}` | (bearer token) | The entry and its `document`. |
+| `PUT /api/me/projects/{id}?base=N` | the project file | The entry, revision N + 1. 409 with `project` (the newer entry) when the stored revision is not N; nothing is overwritten. |
+| `DELETE /api/me/projects/{id}` | (bearer token) | 204. |
 
 Signed-in requests send `Authorization: Bearer <token>`. Errors are `{"error": "plain message"}`: 400 for bad input,
 401 for a wrong code, password or session, 429 when a limit is reached, 503 when email is not set up.
 
 - **What the database keeps.** Argon2id password hashes, and SHA-256 hashes of codes and session tokens; never a raw
   token or code. Sessions last 30 days. Codes last 15 minutes and allow 5 tries.
+- **Kept games.** Each must be a project the server can open (`ProjectCodec`), at most 10 M characters, and at most
+  50 per account. Another account's game answers 404. Deleting an account deletes its kept games.
 - **No enumeration.** Register, sign-in and reset answer the same whether an email has an account or not.
 - **Limits.** Sign-in: 5 failures per email and 10 per network address in 15 minutes. Emails: 5 per address in 15
   minutes. Code requests: 10 per network address in 15 minutes. These counters live in memory; a restart forgets them.

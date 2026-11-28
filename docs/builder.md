@@ -12,8 +12,8 @@ on Android and desktop.
 ## What a creator can do
 
 - **Start** from a functional blank project. A guided empty state invites adding objects.
-- **Keep and reopen work (C5).** The **Project** menu provides New, Open project file, Save, Save a copy and Rename
-  game. Android and desktop use native file pickers. Changes autosave locally; startup offers to restore the draft,
+- **Keep and reopen work (C5).** The **Project** menu provides New, Open project file, Save, Save a copy, Save to my
+  account and Open from my account (C11c), and Rename game. Android and desktop use native file pickers. Changes autosave locally; startup offers to restore the draft,
   including a previous valid draft when the latest one is damaged. New/Open confirm before replacing unsaved work.
   Cancellation and failed opens/writes keep the current game. See [project files and recovery](project-persistence.md).
   On phones, **☰** opens Project; **⋯** holds Duplicate/Delete so Play stays readable with larger text.
