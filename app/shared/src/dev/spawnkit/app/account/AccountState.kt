@@ -13,7 +13,9 @@ import dev.spawnkit.ai.AdStatsReport
 import dev.spawnkit.ai.AgentModel
 import dev.spawnkit.ai.ArcadeGame
 import dev.spawnkit.ai.CharacterResult
+import dev.spawnkit.ai.CloudProject
 import dev.spawnkit.ai.HostedModel
+import dev.spawnkit.ai.ProjectConflict
 import dev.spawnkit.ai.ServerStatus
 import dev.spawnkit.app.assistant.HostedChoice
 import dev.spawnkit.app.assistant.PhotoForge
@@ -241,7 +243,42 @@ class AccountState(
         return signedInApi().adStats(token, slug)
     }
 
+    /** The games kept in the account, most recently saved first (C11c). Throws [AccountException] with a plain message. */
+    suspend fun projects(): List<CloudProject> = signedInCall { api, token -> api.projects(token) }
+
+    /** The kept game [id] with its project file. */
+    suspend fun openProject(id: Long): Pair<CloudProject, String> = signedInCall { api, token -> api.openProject(token, id) }
+
+    /** Keeps [document] in the account as a new game. */
+    suspend fun createProject(document: String): CloudProject = signedInCall { api, token -> api.createProject(token, document) }
+
+    /** Saves [document] over the kept game [id], started from [baseRevision]; a newer copy throws [ProjectConflict]. */
+    suspend fun saveProject(
+        id: Long,
+        baseRevision: Long,
+        document: String,
+    ): CloudProject = signedInCall { api, token -> api.saveProject(token, id, baseRevision, document) }
+
+    /** Deletes the kept game [id]. */
+    suspend fun deleteProject(id: Long) {
+        signedInCall { api, token -> api.deleteProject(token, id) }
+    }
+
     override fun toString(): String = "AccountState(server=${secrets.read(SERVER_NAME)}, account=$account)"
+
+    /** Runs [work] as the signed-in account; an ended session signs out with a plain message. */
+    private suspend fun <T> signedInCall(work: suspend (AccountService, String) -> T): T {
+        val token = token() ?: throw AccountException(SIGN_IN_FIRST, 401)
+        return try {
+            work(signedInApi(), token)
+        } catch (problem: AccountException) {
+            if (problem.status == 401) {
+                clear(SESSION_ENDED)
+                throw AccountException(SESSION_ENDED, 401)
+            }
+            throw problem
+        }
+    }
 
     private suspend fun <T> owned(work: suspend (AccountService, String) -> T): T {
         val token = token() ?: throw AccountException(SIGN_IN_FIRST, 401)

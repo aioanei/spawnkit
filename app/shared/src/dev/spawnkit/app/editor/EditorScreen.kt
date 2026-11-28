@@ -71,6 +71,9 @@ import dev.spawnkit.app.assistant.AssistantState
 import dev.spawnkit.app.assistant.SecretStore
 import dev.spawnkit.app.assistant.rememberSecretStore
 import dev.spawnkit.app.images.rememberImagePicker
+import dev.spawnkit.app.persistence.AccountProjectsDialog
+import dev.spawnkit.app.persistence.CloudProjects
+import dev.spawnkit.app.persistence.LocalCloudProjects
 import dev.spawnkit.app.persistence.NewGameAi
 import dev.spawnkit.app.persistence.ProjectDialogs
 import dev.spawnkit.app.persistence.ProjectMenu
@@ -109,6 +112,7 @@ fun EditorScreen(
     val assistant =
         remember(state, secrets) { AssistantState(state, secrets, scope, liveModel, accounts::hostedChoice, accounts::photoForge) }
     val openAccount = { accountOpen = true }
+    val cloud = remember(accounts, projectSession) { projectSession?.let { CloudProjects(accounts, it, scope) } }
     // Bumped to bring the assistant forward, for example when New game hands it a description (C13b).
     var assistantFocus by remember { mutableIntStateOf(0) }
     val buildRequest = projectSession?.buildRequest
@@ -122,7 +126,7 @@ fun EditorScreen(
             assistant.ask()
         }
     }
-    CompositionLocalProvider(LocalAccounts provides accounts) {
+    CompositionLocalProvider(LocalAccounts provides accounts, LocalCloudProjects provides cloud) {
         BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
             if (maxWidth < CompactWidth) {
                 CompactLayout(state, projectSession, assistant, assistantFocus, openAccount) { releasing = true }
@@ -132,6 +136,7 @@ fun EditorScreen(
         }
     }
     if (projectSession != null) ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = openAccount))
+    cloud?.let { AccountProjectsDialog(it) }
     if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
     if (accountOpen) AccountScreen(accounts, secrets.where) { accountOpen = false }
 }
