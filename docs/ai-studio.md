@@ -283,6 +283,46 @@ now starts from the assistant. Manual tools are unchanged.
   [desktop New game](media/new-game-describe-desktop.png), [desktop built](media/ai-first-built-desktop.png),
   [phone built](media/ai-first-built-phone.png).
 
+## Live whole game on Android (C13c)
+
+[#85](https://github.com/aioanei/spawnkit/issues/85). One prompt, SpawnKit AI, a phone: the first live whole-game build
+through the AI-first builder, against a local SpawnKit server with the owner's key (`tools/run-server-local.ps1`, local
+mode). `tools/android-ai-whole-game-smoke.py` signs up with an emailed code from the server console, opens Project →
+New game…, types the prompt into **Describe your game…** and taps **Build it**:
+
+> Make a complete space game: a rocket collects stars and avoids asteroids to reach a portal. It needs a title screen
+> with Play, two levels, stars kept between levels, a shop that sells a shield as a test purchase, and win and lose
+> screens.
+
+- **First run (2026-11-29).** SpawnKit AI built **Star Portal** in about 3.5 minutes for about $0.95 (32,815 output
+  tokens; the rest read from the prompt cache): Title, Level 1, Level 2, Shop, You Win and Rocket Lost, applied as one
+  step with 111 changes and Revert. The canvas previewed the game while it grew.
+  - **What it showed.** Each level put the rocket and the portal at x = ±6.5 and the counters at x = ±6, in a 16 × 9
+    landscape layout. A phone held upright shows about x = ±4.5, so they were off screen and Level 1 could not be
+    played. The presets all stay within that area; the assistant had never been told.
+  - The canvas also drew objects beyond its edges over the toolbar (a spawner above the scene).
+- **Fixes.**
+  - The Game Architect instructions now say to lay every scene out for a phone held upright, within x and y from −4.5
+    to 4.5, or to add a camera that follows the player for a bigger level.
+  - `check_game` names drawn objects outside that area, with where they are, in scenes without a camera. Spawn
+    templates are left out. `PhoneLayoutCheckTest` 3: no preset is flagged; the rocket and portal of the first run
+    are; children are placed from their parents; a camera decides what is shown.
+  - The builder's canvas clips what it draws (`clipToBounds`).
+  - The smoke script now reads the autosaved game and fails when anything is off a phone's screen.
+- **Second run, with the fixes (same prompt).** SpawnKit AI built Star Portal again in about 3.5 minutes for about
+  $0.86 (31,713 output tokens): Title, Level 1, Level 2, Shop, You win and Game over, 118 changes in one step. Every
+  scene was within a phone's screen (the script checked the autosaved game). Level 1 shows the rocket, five stars, the
+  portal and both counters. Played on the phone: with no input an asteroid hit the rocket and the game went to "Crashed
+  into an asteroid!"; Try again restarted Level 1. The summary says what was and was not played through.
+- **Not shown.** A full win, a shield hit and the shop purchase were not played on the phone; `AiBuiltGameTest` plays
+  those paths for the recorded Jungle Banana Run.
+
+Screenshots: [New game with the prompt](media/android-live-new-game.png),
+[the canvas preview while it builds](media/android-live-preview-late.png), [applied](media/android-live-applied.png),
+[Level 1 in the builder](media/android-live-level.png), [Level 1 playing](media/android-live-level-running.png),
+[the lose screen](media/android-live-lose.png), and [the first run's Level 1](media/android-live-first-run-offscreen.png)
+with the rocket and portal off screen.
+
 ## Character Forge (C16a)
 
 [ADR-0013](adr/0013-character-forge-image-model.md), [plan](plans/2026-11-23-c16a-character-forge.md),
@@ -419,7 +459,7 @@ demo.
 ## Not yet
 
 - Secure key storage on iOS (Keychain) and the web.
-- Committed recordings of live sessions. The recording workflow exists, but no run has been reviewed and committed
-  yet; until then, demos use the labelled scripted fixtures.
+- More committed recordings. Jungle Banana Run (C13a) is the only reviewed one; the live Android runs of C13c were
+  not recorded, since the builder does not record its sessions.
 - Hand-written Koog workflows (Level Designer, Character Forge) that compose the derived tools, and agent-authored
   advanced rules.

@@ -1,6 +1,27 @@
 # SpawnKit progress
 
-## Current checkpoint — C13b AI-first builder (2026-11-28)
+## Current checkpoint — C13c live whole game on Android (2026-11-29)
+
+- **Branch.** `feat/85-ai-first-builder` (PR #108), on top of C13b. Part of
+  [#85](https://github.com/aioanei/spawnkit/issues/85), [AI Studio](docs/ai-studio.md#live-whole-game-on-android-c13c).
+- **Evidence.** A local server with the owner's key (`.env`, loaded only into the server by
+  `tools/run-server-local.ps1`) and `tools/android-ai-whole-game-smoke.py`: sign-up with an emailed code, New game →
+  Describe your game… → Build it, with SpawnKit AI on Android API 36.
+  - First run: Star Portal, six scenes, 111 changes, about $0.95 and 3.5 minutes. The rocket, portal and counters
+    were laid out for a landscape screen, off a phone's screen.
+  - Second run, after the fixes, same prompt: six scenes, 118 changes, about $0.86 and 3.5 minutes, everything on
+    screen. Level 1 played on the phone; the lose screen and Try again worked.
+- **Fixes.**
+  - The Game Architect instructions say to lay scenes out for a phone held upright (x and y within ±4.5, as the
+    presets do), or to add a camera for a bigger level.
+  - `check_game` names drawn objects off a phone's screen (`PhoneLayoutCheckTest` 3; no preset is flagged).
+  - The builder's canvas clips what it draws, so objects beyond the scene no longer cover the toolbar.
+- **Gates.** ai JVM 49 tests and app/shared JVM 129 tests pass; Spotless passes.
+- **Allowance raised (2026-11-29).** The owner raised the per-account daily allowance from $1 to $3, so a whole game
+  fits about twice a day. The monthly cap stays at $20.
+- **Next.** C11c (sync first, then the Arcade page, Google sign-in and deployment), C19 and C8.
+
+## Previous checkpoint — C13b AI-first builder (2026-11-28)
 
 - **Branch.** `feat/85-ai-first-builder`, stacked on C13a (`feat/85-game-architect`, PR #107).
   [Plan](docs/plans/2026-11-28-c13b-ai-first-builder.md), part of [#85](https://github.com/aioanei/spawnkit/issues/85),
@@ -23,8 +44,6 @@
     Jungle Banana Run, and Revert brought back the blank game ([screenshots](docs/ai-studio.md#ai-first-builder-c13b)).
   - Gradle `spotlessCheck allJvmAndWebTests localNativeTests`, and the Toolchain `check ktlint`, `test -p jvm -p android`
     and `test -p mingwX64`, all pass. app/shared JVM: 129 tests.
-- **Allowance raised (2026-11-29).** The owner raised the per-account daily allowance from $1 to $3, so a whole game
-  (about $1.50) fits twice a day.
 - **Next.** C13c: emulator evidence of a live whole-game build with SpawnKit AI. Then C11c, C19 and C8.
 
 ## Previous checkpoint — C13a Game Architect (2026-11-24)

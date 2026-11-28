@@ -38,8 +38,8 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
 - **Done:** C15 home screen kit and images, C12 test ads and purchases, and C17 complete-game templates (PRs #99–#103).
 - **In review:** C16 Character Forge (PRs #104, #105), live Anthropic tool calls (#106), C13a Game Architect (#107) and
   C13b AI-first builder: the chat first, changes applied right away with Revert, prompt-first New game and the labelled
-  whole-game replay ([AI Studio](docs/ai-studio.md#ai-first-builder-c13b)).
-- **Now:** C13c, C11c, C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) and C8 (owner decisions 2026-11-22 and 23, [design](docs/design/2026-11-22-title-screens-presets-accounts-ads.md),
+  whole-game replay ([AI Studio](docs/ai-studio.md#ai-first-builder-c13b)), with C13c's live whole game on Android.
+- **Now:** C11c, C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) and C8 (owner decisions 2026-11-22 and 23, [design](docs/design/2026-11-22-title-screens-presets-accounts-ads.md),
   [ADR-0010](docs/adr/0010-accounts-on-ktor.md), [ADR-0011](docs/adr/0011-hosted-ai-model-proxy.md)), in the
   [contest delivery track](docs/plans/2026-11-20-engine-foundation-revision.md#contest-delivery-track). Track K
   continues alongside. Check the latest checkpoint in `PROGRESS.md` before continuing.
