@@ -224,7 +224,14 @@ reliable. `arcade.example.org` stands for the owner's domain.
 
    The swap file gives a 1 GiB VM room for Java and password hashing (64 MiB per sign-in).
 4. **Settings and service:** steps 2–4 of [Deploy](#deploy-c11c), with your domain in the Caddyfile and in
-   `SPAWNKIT_SMTP_FROM`. Add `JAVA_TOOL_OPTIONS=-Xmx512m` to `/etc/spawnkit.env` on a 1 GiB VM.
+   `SPAWNKIT_SMTP_FROM`. Add `JAVA_TOOL_OPTIONS=-Xmx512m` to `/etc/spawnkit.env` on a 1 GiB VM. To send `www` to the
+   bare domain, add a second site to the Caddyfile:
+
+   ```
+   www.arcade.example.org {
+       redir https://arcade.example.org{uri} permanent
+   }
+   ```
    - **Email.** Azure blocks outbound port 25, so use an email service on port 587 (for example Brevo, Mailjet or
      Resend, which have free plans): `SPAWNKIT_SMTP_HOST`, `SPAWNKIT_SMTP_PORT=587`, user, password and a `From`
      address on your domain. The service asks for DNS records (SPF, DKIM) on the domain so mail is not marked as spam.
@@ -240,6 +247,13 @@ reliable. `arcade.example.org` stands for the owner's domain.
    in the VM's Backup page), or copy `/backups/spawnkit` to your computer with `scp` now and then.
 7. **Check it:** step 6 of [Deploy](#deploy-c11c). `sudo journalctl -u spawnkit -f` shows the server's log; the
    startup line lists the settings it found (never the keys).
+
+### Live on Azure (2026-11-29)
+
+The owner's VM (Ubuntu 24.04, 2 vCPUs, 836 MB RAM with 1 GiB swap) runs these steps, set up over SSH from the
+repository with `tools/deploy-server.sh`. From outside: `/health` answers `ok` over HTTPS with a Let's Encrypt
+certificate, `http://` redirects to `https://` (308), `www` redirects to the bare domain (301), the Arcade page
+answers 200, and `/api/server` reports AI available and email sign-in off until SMTP is set.
 
 ## Backups
 

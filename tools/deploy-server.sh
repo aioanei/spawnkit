@@ -18,7 +18,7 @@ ssh "$target" 'set -e
   sudo mv /opt/spawnkit.new /opt/spawnkit
   sudo systemctl restart spawnkit
   for i in $(seq 1 30); do
-    if curl -fsS http://127.0.0.1:8080/health; then echo " <- the server answers"; exit 0; fi
+    if curl -fs http://127.0.0.1:8080/health; then echo " <- the server answers"; exit 0; fi
     sleep 2
   done
   echo "The server did not answer within a minute. See: sudo journalctl -u spawnkit -n 50" >&2
