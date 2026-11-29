@@ -265,9 +265,10 @@ if the host rolls back to Argon2id.
 ### Deploy from GitHub
 
 The **deploy** workflow (`.github/workflows/deploy.yml`) deploys only when you run it: GitHub → Actions → deploy →
-**Run workflow**. Choose a branch, tag or commit (default `main`), or tick **rollback** to put the previous build
-back. It runs the server tests, builds the server, runs `spawnkit-install-v2` on the VM, then checks
-`https://<host>/health` from outside. It never runs on push.
+**Run workflow** on `main`. Select a branch, tag or commit whose revision is already in the history of `main`,
+or tick **rollback**. Only the repository owner can run the deploy. A runner without production credentials tests
+and packages the selected revision. A separate production runner streams that package to `spawnkit-install-v2` and
+checks `https://<host>/health`. The workflow runs only when dispatched.
 
 The `deploy` user runs `spawnkit-install-v2` through sudo. The installer accepts only the expected distribution files
 and the service runs them as the unprivileged `spawnkit` user. One-time setup:
@@ -281,7 +282,8 @@ and the service runs them as the unprivileged `spawnkit` user. One-time setup:
    fingerprint (`ssh-keygen -lf`) with the one your own SSH client trusts.
 4. In GitHub → Settings → Environments, create **production** with secrets `DEPLOY_SSH_KEY` (the content of
    `deploy_key`) and `DEPLOY_KNOWN_HOSTS` (the pinned line), and variables `DEPLOY_HOST` (the domain) and
-   `DEPLOY_USER` (`deploy`). Then delete `deploy_key` from your computer; make a new one if it is ever needed.
+   `DEPLOY_USER` (`deploy`). Under **Deployment branches and tags**, select specific branches and tags and add
+   **Branch** `main` as the sole rule. Then delete the local `deploy_key`.
 
 When upgrading an existing host, replace the legacy sudo rule with the v2 rule using `visudo`.
 
