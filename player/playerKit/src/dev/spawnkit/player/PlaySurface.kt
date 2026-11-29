@@ -1,5 +1,6 @@
 package dev.spawnkit.player
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -23,9 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -153,15 +156,17 @@ private fun TouchControls(
         verticalAlignment = Alignment.Bottom,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ControlButton(session, StandardActions.LEFT, "◀", "Left")
-            ControlButton(session, StandardActions.RIGHT, "▶", "Right")
+            ControlButton(session, StandardActions.LEFT, "Left") { Arrow(180f) }
+            ControlButton(session, StandardActions.RIGHT, "Right") { Arrow(0f) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ControlButton(session, StandardActions.UP, "▲", "Up")
-                ControlButton(session, StandardActions.DOWN, "▼", "Down")
+                ControlButton(session, StandardActions.UP, "Up") { Arrow(270f) }
+                ControlButton(session, StandardActions.DOWN, "Down") { Arrow(90f) }
             }
-            ControlButton(session, StandardActions.JUMP, "⤒", "Jump")
+            ControlButton(session, StandardActions.JUMP, "Jump") {
+                Text("⤒", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            }
         }
     }
 }
@@ -170,8 +175,8 @@ private fun TouchControls(
 private fun ControlButton(
     session: PlaySession,
     actionId: String,
-    symbol: String,
     description: String,
+    symbol: @Composable () -> Unit,
 ) {
     Box(
         Modifier
@@ -190,8 +195,25 @@ private fun ControlButton(
                 })
             },
         contentAlignment = Alignment.Center,
-    ) {
-        Text(symbol, color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        content = { symbol() },
+    )
+}
+
+/**
+ * A white triangle pointing [degrees] clockwise from the right. Drawn rather than typed: the ◀ and ▶ characters have
+ * emoji forms, and some browsers drew them as colored emoji in the web player.
+ */
+@Composable
+private fun Arrow(degrees: Float) {
+    Canvas(Modifier.size(22.dp).rotate(degrees)) {
+        val path =
+            Path().apply {
+                moveTo(size.width * 0.2f, 0f)
+                lineTo(size.width, size.height / 2f)
+                lineTo(size.width * 0.2f, size.height)
+                close()
+            }
+        drawPath(path, Color.White)
     }
 }
 
