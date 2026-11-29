@@ -254,6 +254,14 @@ reliable. `arcade.example.org` stands for the owner's domain.
 8. **Check it:** step 6 of [Deploy](#deploy-c11c). `sudo journalctl -u spawnkit -f` shows the server's log; the
    startup line lists the settings it found (never the keys).
 
+### Passwords when upgrading an existing server
+
+The PBKDF2 server keeps existing accounts and sessions. People whose passwords were hashed with Argon2id must use
+**Reset password** in Project → Account before signing in again. On a host with existing accounts, verify that the
+configured SMTP provider delivers a reset code before upgrading. The email reset keeps the account and its games.
+A build rollback restores the older password verifier, so passwords reset or created under PBKDF2 need a reset again
+if the host rolls back to Argon2id.
+
 ### Deploy from GitHub
 
 The **deploy** workflow (`.github/workflows/deploy.yml`) deploys only when you run it: GitHub → Actions → deploy →
