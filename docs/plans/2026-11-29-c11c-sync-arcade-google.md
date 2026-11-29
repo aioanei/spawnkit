@@ -58,6 +58,8 @@ Google sign-in needs the owner's Google OAuth client IDs to be seen working live
 - Docs: `docs/arcade-hosting.md` (routes), builder docs, PROGRESS, AGENTS.
 
 ## Part 2: The Arcade page
+
+**Status (2026-11-29).** Done, with Android Chrome evidence ([hosting](../arcade-hosting.md#the-arcade-page-c11c)).
 - `/`: the published games, newest first, with likes and Play. Signed in by email (a session cookie, HttpOnly,
   SameSite=Lax, Secure outside local mode): like and unlike, and **My played games**, recorded when a signed-in
   player opens `/play/{slug}/`.

@@ -43,6 +43,7 @@ internal fun Application.spawnkit(config: ServerConfig) {
     if (config.local) log.info("Local mode: without SMTP, account codes are printed to this console. Never use it in production.")
     val db = Db.open(config.databaseFile)
     val accounts = Accounts(db, config.mail)
+    val activity = PlayerActivity(db)
     // Text and images share one ledger: the same monthly cap, per-account limits and hourly call count (ADR-0013).
     val ledger = SpendLedger(db, config.aiLimits)
     val hosted =
@@ -70,8 +71,9 @@ internal fun Application.spawnkit(config: ServerConfig) {
     arcade(
         ArcadeStore(config.arcadeDirectory),
         WebPlayerBundle { ArcadeStore::class.java.getResourceAsStream("/spawnkit/web-player.zip") },
-        owners = ArcadeOwners(accounts, OwnedGames(db), AdStats(db)),
+        owners = ArcadeOwners(accounts, OwnedGames(db), AdStats(db), activity),
     )
+    arcadePage(accounts, activity, config.local)
     syncRoutes(accounts, SyncedProjects(db))
     aiRoutes(accounts, hosted)
     characterRoutes(accounts, forge)
