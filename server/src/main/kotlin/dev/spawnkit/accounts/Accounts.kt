@@ -151,6 +151,64 @@ internal class Accounts(
         return signedIn(found.account)
     }
 
+    /**
+     * Signs in with a verified Google identity (C11c). A known Google account signs in; a new one gets a SpawnKit account.
+     * An email account with the same address is never merged automatically: its owner signs in with the password and
+     * links Google ([linkGoogle]).
+     */
+    fun signInWithGoogle(identity: GoogleIdentity): AuthResult {
+        val account =
+            db.tx {
+                googleAccount(identity.subject)?.let { return@tx it }
+                // An unverified registration proves nothing, so only a verified email account blocks a new Google account.
+                if (identity(identity.email)?.verified == true) return@tx null
+                val name = (identity.name ?: identity.email.substringBefore('@')).take(MAX_NAME)
+                val id =
+                    AccountRows.insert {
+                        it[displayName] = name
+                        it[email] = identity.email
+                        it[verified] = true
+                        it[createdAt] = clock()
+                    }[AccountRows.id]
+                Identities.insert {
+                    it[Identities.account] = id
+                    it[provider] = GOOGLE
+                    it[subject] = identity.subject
+                }
+                id
+            } ?: return AuthResult.Refused(LINK_FIRST)
+        return signedIn(account)
+    }
+
+    /** Adds Google sign-in to the account of [token]. Returns a plain refusal, or `null` when it was linked. */
+    fun linkGoogle(
+        token: String,
+        identity: GoogleIdentity,
+    ): String? {
+        val account = account(token) ?: return "Sign in to do this. Your session may have ended."
+        return db.tx {
+            val owner = googleAccount(identity.subject)
+            when {
+                owner == account.id -> {
+                    null
+                }
+
+                owner != null -> {
+                    "This Google account already signs in to another SpawnKit account."
+                }
+
+                else -> {
+                    Identities.insert {
+                        it[Identities.account] = account.id
+                        it[provider] = GOOGLE
+                        it[subject] = identity.subject
+                    }
+                    null
+                }
+            }
+        }
+    }
+
     /** The account signed in with [token], or `null` when it is unknown, revoked or expired. */
     fun account(token: String): AccountInfo? =
         db.tx {
@@ -290,6 +348,13 @@ internal class Accounts(
         return Found(row[Identities.id], account, row[Identities.passwordHash], verified)
     }
 
+    private fun JdbcTransaction.googleAccount(subject: String): Long? =
+        Identities
+            .selectAll()
+            .where { (Identities.provider eq GOOGLE) and (Identities.subject eq subject) }
+            .singleOrNull()
+            ?.get(Identities.account)
+
     private fun JdbcTransaction.info(account: Long): AccountInfo? =
         AccountRows.selectAll().where { AccountRows.id eq account }.singleOrNull()?.let {
             AccountInfo(it[AccountRows.id], it[AccountRows.displayName], it[AccountRows.email], it[AccountRows.plan])
@@ -309,6 +374,9 @@ internal class Accounts(
 
     private companion object {
         const val EMAIL = "email"
+        const val GOOGLE = "google"
+        const val LINK_FIRST =
+            "This email already has a SpawnKit account. Sign in with your password, then add Google sign-in in Account."
         const val VERIFY = "verify"
         const val RESET = "reset"
         const val MAX_NAME = 60

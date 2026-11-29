@@ -47,6 +47,7 @@ class ApplicationTest {
                     "SPAWNKIT_AI_MONTHLY_DOLLARS" to "12.50",
                     "SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS" to "0.25",
                     "SPAWNKIT_TRUSTED_PROXIES" to " 127.0.0.1, ::1 ,",
+                    "SPAWNKIT_GOOGLE_CLIENT_IDS" to "web.apps.googleusercontent.com, android.apps.googleusercontent.com",
                 ),
             )
 
@@ -58,6 +59,7 @@ class ApplicationTest {
         assertTrue(config.aiConfigured)
         assertFalse("sk-test" in config.toString(), "the key never appears in logs")
         assertEquals(setOf("127.0.0.1", "::1"), config.trustedProxies)
+        assertEquals(listOf("web.apps.googleusercontent.com", "android.apps.googleusercontent.com"), config.googleClientIds)
     }
 
     @Test
@@ -69,6 +71,7 @@ class ApplicationTest {
         assertEquals(AiLimits(), config.aiLimits)
         assertFalse(config.aiConfigured)
         assertEquals(emptySet(), config.trustedProxies, "no forwarded header is believed by default")
+        assertEquals(emptyList(), config.googleClientIds, "Google sign-in is hidden until configured")
         assertIs<SmtpMail>(
             ServerConfig
                 .fromEnvironment(

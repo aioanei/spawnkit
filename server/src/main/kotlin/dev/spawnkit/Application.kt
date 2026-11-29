@@ -1,6 +1,7 @@
 package dev.spawnkit
 
 import dev.spawnkit.accounts.Accounts
+import dev.spawnkit.accounts.GoogleSignIn
 import dev.spawnkit.accounts.authRoutes
 import dev.spawnkit.data.Db
 import dev.spawnkit.hostedai.CharacterForgeService
@@ -45,6 +46,7 @@ internal fun Application.spawnkit(config: ServerConfig) {
     val db = Db.open(config.databaseFile)
     val accounts = Accounts(db, config.mail)
     val activity = PlayerActivity(db)
+    val google = config.googleClientIds.takeIf { it.isNotEmpty() }?.let { GoogleSignIn(it) }
     // Text and images share one ledger: the same monthly cap, per-account limits and hourly call count (ADR-0013).
     val ledger = SpendLedger(db, config.aiLimits)
     val hosted =
@@ -64,11 +66,14 @@ internal fun Application.spawnkit(config: ServerConfig) {
                     put("aiAvailable", JsonPrimitive(hosted != null))
                     put("ai", JsonPrimitive(aiStatus))
                     put("characterAvailable", JsonPrimitive(forge != null))
+                    put("googleSignIn", JsonPrimitive(google != null))
+                    // The client ID is public: apps and pages need it to ask Google for a token.
+                    google?.let { put("googleClientId", JsonPrimitive(it.clientId)) }
                 }
             call.respondText(status.toString(), ContentType.Application.Json)
         }
     }
-    authRoutes(accounts)
+    authRoutes(accounts, google = google)
     arcade(
         ArcadeStore(config.arcadeDirectory),
         WebPlayerBundle { ArcadeStore::class.java.getResourceAsStream("/spawnkit/web-player.zip") },

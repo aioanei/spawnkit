@@ -43,8 +43,27 @@ private const val MAX_AUTH_BYTES = 8 * 1024
 internal fun Application.authRoutes(
     accounts: Accounts,
     clock: () -> Long = System::currentTimeMillis,
+    google: GoogleSignIn? = null,
 ) {
     val codeRequests = AttemptLimiter(CODE_REQUESTS_PER_ADDRESS, CODE_WINDOW, clock)
+    val googleFailures = AttemptLimiter(CODE_REQUESTS_PER_ADDRESS, CODE_WINDOW, clock)
+
+    /** The verified identity in the request's `idToken`; failures are limited per network address. */
+    suspend fun ApplicationCall.googleIdentity(): GoogleIdentity {
+        val verifier = google ?: throw ArcadeProblem(HttpStatusCode.ServiceUnavailable, "Google sign-in is not set up on this server.")
+        val from = clientAddress()
+        if (googleFailures.blocked(
+                from,
+            )
+        ) {
+            throw ArcadeProblem(HttpStatusCode.TooManyRequests, "Too many sign-in attempts. Try again in 15 minutes.")
+        }
+        val token = readJson().field("idToken")
+        return io { verifier.verify(token) } ?: run {
+            googleFailures.record(from)
+            throw ArcadeProblem(HttpStatusCode.Unauthorized, "Google could not confirm this sign-in. Try again.")
+        }
+    }
 
     fun ApplicationCall.limitCodeRequests() {
         val from = clientAddress()
@@ -96,6 +115,26 @@ internal fun Application.authRoutes(
             call.accountResponse {
                 val body = readJson()
                 respondAuth(io { accounts.reset(body.field("email"), body.field("code"), body.field("password")) })
+            }
+        }
+        post("/api/auth/google") {
+            call.accountResponse {
+                val identity = googleIdentity()
+                respondAuth(io { accounts.signInWithGoogle(identity) })
+            }
+        }
+        post("/api/me/google") {
+            call.accountResponse {
+                val token = signedIn(accounts).first
+                val identity = googleIdentity()
+                val refused = io { accounts.linkGoogle(token, identity) }
+                if (refused !=
+                    null
+                ) {
+                    respondProblem(HttpStatusCode.Conflict, refused)
+                } else {
+                    respondMessage(HttpStatusCode.OK, "Google sign-in added.")
+                }
             }
         }
         get("/api/me") {

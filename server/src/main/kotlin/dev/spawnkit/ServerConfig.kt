@@ -33,6 +33,8 @@ internal class ServerConfig private constructor(
     val imageModel: String = dev.spawnkit.hostedai.DEFAULT_IMAGE_MODEL,
     /** Reverse proxies whose `X-Forwarded-For` is believed (`SPAWNKIT_TRUSTED_PROXIES`, comma-separated addresses). */
     val trustedProxies: Set<String> = emptySet(),
+    /** OAuth client IDs whose Google ID tokens are accepted (`SPAWNKIT_GOOGLE_CLIENT_IDS`); empty hides Google sign-in. */
+    val googleClientIds: List<String> = emptyList(),
 ) {
     /** Whether Character Forge can run: the image model key is set (ADR-0013). */
     val charactersConfigured: Boolean get() = openAiKey != null
@@ -50,7 +52,7 @@ internal class ServerConfig private constructor(
         "ServerConfig(port=$port, host=$host, local=$local, database=$databaseFile, arcade=$arcadeDirectory, " +
             "email=${mail?.let { it::class.simpleName } ?: "unavailable"}, ai=${if (aiConfigured) "configured" else "not configured"}, " +
             "characters=${if (charactersConfigured) "configured" else "not configured"}, " +
-            "limits=$aiLimits, trustedProxies=$trustedProxies)"
+            "limits=$aiLimits, trustedProxies=$trustedProxies, google=${if (googleClientIds.isEmpty()) "not configured" else "configured"})"
 
     companion object {
         /** Reads the settings from [env]. Invalid values stop the server with a message naming the variable. */
@@ -76,6 +78,13 @@ internal class ServerConfig private constructor(
                 anthropicKey = env["ANTHROPIC_API_KEY"]?.trim()?.ifEmpty { null },
                 openAiKey = env["OPENAI_API_KEY"]?.trim()?.ifEmpty { null },
                 imageModel = env["SPAWNKIT_IMAGE_MODEL"]?.trim()?.ifEmpty { null } ?: dev.spawnkit.hostedai.DEFAULT_IMAGE_MODEL,
+                googleClientIds =
+                    env["SPAWNKIT_GOOGLE_CLIENT_IDS"]
+                        .orEmpty()
+                        .split(',')
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .distinct(),
                 trustedProxies =
                     env["SPAWNKIT_TRUSTED_PROXIES"]
                         .orEmpty()
