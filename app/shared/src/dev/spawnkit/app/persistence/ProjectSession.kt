@@ -171,15 +171,18 @@ class ProjectSession(
         }
     }
 
-    /** [snapshot] is now kept in the account as [copy]: it counts as saved, like a project file. */
+    /** Records a completed account save if its workspace is still open. */
     fun keptInAccount(
+        generation: Int,
         snapshot: Project,
         copy: CloudProject,
         message: String,
-    ) {
+    ): Boolean {
+        if (generation != state.projectGeneration) return false
         cloud = copy
         if (state.project == snapshot) saved = snapshot
         status = message
+        return true
     }
 
     /** Forgets the kept copy, for example after it was deleted from the account. */
