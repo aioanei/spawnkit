@@ -1,6 +1,197 @@
 # SpawnKit progress
 
-## Current checkpoint — C17 complete-game templates (2026-11-23)
+## Current checkpoint — Apache-2.0 or MIT libraries only (2026-11-29)
+
+- **Branch.** `chore/apache-mit-only`, stacked on `feat/76-deployment` (PR #112).
+- **Owner decision.** Shipped libraries, fonts and media must be Apache-2.0 or MIT (for the contest). Replaced:
+  Bouncy Castle (Argon2id) with JDK PBKDF2-HMAC-SHA256 at 600,000 iterations; Angus Mail with a JDK SMTP client
+  (STARTTLS required or TLS on 465, host-checked certificate, AUTH PLAIN/LOGIN); Netty (bundles native QUIC code under
+  BSD/ISC/OpenSSL) with Ktor's CIO engine; Logback with SLF4J's simple logger (MIT); the OFL Lilita One HUD font with
+  Apache-2.0 Chewy. Recorded in [THIRD_PARTY](docs/THIRD_PARTY.md) and
+  [ADR-0010](docs/adr/0010-accounts-on-ktor.md#update-2026-11-29-apache-20-or-mit-libraries-only).
+- **Evidence.** Server 91 tests (new: `SmtpMailTest` 6 against a fake TLS SMTP server, password format and limits).
+  The installed server has no Netty, Logback, Bouncy Castle, Angus or Jakarta jars; it ran on CIO locally: register,
+  emailed code, verify, sign-in (375 ms with 600,000 iterations), wrong password refused, the Arcade page and a
+  published game in headless Chrome. The web player bundle carries `chewy.ttf`. Render tests and both linters pass.
+- **Note.** Argon2id hashes from earlier local runs no longer match; those accounts reset their password by email.
+- **Next.** Deploy on Azure with the owner, then C8.
+
+## Previous checkpoint — C11c deployment steps (2026-11-29)
+
+- **Branch.** `feat/76-deployment`, stacked on `fix/player-arrows` (PR #111), on the Arcade page (PR #110).
+- **Added.** `SPAWNKIT_TRUSTED_PROXIES`: behind a trusted reverse proxy, per-address limits read the client from
+  `X-Forwarded-For` (from the right, past trusted proxies); from anywhere else the header is ignored.
+  [Deploy steps](docs/arcade-hosting.md#deploy-c11c): the server as a systemd service, Caddy for HTTPS, a nightly
+  copy of the database and games, and checks.
+  [On Azure](docs/arcade-hosting.md#deploy-on-azure-c11c): one Ubuntu VM (not App Service, whose network share
+  does not suit SQLite), DNS, email on port 587, and `tools/deploy-server.sh` to build, install and restart.
+- **Evidence.** `ClientAddressTest` 3 (ignored by default, believed only from a trusted proxy, sign-in limits per
+  client behind it) and `ApplicationTest` (the setting is parsed and off by default). Server: 84 tests.
+- **Owner decision (2026-11-29).** Google sign-in is dropped (PR #114 closed): email and password accounts are the
+  login, and dependencies stay Apache-2.0 or MIT. The server goes on Azure at the owner's domain.
+- **Owner steps.** Run the deploy steps on the host.
+- **Next.** Deployment on Azure with the owner, then C8. C19 is the owner's (later, with their own design tool).
+
+## Previous checkpoint — C11c the Arcade page (2026-11-29)
+
+- **Branch.** `feat/76-arcade-page`, stacked on `feat/76-sync` (PR #109).
+  [Plan](docs/plans/2026-11-29-c11c-sync-arcade-google.md), part of [#76](https://github.com/aioanei/spawnkit/issues/76),
+  [hosting](docs/arcade-hosting.md#the-arcade-page-c11c).
+- **Added.** `/` lists the published games with likes and Play. Players sign in by email (an HttpOnly, SameSite=Lax
+  session cookie, Secure outside local mode), like and unlike with form tokens, and see My played games, recorded
+  when they open a game while signed in. Plain HTML and CSS without a new library (the design named kotlinx.html).
+- **Evidence.** `ArcadePageTest` 4. Android API 36 Chrome against a local server, with real taps: the list, sign-in,
+  Like, Play Coin Dash, My played games and sign-out ([screenshots](docs/arcade-hosting.md#local-evidence-2026-11-29)).
+- **Found.** Chrome on Android draws the web player's ◀ ▶ buttons as emoji (orange). Not changed here.
+- **Next.** Google sign-in (needs the owner's OAuth client IDs to be seen working), deployment (needs the owner's
+  host), C19 and C8.
+
+## Previous checkpoint — C11c sync: Save to and Open from my account (2026-11-29)
+
+- **Branch.** `feat/76-sync`, stacked on `feat/85-ai-first-builder` (PR #108).
+  [Plan](docs/plans/2026-11-29-c11c-sync-arcade-google.md), part of [#76](https://github.com/aioanei/spawnkit/issues/76),
+  [project files](docs/project-persistence.md).
+- **Added.**
+  - Server: `/api/me/projects` lists, keeps, opens, saves and deletes an account's games. Each save is a revision;
+    a save over a newer revision answers 409 with the newer entry and overwrites nothing. Every kept game must open
+    with `ProjectCodec`; 50 per account.
+  - Builder: Project → **Save to my account** and **Open from my account…** (Open and Delete, with the save time and
+    version). A conflict keeps this device's version as a separate game and says so. Opening asks about unsaved
+    changes first. Signed out, both open the account screen.
+- **Decisions taken while the owner was away** are in the plan: both copies are kept on a conflict, the quotas, and
+  a kept game counting as saved.
+- **Evidence.** `SyncedProjectsTest` 5, `AccountClientTest` +1, `CloudProjectsTest` 6 and `SyncUiTest` 4. Android
+  API 36: `tools/android-sync-smoke.py` saved two versions, started a blank game and opened the kept one.
+- **Gates.** Gradle `spotlessCheck allJvmAndWebTests` pass. One earlier run had two server test classes fail to load
+  (`NoClassDefFoundError`); the server tests alone (77) and a full rerun both passed.
+- **Next.** C11c part 2: the Arcade page (games, likes, My played games). Then Google sign-in (needs the owner's
+  OAuth client IDs to be seen working) and deployment (needs the owner's host), C19 and C8.
+
+## Previous checkpoint — C13c live whole game on Android (2026-11-29)
+
+- **Branch.** `feat/85-ai-first-builder` (PR #108), on top of C13b. Part of
+  [#85](https://github.com/aioanei/spawnkit/issues/85), [AI Studio](docs/ai-studio.md#live-whole-game-on-android-c13c).
+- **Evidence.** A local server with the owner's key (`.env`, loaded only into the server by
+  `tools/run-server-local.ps1`) and `tools/android-ai-whole-game-smoke.py`: sign-up with an emailed code, New game →
+  Describe your game… → Build it, with SpawnKit AI on Android API 36.
+  - First run: Star Portal, six scenes, 111 changes, about $0.95 and 3.5 minutes. The rocket, portal and counters
+    were laid out for a landscape screen, off a phone's screen.
+  - Second run, after the fixes, same prompt: six scenes, 118 changes, about $0.86 and 3.5 minutes, everything on
+    screen. Level 1 played on the phone; the lose screen and Try again worked.
+- **Fixes.**
+  - The Game Architect instructions say to lay scenes out for a phone held upright (x and y within ±4.5, as the
+    presets do), or to add a camera for a bigger level.
+  - `check_game` names drawn objects off a phone's screen (`PhoneLayoutCheckTest` 3; no preset is flagged).
+  - The builder's canvas clips what it draws, so objects beyond the scene no longer cover the toolbar.
+- **Gates.** ai JVM 49 tests and app/shared JVM 129 tests pass; Spotless passes.
+- **Allowance raised (2026-11-29).** The owner raised the per-account daily allowance from $1 to $3, so a whole game
+  fits about twice a day. The monthly cap stays at $20.
+- **Next.** C11c (sync first, then the Arcade page, Google sign-in and deployment), C19 and C8.
+
+## Previous checkpoint — C13b AI-first builder (2026-11-28)
+
+- **Branch.** `feat/85-ai-first-builder`, stacked on C13a (`feat/85-game-architect`, PR #107).
+  [Plan](docs/plans/2026-11-28-c13b-ai-first-builder.md), part of [#85](https://github.com/aioanei/spawnkit/issues/85),
+  [AI Studio](docs/ai-studio.md#ai-first-builder-c13b). The owner was away; the plan records the choices made.
+- **Added.**
+  - The chat is the main panel: the first tab on phones and in the side panel. It is a conversation with the composer
+    at the bottom.
+  - AI changes apply right away as one undo step with **Revert**. Revert works only while that step is the latest, so
+    it never removes the creator's work. "Review changes first" is a setting.
+  - New game starts with **Describe your game…**: Build it starts a blank game and asks the assistant.
+  - Signed out, New game offers Sign in and **Watch the AI build a game**: the reviewed Jungle Banana Run recording,
+    embedded and replayed with its label, with no model called.
+  - The canvas shows the assistant's staged game as it grows, labelled as a preview, until the step is applied.
+  - `Editor.load` mints IDs from the loaded project alone.
+- **Evidence.**
+  - New tests: `AssistantChatTest` 13, `AiFirstUiTest` 5 (phone and desktop), `WholeGameReplayTest` +2 and
+    `EditorTest` +1.
+  - Existing UI tests were updated for the new tab order and for changes applied right away.
+  - Android API 36: `tools/android-ai-first-smoke.py`, signed out. New game → Watch the AI build a game applied
+    Jungle Banana Run, and Revert brought back the blank game ([screenshots](docs/ai-studio.md#ai-first-builder-c13b)).
+  - Gradle `spotlessCheck allJvmAndWebTests localNativeTests`, and the Toolchain `check ktlint`, `test -p jvm -p android`
+    and `test -p mingwX64`, all pass. app/shared JVM: 129 tests.
+- **Next.** C13c: emulator evidence of a live whole-game build with SpawnKit AI. Then C11c, C19 and C8.
+
+## Previous checkpoint — C13a Game Architect (2026-11-24)
+
+- **Branch.** `feat/85-game-architect`, stacked on `fix/koog-anyof` (PR #106). [Plan](docs/plans/2026-11-24-c13a-game-architect.md),
+  part of [#85](https://github.com/aioanei/spawnkit/issues/85), [AI Studio](docs/ai-studio.md#game-architect-c13a).
+- **Added.**
+  - The whole game in view: `look_at_game` with every scene and a `scene` input; `check_game` with `scene`/`all`;
+    `trace_rules` with `scene`.
+  - `look_at_example`, which shows the preset games as worked examples. `ai` now depends on `core/presets`.
+  - Game Architect instructions and 60 model calls per request.
+  - Prompt caching, with cache tokens counted and priced on the device, on the server and in recordings.
+  - An 8,192-token reply cap; empty (cut-off) replies are no longer taken as done.
+- **Evidence.**
+  - A live recording from one prompt built Jungle Banana Run (six scenes, 142 steps, about $1.51). It is committed as
+    a labelled replay that `WholeGameReplayTest` rebuilds exactly. `AiBuiltGameTest` plays its title, level, lose
+    path, retry and shop.
+  - New tests: `GameArchitectTest` 4, `ExamplesToolTest` 3, `AgentToolboxScenesTest` +2, `WholeGameReplayTest` 2,
+    `AiBuiltGameTest` 2, and caching in `KoogAnthropicWireTest` and `HostedAiTest`.
+- **Owner decision needed.** A whole game costs about $1.50, more than the $1 daily allowance per account
+  (`SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS`). SpawnKit AI would stop a whole-game build partway until the limit is raised.
+- **Next.** C13b: prompt-first New game, the chat as the main panel, apply right away with Revert. Then C13c (emulator
+  evidence), C11c, C19 and C8.
+
+## Previous checkpoint — live Anthropic tool calls fixed (2026-11-23)
+
+- **Branch.** `fix/koog-anyof`, stacked on C16b (`feat/90-character-agent`, PR #105).
+- **Fixed.** Koog 1.3.0's Anthropic client refuses `AnyOf` tool parameters, so every live request with the full
+  toolbox failed: SpawnKit AI and the creator's own key. `KoogModel` now sends choices in a flat form (one object
+  chosen by `block`/`kind`; `{number | whole_number | text | yes_no}` for plain values) and maps replies back.
+  [AI Studio](docs/ai-studio.md#models-recording-and-replay).
+- **Upstream reports.** New [docs/upstream](docs/upstream/README.md), one ready-to-file report per JetBrains problem:
+  - the Koog `AnyOf` refusal;
+  - the Toolchain's Wasm setup changing an ancestor Node project;
+  - a CI crash on a truncated `FakeDependency.jar`.
+
+  `AGENTS.md` now asks agents to add such reports.
+- **Evidence.** `KoogAnthropicWireTest` drives the real Anthropic client against a local stand-in: it failed before
+  the fix with the live error and passes after it. `KoogModelTest` checks that no tool has an `AnyOf` parameter and
+  that replies are restored. A one-off live check with the owner's key built a rule and set a width (about $0.20).
+- **Next.** C13, C11c, C19 and C8.
+
+## Previous checkpoint — C16b Character Forge agent tool (2026-11-23)
+
+- **Branch.** `feat/90-character-agent`, stacked on C16a (`feat/90-character-forge`, PR #104). With C16a this completes
+  [#90](https://github.com/aioanei/spawnkit/issues/90). [Plan](docs/plans/2026-11-23-c16b-character-agent.md),
+  [AI Studio](docs/ai-studio.md#character-forge-from-the-chat-c16b).
+- **Added.**
+  - `make_character`, a toolbox tool that never sees the photo. The session pauses with `AgentOutcome.Confirmation`
+    until the creator confirms with consent or declines.
+  - `CharacterMaker` and `CharacterRecipe`, shared by the builder's dialog and the agent. `StagedChanges.nextId`.
+  - Attach photo and the confirmation card in the assistant; the cost line counts character images.
+  - A fourth scripted-demo example.
+- **Fixed.** The builder's HTTP client now waits up to four minutes; the engines' 10–15 second defaults made every
+  Character Forge request fail on devices.
+- **Evidence.**
+  - Gradle `spotlessCheck allJvmAndWebTests localNativeTests` and the Toolchain `check ktlint`, `test -p jvm -p android`
+    and `test -p mingwX64` pass. Before the timeout fix: ai 124 tests and app/shared 109 tests, all passing.
+  - New tests: `CharacterToolTest` 7, `DemoModelTest` +2, `CharacterAgentUiTest` 3 (phone, desktop, decline).
+  - Android API 36: `tools/android-character-smoke.py` ran from an illustrated portrait to a playable character, with
+    live images and the labelled demo.
+- **Found.** Koog 1.3.0's Anthropic client rejects `AnyOf` tool parameters; fixed in the next checkpoint.
+
+## Previous checkpoint — C16a Character Forge (2026-11-23)
+
+- **Branch.** `feat/90-character-forge`, stacked on C17 (`feat/91-complete-games`, PR #103). Open stack in merge order:
+  #99, #100, #101, #102, #103, then this branch. The owner provided `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` as
+  repository secrets; neither is on this machine, so live runs need a server or workflow with the key.
+- **Added.** [ADR-0013](docs/adr/0013-character-forge-image-model.md).
+  - Image provenance (workspace schema 4) and PNG metadata stripping.
+  - The server's `/api/ai/character`, with an OpenAI image gateway over the JDK HTTP client, consent, the shared spend
+    ledger and deterministic pixel art.
+  - `AccountClient.character`.
+  - The builder's Character from photo… flow, ending in a playable Character. [AI Studio](docs/ai-studio.md#character-forge-c16a).
+- **Evidence.** `CharacterForgeTest` 7, `CharacterForgeUiTest` 2, `ImagesTest` +3. No live image calls in tests.
+- **Build note.** Gradle builds in this checkout sometimes failed with missing or newer-Java class files while other
+  JVM processes (likely the IDE's own build) wrote to the same `build/` folders; the same tasks passed on rerun.
+- **Next.** C16b: the agent tool with confirmation (ADR-0009), a manual workflow for a live run with the repository
+  secret, and Android emulator evidence. Then C13, C11c, C19 and C8.
+
+## Previous checkpoint — C17 complete-game templates (2026-11-23)
 
 - **Branch.** `feat/91-complete-games`, stacked on C12b (`feat/77-test-purchases`, PR #102). Open stack in merge
   order: #99 (C15a), #100 (C15b), #101 (C12a), #102 (C12b), then this branch.

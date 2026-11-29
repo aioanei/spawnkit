@@ -22,7 +22,7 @@ node tools/render-smoke/check.mjs http://127.0.0.1:8081/
 
 The process exits nonzero on a failed assertion. It verifies:
 
-- A real running world and successful loading of the bundled Lilita One font.
+- A real running world and successful loading of the bundled Chewy font.
 - Keyboard control after entering the browser canvas, movement, coin collection, key release, and jumping.
 - A genuine tab/window focus loss while a movement key is held; returning without a key-up must not resume movement.
 - Keyboard control after tapping the game again.

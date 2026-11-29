@@ -12,15 +12,14 @@ dependencies:
   - //core/gameplay
   # Hosted AI (C11a): the wire format, the toolbox definitions and the Koog adapter.
   - //ai
-  - $libs.logback
+  # Only Apache-2.0 or MIT libraries (owner, 2026-11-29): Ktor's CIO engine, SLF4J's simple logger.
+  - $libs.slf4j.simple
   - $libs.ktor.serverCore
-  - $libs.ktor.serverNetty
-  # Accounts (C11a): SQLite through Exposed, Argon2id from Bouncy Castle, mail through Angus Mail.
+  - $libs.ktor.serverCio
+  # Accounts (C11a): SQLite through Exposed. Passwords (PBKDF2) and mail (SMTP) use the JDK alone.
   - $libs.exposed.core
   - $libs.exposed.jdbc
   - $libs.sqlite.jdbc
-  - $libs.bouncycastle.prov
-  - $libs.angus.mail
 
 test-dependencies:
   - $libs.ktor.serverTestHost

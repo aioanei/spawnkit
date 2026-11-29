@@ -248,7 +248,7 @@ The decision is [ADR-0011](../adr/0011-hosted-ai-model-proxy.md).
 - The proxy fixes the system prompt and accepts only SpawnKit tools.
 - **Limits:**
   - a $20 monthly cap kept in the database;
-  - a per-account fair-use limit (default $1 a day) and a request rate limit, so one account cannot use up the shared
+  - a per-account fair-use limit (default $3 a day; it was $1 until C13a measured a whole game at about $1.50) and a request rate limit, so one account cannot use up the shared
     cap.
 
   Everything is free; accounts carry a plan, so paid subscriptions plug in at launch.

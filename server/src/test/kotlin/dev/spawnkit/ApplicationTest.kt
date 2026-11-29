@@ -46,6 +46,7 @@ class ApplicationTest {
                     "ANTHROPIC_API_KEY" to "sk-test-not-real",
                     "SPAWNKIT_AI_MONTHLY_DOLLARS" to "12.50",
                     "SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS" to "0.25",
+                    "SPAWNKIT_TRUSTED_PROXIES" to " 127.0.0.1, ::1 ,",
                 ),
             )
 
@@ -56,6 +57,7 @@ class ApplicationTest {
         assertEquals(AiLimits(monthlyMicros = 12_500_000, dailyMicros = 250_000), config.aiLimits)
         assertTrue(config.aiConfigured)
         assertFalse("sk-test" in config.toString(), "the key never appears in logs")
+        assertEquals(setOf("127.0.0.1", "::1"), config.trustedProxies)
     }
 
     @Test
@@ -66,6 +68,7 @@ class ApplicationTest {
         assertNull(config.mail, "no console codes outside local mode")
         assertEquals(AiLimits(), config.aiLimits)
         assertFalse(config.aiConfigured)
+        assertEquals(emptySet(), config.trustedProxies, "no forwarded header is believed by default")
         assertIs<SmtpMail>(
             ServerConfig
                 .fromEnvironment(

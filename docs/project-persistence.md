@@ -12,6 +12,13 @@ Open **Project** in the toolbar on either a phone or desktop:
 - **Open project file…** imports a `.spawnkit` file through the system picker.
 - **Save** writes to the selected file, or asks for a location the first time.
 - **Save a copy…** chooses another location and writes a portable project file.
+- **Save to my account** keeps the game in the signed-in SpawnKit account (C11c): a new game the first time, then a
+  new version of the same one. If another device saved that game since, nothing is overwritten: this device's version
+  is kept as a separate game, which the builder saves to from then on, and it says so. A game kept in the account
+  counts as saved when New or Open asks about unsaved changes.
+- **Open from my account…** lists the account's games with when they were saved (UTC) and their version, with
+  **Open** and **Delete** (asked first). Opening asks about unsaved changes, like Open project file. Deleting removes
+  only the account's copy. Signed out, both entries open the account screen.
 - **Rename game…** changes the game name as one undoable editor operation.
 
 On narrow phones, **☰** opens Project and **⋯** opens the selected object's Duplicate/Delete actions. Both controls
@@ -179,3 +186,18 @@ interrupted harness run. UI-tree readiness and visible text take precedence over
 
 Per-resource directories, assets, dependency locks, legacy import, cloud sync and extension migrations remain in R5.
 The full novice usability gate and physical-device checks remain separate acceptance evidence.
+
+### Games kept in the account (C11c)
+
+- `SyncedProjectsTest` 5 (server): a kept game opens as the same document; each save is a revision and an older base
+  is refused without overwriting; another account cannot see, open, save or delete it; only real projects are kept
+  and the quota holds; deleting a game or the account removes it.
+- `AccountClientTest` +1: the builder's client against the real routes, including the conflict with the newer copy.
+- `CloudProjectsTest` 6: first save and later versions; a conflict keeps both copies; opening asks about unsaved
+  changes; cancelling keeps the game and deleting forgets the copy; signed out nothing is sent; times shown in UTC.
+- `SyncUiTest` 4: save to the account and open another game on a phone and a desktop; delete asks first; signed out,
+  the menu opens the account screen.
+- Android API 36 (2026-11-29), `tools/android-sync-smoke.py` against a local server, with real taps: sign-up, save a
+  renamed game twice (versions 1 and 2), start a blank game, open the kept game from the account and find its name
+  back. Screenshots: [saved](media/android-sync-saved.png), [Open from my account](media/android-sync-open.png),
+  [opened](media/android-sync-opened.png).

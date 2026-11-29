@@ -148,6 +148,7 @@ internal fun Application.arcade(
                     }
 
                     else -> {
+                        if (asset.isEmpty()) recordPlay(owners, slug.orEmpty())
                         val name = asset.ifEmpty { "index.html" }
                         val bytes = withContext(Dispatchers.IO) { player.asset(name) }
                         val type =
@@ -213,7 +214,7 @@ private fun Route.adRoutes(
 ) {
     post("/api/games/{slug}/ad-events") {
         call.arcadeResponse {
-            if (!limits.allow(request.local.remoteAddress)) {
+            if (!limits.allow(clientAddress())) {
                 response.header(HttpHeaders.RetryAfter, "60")
                 throw ArcadeProblem(HttpStatusCode.TooManyRequests, "Too many ad reports. Try again in a minute.")
             }
@@ -231,7 +232,7 @@ private fun Route.adRoutes(
     }
     post("/api/games/{slug}/purchase-events") {
         call.arcadeResponse {
-            if (!limits.allow(request.local.remoteAddress)) {
+            if (!limits.allow(clientAddress())) {
                 response.header(HttpHeaders.RetryAfter, "60")
                 throw ArcadeProblem(HttpStatusCode.TooManyRequests, "Too many purchase reports. Try again in a minute.")
             }
@@ -356,7 +357,7 @@ private suspend fun RoutingCall.receiveGame(
     limits: PublishLimits,
     save: (GamePackage, ByteArray) -> PublishedGame,
 ): PublishedGame {
-    if (!limits.allow(request.local.remoteAddress)) {
+    if (!limits.allow(clientAddress())) {
         response.header(HttpHeaders.RetryAfter, "60")
         throw ArcadeProblem(HttpStatusCode.TooManyRequests, "Too many publish attempts. Try again in a minute.")
     }
@@ -395,6 +396,16 @@ private suspend fun RoutingCall.receiveGame(
 
 private fun tooLarge(limit: Int) =
     ArcadeProblem(HttpStatusCode.PayloadTooLarge, "This Arcade accepts up to $limit bytes per game. Reduce the game size and try again.")
+
+/** Notes that the player signed in to the Arcade page opened [slug], for My played games (C11c). */
+private suspend fun RoutingCall.recordPlay(
+    owners: ArcadeOwners?,
+    slug: String,
+) {
+    val activity = owners?.activity ?: return
+    val account = cookieAccount(owners.accounts)?.second ?: return
+    withContext(Dispatchers.IO) { activity.played(account.id, slug) }
+}
 
 private suspend fun RoutingCall.arcadeResponse(block: suspend RoutingCall.() -> Unit) {
     try {

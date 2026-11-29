@@ -15,6 +15,8 @@ internal class ArcadeOwners(
     val accounts: Accounts,
     val games: OwnedGames,
     val ads: AdStats? = null,
+    /** Likes and plays for the Arcade page (C11c); plays are recorded for signed-in players. */
+    val activity: PlayerActivity? = null,
 )
 
 /**

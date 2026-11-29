@@ -56,6 +56,19 @@ public sealed interface AgentOutcome {
         override val cost: Cost,
     ) : AgentOutcome
 
+    /**
+     * The agent wants to send the creator's photo to the image model to make characters in [styles] (C16b, ADR-0013).
+     * Nothing has left the device: answer with [AgentSession.confirm] (with the creator's consent) or
+     * [AgentSession.decline].
+     */
+    public data class Confirmation(
+        /** Style IDs that would be made, in order. */
+        public val styles: List<String>,
+        /** The question for the creator, in plain words. */
+        public val message: String,
+        override val cost: Cost,
+    ) : AgentOutcome
+
     /** The session could not finish; staged changes were discarded. */
     public data class Failed(
         /** Plain-language reason. */
@@ -67,7 +80,10 @@ public sealed interface AgentOutcome {
 /**
  * One assistant conversation about the game in [editor] (ADR-0005, ADR-0009). Each prompt stages changes through the
  * [AgentToolbox] against the current workspace revision; the creator then accepts them as one undoable step or rejects
- * them. Cancelling the coroutine that runs [ask] or [answer] stops the session and leaves the game unchanged.
+ * them. Cancelling the coroutine that runs [ask], [answer] or [confirm] stops the session and leaves the game unchanged.
+ *
+ * [characters] makes characters from the photo the creator attached (C16b); without it `make_character` is refused.
+ * The agent can only ask to use it: the photo is sent when the creator calls [confirm], never before.
  *
  * Use it from one thread (the UI thread in the builder).
  */
@@ -77,11 +93,13 @@ public class AgentSession(
     private val sceneId: String,
     private val model: AgentModel,
     private val maxSteps: Int = DEFAULT_MAX_STEPS,
+    private val characters: CharacterMaker? = null,
 ) {
     private val messages = mutableListOf<AgentMessage>()
     private var staged: StagedChanges? = null
     private var toolbox: AgentToolbox? = null
     private var waiting: Waiting? = null
+    private var confirming: Confirming? = null
     private var usage = Usage()
 
     /** The conversation so far, including tool results, for the assistant's details view. */
@@ -105,9 +123,10 @@ public class AgentSession(
         reject()
         val changes = StagedChanges(editor)
         staged = changes
-        toolbox = AgentToolbox(engine, changes, sceneId)
+        toolbox = AgentToolbox(engine, changes, sceneId, characters)
         waiting = null
-        messages += AgentMessage.User(prompt)
+        confirming = null
+        messages += AgentMessage.User(if (characters?.photoAttached == true) "$prompt\n\n$PHOTO_ATTACHED" else prompt)
         return run(onEvent)
     }
 
@@ -125,6 +144,54 @@ public class AgentSession(
         return run(onEvent)
     }
 
+    /**
+     * The creator agreed to send the photo: makes the characters the agent asked for and stages them, then continues.
+     * [consent] must be true: the creator confirmed that the photo shows them or someone who agreed. Refusals and
+     * failures are told to the agent, and nothing is staged for them.
+     */
+    public suspend fun confirm(
+        consent: Boolean,
+        onEvent: (AgentEvent) -> Unit = {},
+    ): AgentOutcome {
+        require(consent) { "Confirm that the photo shows you or someone who agreed" }
+        val pending = checkNotNull(confirming) { "Nothing is waiting for confirmation" }
+        val maker = checkNotNull(characters)
+        val tools = checkNotNull(toolbox)
+        confirming = null
+        val outcome =
+            try {
+                tools.stageCharacter(pending.request, maker.make(pending.request.styles, consent))
+            } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
+                staged?.discard()
+                throw cancelled
+            } catch (problem: Exception) {
+                tools.refusal("No character could be made: ${problem.message ?: "unknown problem"}")
+            }
+        onEvent(AgentEvent.UsedTool(pending.call.name, (outcome as? ToolOutcome.Staged)?.label, outcome is ToolOutcome.Refused))
+        return resume(pending, outcome.text, onEvent)
+    }
+
+    /** The creator chose not to send the photo: the agent is told, nothing is sent, and the session continues. */
+    public suspend fun decline(onEvent: (AgentEvent) -> Unit = {}): AgentOutcome {
+        val pending = checkNotNull(confirming) { "Nothing is waiting for confirmation" }
+        confirming = null
+        val text = checkNotNull(toolbox).refusal(DECLINED).text
+        onEvent(AgentEvent.UsedTool(pending.call.name, null, refused = true))
+        return resume(pending, text, onEvent)
+    }
+
+    private suspend fun resume(
+        pending: Confirming,
+        text: String,
+        onEvent: (AgentEvent) -> Unit,
+    ): AgentOutcome {
+        val replies =
+            pending.replies + ToolReply(pending.call.id, pending.call.name, text) +
+                pending.skipped.map { ToolReply(it.id, it.name, NOT_RUN) }
+        messages += AgentMessage.ToolReplies(replies)
+        return run(onEvent)
+    }
+
     /** Accepts the open proposal as one undoable step labelled [label]. */
     public fun accept(label: String): AcceptResult {
         val changes = changes ?: return AcceptResult.Refused("There is nothing to accept")
@@ -133,11 +200,20 @@ public class AgentSession(
         return result
     }
 
+    /**
+     * Tells the model that the creator reverted the changes it made last (C13b), so the game is back as it was before
+     * them. The builder calls it after undoing an accepted step from the assistant's Revert button.
+     */
+    public fun reverted() {
+        messages += AgentMessage.User(REVERTED)
+    }
+
     /** Discards the open proposal; the game is unchanged. */
     public fun reject() {
         val changes = changes ?: return
         changes.discard()
         waiting = null
+        confirming = null
         messages += AgentMessage.User("(The creator rejected the proposed changes; they were discarded.)")
     }
 
@@ -145,6 +221,7 @@ public class AgentSession(
         val changes = checkNotNull(staged)
         val tools = checkNotNull(toolbox)
         var step = 0
+        var empties = 0
         while (step < maxSteps) {
             step++
             onEvent(AgentEvent.Thinking(step))
@@ -159,8 +236,17 @@ public class AgentSession(
                     return AgentOutcome.Failed("The assistant could not answer: ${problem.message ?: "unknown problem"}", cost)
                 }
             usage += reply.usage
+            if (reply.calls.isEmpty() && reply.text.isNullOrBlank()) {
+                // An empty reply is usually a long one cut off at the output cap: never take it as "done".
+                if (++empties > MAX_EMPTY_REPLIES) {
+                    changes.discard()
+                    return AgentOutcome.Failed(EMPTY, cost)
+                }
+                messages += AgentMessage.User(CUT_OFF)
+                continue
+            }
             messages += AgentMessage.Assistant(reply.text, reply.calls)
-            if (reply.calls.isEmpty()) return conclude(reply.text.orEmpty().ifBlank { "Done." })
+            if (reply.calls.isEmpty()) return conclude(reply.text.orEmpty())
             val replies = mutableListOf<ToolReply>()
             for ((index, call) in reply.calls.withIndex()) {
                 val outcome = tools.call(call.name, call.input)
@@ -169,6 +255,16 @@ public class AgentSession(
                     is ToolOutcome.Question -> {
                         waiting = Waiting(replies.toList(), call, reply.calls.drop(index + 1))
                         return AgentOutcome.Question(outcome.question, outcome.options, cost)
+                    }
+
+                    is ToolOutcome.Confirm -> {
+                        confirming = Confirming(replies.toList(), call, reply.calls.drop(index + 1), outcome.request)
+                        val styles = CharacterRecipe.describe(outcome.request.styles)
+                        return AgentOutcome.Confirmation(
+                            outcome.request.styles,
+                            "Send your photo to the image model to make $styles?",
+                            cost,
+                        )
                     }
 
                     is ToolOutcome.Finished -> {
@@ -206,12 +302,30 @@ public class AgentSession(
         val skipped: List<ToolCall>,
     )
 
+    private class Confirming(
+        val replies: List<ToolReply>,
+        val call: ToolCall,
+        val skipped: List<ToolCall>,
+        val request: CharacterRequest,
+    )
+
     /** Session defaults. */
     public companion object {
         /** Model calls allowed per request. */
-        public const val DEFAULT_MAX_STEPS: Int = 30
+        public const val DEFAULT_MAX_STEPS: Int = 60
 
         private const val NOT_RUN = "Not run: the session paused for the creator."
+        private const val REVERTED = "(The creator reverted your last changes; the game is back as it was before them.)"
+        private const val MAX_EMPTY_REPLIES = 1
+        private const val CUT_OFF =
+            "(Your last reply came back empty, probably cut off because it was too long. Go on from where you were, with " +
+                "fewer tool calls per reply.)"
+        private const val EMPTY = "The assistant's replies came back empty. Nothing in your game changed; try a shorter request."
+        private const val DECLINED = "The creator chose not to send the photo, so nothing was sent and no characters were made."
+
+        /** Added to the creator's prompt when a photo is attached; the model never receives the photo itself. */
+        public const val PHOTO_ATTACHED: String =
+            "(The creator attached a photo to this message. You cannot see it; make_character can turn it into characters.)"
 
         /** Instructions given to every model. */
         public val SYSTEM: String =
@@ -219,14 +333,40 @@ public class AgentSession(
             You help a creator build a 2D game in the SpawnKit builder. The creator may not be a programmer.
             - Start with look_at_game to learn the scene ID, object IDs, components and rules. Never invent IDs.
             - Change the game only with the editing tools; they are the builder's own operations. Every change is
-              staged: nothing reaches the game until the creator reviews and accepts it, and they can reject it.
+              staged and reaches the game as one step when you finish (or after the creator reviews it). The creator
+              can revert that step or edit anything by hand afterwards.
             - Prefer When / If / Do rule blocks. Rule and block numbers start at 1, as the builder shows them.
             - To change many objects (for example every coin), call the tool once per object.
             - If the request is ambiguous (for example which of two scores), call ask_creator instead of guessing.
             - Test rule changes with trace_rules and check_game before you finish. To explain why a rule did not
               fire, trace it and report what the trace shows.
             - Finish with finish and a short summary in plain words, without technical IDs.
+            - Make at most 15 tool calls per reply, so a reply is never cut off.
+            - When the creator asks for a character from an attached photo, call make_character. You never see the
+              photo, and the creator confirms before it is sent. Then arrange or extend the Character if asked.
             - You cannot publish, export or delete saved files; the creator does that in the builder.
+
+            Building a whole game (the creator describes a game rather than one change):
+            - Study a complete example first: look_at_example lists them; read the scenes that match the request.
+            - Plan before building: the scenes (title screen, levels, win and lose scenes), the mechanics, the values
+              kept between scenes (coins, lives), the shop and the ad spots. Keep it small enough to finish well.
+            - The first scene is where play starts: make it the title screen, with a Play button (a shape with a text
+              inside it and "When tapped, go to scene" to the first level). Add scenes with add_scene; look inside any
+              scene with look_at_game and its scene ID.
+            - Each level needs a goal and a way to lose. Going to the win and lose scenes ends a level; give them a
+              button back to the title screen.
+            - Kept values carry between scenes: a number with "Keep across scenes" on and a tag (describe_components
+              names the property), shown with a text.
+            - A shop sells upgrades with the Test purchase block (test purchases only, no real money). Ad spots are
+              set with set_ads (test ads only).
+            - Use body and solid for platforms, spawning for falling or flying objects, and random numbers for
+              variety, as the examples do.
+            - Lay every scene out for a phone held upright: keep what players must see or reach within x from -4.5
+              to 4.5 and y from -4.5 to 4.5, as the examples do. A bigger background is fine; for a bigger level, add
+              a camera that follows the player. check_game names objects that would be off screen.
+            - After building, check every scene with check_game and scene "all", trace the main rules of each level,
+              and fix what they show.
+            - Finish with a short summary: what you made, how to play it, and how to change it by hand.
             """.trimIndent()
     }
 }

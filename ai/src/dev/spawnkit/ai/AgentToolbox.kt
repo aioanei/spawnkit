@@ -1,8 +1,11 @@
 package dev.spawnkit.ai
 
+import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.editing.OperationResult
 import dev.spawnkit.editing.Parameter
 import dev.spawnkit.editing.Picked
+import dev.spawnkit.editing.Project
+import dev.spawnkit.editing.SceneDoc
 import dev.spawnkit.editing.StagedChanges
 import dev.spawnkit.editing.ToolDefinition
 import dev.spawnkit.editing.buildFromJson
@@ -13,6 +16,7 @@ import dev.spawnkit.gameplay.RuleBlockCatalog
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
 import dev.spawnkit.gameplay.StandardEngine
+import dev.spawnkit.presets.GamePresets
 import dev.spawnkit.runtime.ValueKind
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -21,6 +25,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.abs
 
 /** What a tool call did, so a session can react without parsing the text given to the model. */
 public sealed interface ToolOutcome {
@@ -53,6 +58,16 @@ public sealed interface ToolOutcome {
         public val options: List<String>,
     ) : ToolOutcome
 
+    /**
+     * The agent wants to send the creator's photo to the image model ([AgentToolbox.MAKE_CHARACTER]). Nothing is sent
+     * yet: the session waits until the creator confirms or declines.
+     */
+    public data class Confirm(
+        override val text: String,
+        /** What would be made. */
+        public val request: CharacterRequest,
+    ) : ToolOutcome
+
     /** The agent finished and summarized its proposal. */
     public data class Finished(
         override val text: String,
@@ -65,12 +80,15 @@ public sealed interface ToolOutcome {
  * The tools an agent can use on one staged proposal (ADR-0009). Editing tools are derived from the engine's operation
  * catalog, so they are exactly the builder's capabilities, and they only ever change [staged]. Reading tools inspect
  * the staged game, validate it in the real engine and trace rules by headless play. Agents never receive credentials:
- * no tool takes or returns keys, and outward-facing actions such as publishing are not tools.
+ * no tool takes or returns keys, and outward-facing actions such as publishing are not tools. The one tool that sends
+ * something off the device, [MAKE_CHARACTER], only asks: the session uploads after the creator confirms, through
+ * [characters] (`null` where Character Forge is not available).
  */
 public class AgentToolbox(
     private val engine: StandardEngine,
     private val staged: StagedChanges,
     private val sceneId: String,
+    private val characters: CharacterMaker? = null,
 ) {
     /** Every tool, editing tools first. They depend only on [engine], so a server can derive the same list. */
     public val tools: List<ToolDefinition> = definitions(engine)
@@ -81,12 +99,14 @@ public class AgentToolbox(
         input: JsonObject,
     ): ToolOutcome =
         when (name) {
-            LOOK -> ToolOutcome.Looked(look().toString())
+            LOOK -> scene(input)?.let { ToolOutcome.Looked(look(staged.project, it).toString()) } ?: unknownScene(input)
+            EXAMPLE -> example(input)
             COMPONENTS -> ToolOutcome.Looked(components().toString())
-            CHECK -> ToolOutcome.Looked(check())
+            CHECK -> check(input)
             TRACE -> trace(input)
             ASK -> ask(input)
             FINISH -> finish(input)
+            MAKE_CHARACTER -> character(input)
             else -> edit(name, input)
         }
 
@@ -122,13 +142,44 @@ public class AgentToolbox(
         }
     }
 
-    /** The staged game as the creator sees it: objects with their values and rules as blocks. */
-    private fun look(): JsonObject {
-        val project = staged.project
-        val scene = checkNotNull(project.scene(sceneId))
+    /** The scene named by the input's `scene`, or the session's scene; `null` when there is no such scene. */
+    private fun scene(input: JsonObject): String? {
+        val asked = (input["scene"] as? JsonPrimitive)?.content ?: return sceneId
+        return asked.takeIf { staged.project.scene(it) != null }
+    }
+
+    private fun unknownScene(input: JsonObject): ToolOutcome.Refused {
+        val names = staged.project.scenes.joinToString { "${it.id} (${it.name})" }
+        return ToolOutcome.Refused(problem("There is no scene '${(input["scene"] as? JsonPrimitive)?.content}'. Scenes: $names"))
+    }
+
+    /**
+     * The staged game as the creator sees it: every scene in play order (the first is where play starts), the images
+     * and the ad settings, and inside scene [lookAt] the objects with their values and rules as blocks.
+     */
+    private fun look(
+        project: Project,
+        lookAt: String,
+    ): JsonObject {
+        val scene = checkNotNull(project.scene(lookAt))
         return JsonObject(
             mapOf(
                 "game" to JsonPrimitive(project.name),
+                "scenes" to scenes(project),
+                "images" to
+                    JsonArray(
+                        project.images.map { image ->
+                            JsonObject(mapOf("id" to JsonPrimitive(image.id), "name" to JsonPrimitive(image.name)))
+                        },
+                    ),
+                "ads" to
+                    JsonObject(
+                        mapOf(
+                            "banner" to JsonPrimitive(project.ads.banner),
+                            "interstitial" to JsonPrimitive(project.ads.interstitial),
+                            "every" to JsonPrimitive(project.ads.every),
+                        ),
+                    ),
                 "scene" to JsonPrimitive(scene.id),
                 "sceneName" to JsonPrimitive(scene.name),
                 "objects" to
@@ -153,6 +204,66 @@ public class AgentToolbox(
                     ),
             ),
         )
+    }
+
+    /** Every scene in play order; the first is where play starts. */
+    private fun scenes(project: Project): JsonArray =
+        JsonArray(
+            project.scenes.mapIndexed { index, doc ->
+                JsonObject(
+                    mapOf(
+                        "id" to JsonPrimitive(doc.id),
+                        "name" to JsonPrimitive(doc.name),
+                        "start" to JsonPrimitive(index == 0),
+                        "objects" to JsonPrimitive(doc.objects.size),
+                    ),
+                )
+            },
+        )
+
+    /**
+     * The preset games as worked examples (C13a): the list, one game's overview, or one of its scenes in the form
+     * [look] gives. Read-only: nothing is staged, and the example's IDs belong to the example.
+     */
+    private fun example(input: JsonObject): ToolOutcome {
+        val id = (input["example"] as? JsonPrimitive)?.content
+        if (id == null) {
+            val list =
+                GamePresets.all.map { preset ->
+                    JsonObject(
+                        mapOf(
+                            "id" to JsonPrimitive(preset.id),
+                            "name" to JsonPrimitive(preset.name),
+                            "complete" to JsonPrimitive(preset.complete),
+                            "pitch" to JsonPrimitive(preset.pitch),
+                            "teaches" to JsonArray(preset.teaches.map(::JsonPrimitive)),
+                        ),
+                    )
+                }
+            return ToolOutcome.Looked(JsonObject(mapOf("examples" to JsonArray(list))).toString())
+        }
+        val preset =
+            GamePresets.all.firstOrNull { it.id == id }
+                ?: return ToolOutcome.Refused(problem("There is no example '$id'. Examples: ${GamePresets.all.joinToString { it.id }}"))
+        val project = preset.project()
+        val scene = (input["scene"] as? JsonPrimitive)?.content
+        if (scene == null) {
+            val overview =
+                mapOf(
+                    "game" to JsonPrimitive(project.name),
+                    "pitch" to JsonPrimitive(preset.pitch),
+                    "complete" to JsonPrimitive(preset.complete),
+                    "scenes" to scenes(project),
+                    "note" to JsonPrimitive("Look inside a scene with its ID. These IDs belong to the example; never use them here."),
+                )
+            return ToolOutcome.Looked(JsonObject(overview).toString())
+        }
+        if (project.scene(scene) == null) {
+            return ToolOutcome.Refused(
+                problem("${preset.name} has no scene '$scene'. Scenes: ${project.scenes.joinToString { "${it.id} (${it.name})" }}"),
+            )
+        }
+        return ToolOutcome.Looked(look(project, scene).toString())
     }
 
     private fun rule(
@@ -217,18 +328,61 @@ public class AgentToolbox(
             },
         )
 
-    /** Problems the real engine finds in the staged game, as Play would report them. */
-    private fun check(): String {
+    /** Problems the real engine finds in one scene or (with `all`) every scene of the staged game, as Play reports them. */
+    private fun check(input: JsonObject): ToolOutcome {
         val project = staged.project
         val capabilities = project.capabilityProblems(engine.runtime)
-        if (capabilities.isNotEmpty()) return "The game cannot run: ${capabilities.joinToString("; ")}"
-        val world = staged.buildWorld(sceneId)
-        val scene = checkNotNull(project.scene(sceneId))
-        if (world.diagnostics.isEmpty()) return "No problems: every object's rules are ready to run."
-        return world.diagnostics.entries.joinToString("\n") { (id, problems) ->
-            "${scene.find(id)?.name ?: id}: " + problems.joinToString("; ") { it.message }
+        if (capabilities.isNotEmpty()) return ToolOutcome.Looked("The game cannot run: ${capabilities.joinToString("; ")}")
+        if ((input["scene"] as? JsonPrimitive)?.content == ALL) {
+            return ToolOutcome.Looked(project.scenes.joinToString("\n") { "${it.name} (${it.id}): ${check(it.id)}" })
         }
+        val scene = scene(input) ?: return unknownScene(input)
+        return ToolOutcome.Looked(check(scene))
     }
+
+    private fun check(id: String): String {
+        val world = staged.buildWorld(id)
+        val scene = checkNotNull(staged.project.scene(id))
+        val rules =
+            if (world.diagnostics.isEmpty()) {
+                "No problems: every object's rules are ready to run."
+            } else {
+                world.diagnostics.entries.joinToString("\n") { (objectId, problems) ->
+                    "${scene.find(objectId)?.name ?: objectId}: " + problems.joinToString("; ") { it.message }
+                }
+            }
+        val outside = offScreen(scene)
+        if (outside.isEmpty()) return rules
+        return "$rules\nOff screen on a phone: ${outside.joinToString(", ")}. A phone held upright shows about x from " +
+            "-$PHONE_HALF_WIDTH to $PHONE_HALF_WIDTH and y from -$PHONE_HALF_HEIGHT to $PHONE_HALF_HEIGHT around the centre. " +
+            "Move them inside, or add a camera that follows the player for a bigger level."
+    }
+
+    /**
+     * Objects players should see that a phone held upright does not show (C13c): drawn objects whose centre is outside
+     * the phone's view, in a scene without a camera. Spawn templates and their parts are left out, since they are only
+     * copied, and a background bigger than the view is fine because its centre is inside.
+     */
+    private fun offScreen(scene: SceneDoc): List<String> {
+        if (scene.objects.any { it.component(CAMERA) != null }) return emptyList()
+
+        fun ancestry(obj: ObjectDoc): List<ObjectDoc> = listOf(obj) + (obj.parent?.let(scene::find)?.let(::ancestry) ?: emptyList())
+
+        fun coordinate(
+            obj: ObjectDoc,
+            axis: String,
+        ): Double = (obj.component(TRANSFORM)?.values?.get(axis) as? Number)?.toDouble() ?: 0.0
+        return scene.objects
+            .filter { obj -> VISUALS.any { obj.component(it) != null } && ancestry(obj).none { it.component(TEMPLATE) != null } }
+            .mapNotNull { obj ->
+                val chain = ancestry(obj)
+                val x = chain.sumOf { coordinate(it, "x") }
+                val y = chain.sumOf { coordinate(it, "y") }
+                if (abs(x) > PHONE_HALF_WIDTH || abs(y) > PHONE_HALF_HEIGHT) "${obj.name} (at ${place(x)}, ${place(y)})" else null
+            }
+    }
+
+    private fun place(value: Double): String = if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
 
     private fun trace(input: JsonObject): ToolOutcome {
         val seconds = (input["seconds"] as? JsonPrimitive)?.doubleOrNull ?: 3.0
@@ -249,7 +403,8 @@ public class AgentToolbox(
         ) {
             return ToolOutcome.Refused(problem("Play from 0.1 to $MAX_TRACE_SECONDS seconds"))
         }
-        return ToolOutcome.Looked(RuleTrace(engine).run(staged.project, sceneId, seconds, held, objects).explain())
+        val scene = scene(input) ?: return unknownScene(input)
+        return ToolOutcome.Looked(RuleTrace(engine).run(staged.project, scene, seconds, held, objects).explain())
     }
 
     private fun ask(input: JsonObject): ToolOutcome {
@@ -264,6 +419,75 @@ public class AgentToolbox(
             input["summary"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return ToolOutcome.Refused(problem("Give a summary"))
         return ToolOutcome.Finished("Done.", summary)
     }
+
+    private fun character(input: JsonObject): ToolOutcome {
+        val maker = characters ?: return ToolOutcome.Refused(problem(NO_FORGE))
+        maker.unavailable()?.let { return ToolOutcome.Refused(problem(it)) }
+        val styles = (input["styles"] as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.content.orEmpty() }.distinct()
+        if (styles.isEmpty() || styles.size > CharacterRecipe.STYLES.size) {
+            return ToolOutcome.Refused(problem("Choose one to three styles: ${CharacterRecipe.STYLES.keys.joinToString()}"))
+        }
+        styles.firstOrNull { it !in CharacterRecipe.STYLES }?.let {
+            return ToolOutcome.Refused(problem("There is no style '$it'. Choose from ${CharacterRecipe.STYLES.keys.joinToString()}"))
+        }
+        val use = (input["use"] as? JsonPrimitive)?.content ?: styles.first()
+        if (use !in styles) return ToolOutcome.Refused(problem("The character can only use one of the styles being made"))
+        val x = (input["x"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
+        val y = (input["y"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
+        return ToolOutcome.Confirm("Waiting for the creator to confirm sending the photo.", CharacterRequest(styles, use, x, y))
+    }
+
+    /**
+     * Stages what Character Forge [made] for [request]: every image and a Character, as the one batch the builder's
+     * "Character from photo" also makes ([CharacterRecipe]). When the requested style was refused, the Character
+     * shows the first image that was made.
+     */
+    public fun stageCharacter(
+        request: CharacterRequest,
+        made: CharacterResult,
+    ): ToolOutcome {
+        val refused = JsonObject(made.refused.mapValues { (_, reason) -> JsonPrimitive(reason) })
+        if (made.images.isEmpty()) {
+            val reasons =
+                made.refused.entries.joinToString("; ") { (style, reason) -> "${CharacterRecipe.describe(listOf(style))}: $reason" }
+            return ToolOutcome.Refused(problem("No character could be made. ${reasons.ifEmpty { "The image model returned nothing." }}"))
+        }
+        val use = request.use.takeIf { style -> made.images.any { it.style == style } } ?: made.images.first().style
+        val planned = checkNotNull(CharacterRecipe.batch(made.images, use, sceneId, request.x, request.y, staged.nextId))
+        return when (val result = staged.apply(planned.operation)) {
+            is OperationResult.Rejected -> {
+                ToolOutcome.Refused(problem(result.message))
+            }
+
+            is OperationResult.Applied -> {
+                val images =
+                    made.images.zip(planned.imageIds) { image, id ->
+                        JsonObject(
+                            mapOf(
+                                "id" to JsonPrimitive(id),
+                                "style" to JsonPrimitive(image.style),
+                                "name" to JsonPrimitive(CharacterRecipe.imageName(image)),
+                            ),
+                        )
+                    }
+                val text =
+                    JsonObject(
+                        mapOf(
+                            "ok" to JsonPrimitive(true),
+                            "step" to JsonPrimitive(CharacterRecipe.LABEL),
+                            "character" to JsonPrimitive(planned.characterId),
+                            "shows" to JsonPrimitive(use),
+                            "images" to JsonArray(images),
+                            "refused" to refused,
+                        ),
+                    )
+                ToolOutcome.Staged(text.toString(), CharacterRecipe.LABEL)
+            }
+        }
+    }
+
+    /** A tool result saying, in plain words, that [message] went wrong; nothing changed. */
+    public fun refusal(message: String): ToolOutcome.Refused = ToolOutcome.Refused(problem(message))
 
     private fun problem(message: String): String =
         JsonObject(mapOf("ok" to JsonPrimitive(false), "problem" to JsonPrimitive(message))).toString()
@@ -310,6 +534,12 @@ public class AgentToolbox(
         /** Finish with a summary. */
         public const val FINISH: String = "finish"
 
+        /** Study a preset game as a worked example (C13a). */
+        public const val EXAMPLE: String = "look_at_example"
+
+        /** Make characters from the creator's attached photo, after the creator confirms (C16b, ADR-0013). */
+        public const val MAKE_CHARACTER: String = "make_character"
+
         /** The tools for [engine]: its operation catalog as editing tools, then the reading tools (ADR-0009). */
         public fun definitions(engine: StandardEngine): List<ToolDefinition> =
             engine.operations.toolDefinitions(engine.runtime) + readingTools(engine)
@@ -318,9 +548,28 @@ public class AgentToolbox(
             listOf(
                 ToolDefinition(
                     LOOK,
-                    "Look at the game. Returns the scene ID and every object with its ID, name, component values and rules " +
-                        "as blocks (in the same form the rule tools take). Call it first, and again after changes.",
-                    schema(),
+                    "Look at the game. Returns every scene in play order (the first is where play starts), the images and " +
+                        "the ad settings, and inside one scene every object with its ID, name, component values and rules as " +
+                        "blocks (in the same form the rule tools take). Call it first, and again after changes.",
+                    schema("scene" to text("Scene ID to look inside. Default: the scene the creator has open.")),
+                ),
+                ToolDefinition(
+                    EXAMPLE,
+                    "Study a ready-made SpawnKit game as a worked example, read-only. Without input it lists the examples; " +
+                        "complete ones have a title screen, levels, kept values, a shop with test purchases, ads, and win and lose " +
+                        "scenes. With an example it lists its scenes; with a scene too it shows that scene exactly as look_at_game " +
+                        "would. Copy its patterns with the editing tools; its IDs belong to the example, never use them here.",
+                    schema(
+                        "example" to
+                            JsonObject(
+                                mapOf(
+                                    "type" to JsonPrimitive("string"),
+                                    "enum" to JsonArray(GamePresets.all.map { JsonPrimitive(it.id) }),
+                                    "description" to JsonPrimitive("Which example."),
+                                ),
+                            ),
+                        "scene" to text("Scene ID inside the example."),
+                    ),
                 ),
                 ToolDefinition(
                     COMPONENTS,
@@ -330,13 +579,14 @@ public class AgentToolbox(
                 ToolDefinition(
                     CHECK,
                     "Check the game in the real engine, exactly as Play does, and list rule problems. Call it before finishing.",
-                    schema(),
+                    schema("scene" to text("Scene ID to check, or \"$ALL\" for every scene. Default: the scene the creator has open.")),
                 ),
                 ToolDefinition(
                     TRACE,
                     "Play the game headlessly in the real engine and report which rules ran, when, and which conditions were " +
                         "never true. Use it to test changes and to explain why a rule did not fire.",
                     schema(
+                        "scene" to text("Scene ID to play. Default: the scene the creator has open."),
                         "seconds" to number("How long to play, up to $MAX_TRACE_SECONDS seconds. Default 3."),
                         "hold" to
                             JsonObject(
@@ -386,6 +636,42 @@ public class AgentToolbox(
                     ),
                 ),
                 ToolDefinition(
+                    MAKE_CHARACTER,
+                    "Make game characters from the photo the creator attached in this chat, with an image model, in one to " +
+                        "three styles: pixel (pixel art), cartoon or chibi. You never see the photo. The creator is asked to " +
+                        "confirm first, because the photo leaves the device and each style uses part of their allowance; they " +
+                        "may decline. When made, the images and a Character object (a sprite of the style in use, a body, the " +
+                        "player tag, walking and jumping rules) are staged and their IDs returned. Use it only when the " +
+                        "creator asks for a character from their photo.",
+                    schema(
+                        "styles" to
+                            JsonObject(
+                                mapOf(
+                                    "type" to JsonPrimitive("array"),
+                                    "items" to
+                                        JsonObject(
+                                            mapOf(
+                                                "type" to JsonPrimitive("string"),
+                                                "enum" to JsonArray(CharacterRecipe.STYLES.keys.map(::JsonPrimitive)),
+                                            ),
+                                        ),
+                                    "description" to JsonPrimitive("Styles to make, one image each."),
+                                ),
+                            ),
+                        "use" to
+                            JsonObject(
+                                mapOf(
+                                    "type" to JsonPrimitive("string"),
+                                    "enum" to JsonArray(CharacterRecipe.STYLES.keys.map(::JsonPrimitive)),
+                                    "description" to JsonPrimitive("Which of the styles the Character shows. Default: the first."),
+                                ),
+                            ),
+                        "x" to number("Where the Character stands, across. Default 0."),
+                        "y" to number("Where the Character stands, down. Default 0."),
+                        required = listOf("styles"),
+                    ),
+                ),
+                ToolDefinition(
                     FINISH,
                     "Finish and summarize the proposed changes in the creator's words. Nothing changes in the game until the " +
                         "creator accepts.",
@@ -409,7 +695,21 @@ public class AgentToolbox(
         private fun number(description: String): JsonObject =
             JsonObject(mapOf("type" to JsonPrimitive("number"), "description" to JsonPrimitive(description)))
 
+        private fun text(description: String): JsonObject =
+            JsonObject(mapOf("type" to JsonPrimitive("string"), "description" to JsonPrimitive(description)))
+
         private const val MAX_TRACE_SECONDS = 120.0
+
+        /** Half of what a phone held upright shows, in world units, as the preset games are laid out (C13c). */
+        private const val PHONE_HALF_WIDTH = 4.5
+        private const val PHONE_HALF_HEIGHT = 4.5
+        private const val CAMERA = "graphics:camera"
+        private const val TRANSFORM = "graphics:transform"
+        private const val TEMPLATE = "gameplay:template"
+        private val VISUALS = listOf("graphics:shape", "graphics:text", "graphics:sprite")
         private const val REMOVE_SCENE = "remove_scene"
+        private const val ALL = "all"
+        private const val NO_FORGE =
+            "Making characters from photos needs the creator to sign in to a SpawnKit server that offers it (Project, then Account)."
     }
 }

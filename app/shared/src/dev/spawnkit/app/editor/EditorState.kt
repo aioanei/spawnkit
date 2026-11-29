@@ -291,6 +291,26 @@ class EditorState(
         return imageId
     }
 
+    /**
+     * Character Forge results (ADR-0013) join the game as one undo step: every image with its provenance, and a
+     * Character showing the image of style [chosen], with a body, the player tag, and walking and jumping rules.
+     */
+    fun addCharacterImages(
+        images: List<dev.spawnkit.ai.ForgedImage>,
+        chosen: String,
+    ) {
+        val planned =
+            dev.spawnkit.ai.CharacterRecipe.batch(
+                images,
+                chosen,
+                sceneId,
+                round(camera.centerX),
+                round(camera.centerY),
+                editor.saveSnapshot().nextId,
+            ) ?: return
+        if (apply(planned.operation) is OperationResult.Applied) selection = planned.characterId
+    }
+
     /** Adds an object that shows image [imageId] at the centre of the view and selects it. */
     fun addImageObject(imageId: String) {
         val image = project.image(imageId) ?: return
@@ -413,8 +433,21 @@ class EditorState(
         play = null
     }
 
-    /** The world shown in the viewport: the play world while playing, otherwise a preview of the scene. */
+    /**
+     * The assistant's staged game while it works, or while its proposal waits for review (C13b). The viewport draws it
+     * instead of the game so creators watch the game take shape; nothing in [project] changes until the step is applied.
+     */
+    var assistantPreview by mutableStateOf<Project?>(null)
+
+    /**
+     * The world shown in the viewport: a preview of the scene, from [assistantPreview] when it has this scene. Play
+     * worlds are drawn by the play session instead.
+     */
     fun previewWorld(): SceneWorld {
+        assistantPreview
+            ?.takeIf { it.scene(sceneId) != null }
+            ?.let { staged -> runCatching { Editor(engine.runtime, staged).buildPreview(sceneId) }.getOrNull() }
+            ?.let { return it }
         val built = editor.buildPreview(sceneId)
         dragging?.let { (id, offset) ->
             val entity = built.entity(id) ?: return@let

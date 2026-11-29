@@ -6,8 +6,12 @@ import dev.spawnkit.ai.AccountService
 import dev.spawnkit.ai.AccountSession
 import dev.spawnkit.ai.AdStatsReport
 import dev.spawnkit.ai.ArcadeGame
+import dev.spawnkit.ai.CharacterResult
+import dev.spawnkit.ai.CloudProject
+import dev.spawnkit.ai.ProjectConflict
 import dev.spawnkit.ai.ServerStatus
 import dev.spawnkit.app.assistant.MemorySecretStore
+import dev.spawnkit.editing.ProjectCodec
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -204,12 +208,14 @@ internal class FakeAccountService : AccountService {
     var deleted = 0
     private val profile = AccountProfile(1, "Ada", "ada@example.com", "free")
     var aiAvailable = true
+    var charactersAvailable = true
 
     override suspend fun status() =
         ServerStatus(
             emailSignIn = true,
             aiAvailable = aiAvailable,
             ai = if (aiAvailable) "SpawnKit AI is available." else "SpawnKit AI is not set up on this server.",
+            characterAvailable = charactersAvailable,
         )
 
     override suspend fun register(
@@ -282,12 +288,75 @@ internal class FakeAccountService : AccountService {
 
     var stats = AdStatsReport(0, 0, emptyList())
 
+    /** What the fake forge answers, and the last photo it received (for checks that metadata was stripped). */
+    var forged = CharacterResult(emptyList(), emptyMap())
+    var lastPhoto: String? = null
+
+    override suspend fun character(
+        token: String,
+        photo: String,
+        styles: List<String>,
+        consent: Boolean,
+    ): CharacterResult {
+        require(consent)
+        lastPhoto = photo
+        return forged.copy(images = forged.images.filter { it.style in styles })
+    }
+
     override suspend fun adStats(
         token: String,
         slug: String,
     ): AdStatsReport = stats
 
+    /** Games kept in the account, with their project files (C11c). */
+    val kept = mutableListOf<Pair<CloudProject, String>>()
+    private var nextProject = 1L
+    private var savedAt = 0L
+
+    override suspend fun projects(token: String): List<CloudProject> = kept.map { it.first }.sortedByDescending { it.updatedAt }
+
+    override suspend fun openProject(
+        token: String,
+        id: Long,
+    ): Pair<CloudProject, String> = kept.firstOrNull { it.first.id == id } ?: throw AccountException(MISSING, 404)
+
+    override suspend fun createProject(
+        token: String,
+        document: String,
+    ): CloudProject =
+        CloudProject(nextProject++, ProjectCodec.decode(document).name, 1, ++savedAt, document.length).also { kept += it to document }
+
+    override suspend fun saveProject(
+        token: String,
+        id: Long,
+        baseRevision: Long,
+        document: String,
+    ): CloudProject {
+        val index = kept.indexOfFirst { it.first.id == id }
+        if (index < 0) throw AccountException(MISSING, 404)
+        val current = kept[index].first
+        if (current.revision != baseRevision) throw ProjectConflict(CONFLICT, current)
+        val saved =
+            current.copy(
+                name = ProjectCodec.decode(document).name,
+                revision = baseRevision + 1,
+                updatedAt = ++savedAt,
+                chars = document.length,
+            )
+        kept[index] = saved to document
+        return saved
+    }
+
+    override suspend fun deleteProject(
+        token: String,
+        id: Long,
+    ) {
+        if (!kept.removeAll { it.first.id == id }) throw AccountException(MISSING, 404)
+    }
+
     companion object {
         const val TOKEN = "secret-session-token"
+        const val MISSING = "This game is not in your account. It may have been deleted."
+        const val CONFLICT = "This game was saved from another device since you opened it. Nothing was overwritten."
     }
 }

@@ -140,8 +140,9 @@ internal class Accounts(
         val address = email.trim().lowercase()
         if (perEmail.blocked(address) || perAddress.blocked(from)) return AuthResult.Refused(TOO_MANY, retryLater = true)
         val found = db.tx { identity(address) }
-        val matches = passwords.verify(password, found?.passwordHash ?: decoy) && found != null
-        if (!matches) {
+        val hash = found?.passwordHash?.takeIf(passwords::supports)
+        val matches = passwords.verify(password, hash ?: decoy)
+        if (!matches || hash == null || found == null) {
             perEmail.record(address)
             perAddress.record(from)
             return AuthResult.Refused(WRONG)

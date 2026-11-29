@@ -6,6 +6,7 @@ import dev.spawnkit.data.Sessions
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -106,6 +107,26 @@ class AccountsTest {
     }
 
     @Test
+    fun aLegacyAccountKeepsItsIdentityAndCanResetItsPassword() {
+        val original = signedUp()
+        db.tx {
+            Identities.update({ Identities.account eq original.account.id }) {
+                it[passwordHash] = "\$argon2id\$legacy"
+            }
+        }
+
+        val refused = accounts.signIn("ada@example.com", "correct horse", "10.0.0.1")
+        assertEquals(accounts.signIn("nobody@example.com", "correct horse", "10.0.0.2"), refused)
+        assertNotNull(accounts.account(original.token))
+
+        accounts.requestReset("ada@example.com")
+        val reset = assertIs<AuthResult.SignedIn>(accounts.reset("ada@example.com", mail.lastCode("ada@example.com"), "brand new pass"))
+        assertEquals(original.account, reset.account)
+        assertNull(accounts.account(original.token))
+        assertIs<AuthResult.SignedIn>(accounts.signIn("ada@example.com", "brand new pass", "10.0.0.1"))
+    }
+
+    @Test
     fun resetChangesThePasswordAndEndsOtherSessions() {
         val old = signedUp().token
         accounts.requestReset("ada@example.com")
@@ -158,12 +179,31 @@ class AccountsTest {
     }
 
     @Test
-    fun passwordsAreArgon2idAndVerify() {
-        val passwords = Passwords(memoryKb = 1024, iterations = 1)
+    fun passwordsArePbkdf2AndVerify() {
+        val passwords = Passwords(iterations = 1_000)
         val hash = passwords.hash("correct horse")
 
-        assertTrue(hash.startsWith("\$argon2id\$v=19\$m=1024,t=1,p=1\$"), hash)
+        assertTrue(hash.startsWith("\$pbkdf2-sha256\$i=1000\$"), hash)
         assertTrue(passwords.verify("correct horse", hash))
         assertFalse(passwords.verify("correct horsf", hash))
+        assertTrue(Passwords(iterations = 5).verify("correct horse", hash), "the stored count is used, not the default")
+        assertFalse(passwords.hash("correct horse") == hash, "each hash has its own salt")
+    }
+
+    @Test
+    fun theDefaultIsOwaspsCountAndOtherFormsNeverMatch() {
+        assertTrue(Passwords().hash("correct horse").startsWith("\$pbkdf2-sha256\$i=600000\$"))
+        val passwords = testPasswords()
+        val good = passwords.hash("correct horse")
+        val refused =
+            listOf(
+                "\$argon2id\$v=19\$m=1024,t=1,p=1\$c2FsdHNhbHRzYWx0c2FsdA\$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g",
+                good.replace("i=1\$", "i=0\$"),
+                good.replace("i=1\$", "i=99999999999\$"),
+                good.substringBeforeLast('$'),
+                good.replace("pbkdf2-sha256", "pbkdf2-sha1"),
+                "",
+            )
+        for (hash in refused) assertFalse(passwords.verify("correct horse", hash), hash)
     }
 }

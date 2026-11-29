@@ -31,12 +31,20 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   (New game picker with Coin Dash, Tap Targets and Maze Run); C10b, brain-rot presets Aura Farmer and NPC Dodge, and How
   it works guidance in every preset.
 - **Done:** C11a accounts server and hosted AI proxy (PR #94), and C11b sign-in, hosted AI access and My games in the
-  builder (PR #95). Hosted AI still needs a configured server key; Google sign-in, sync and deployment are C11c.
+  builder (PR #95). Hosted AI still needs a configured server key; sync and deployment are C11c.
 - **Done:** C14a kept numbers, spawning, randomness and income, and C14b platform physics (body, solid, On the
   ground, Jump, Set speed, riding moving platforms) and camera follow, each with catalog parity and phone/desktop
   builder tests ([gameplay](docs/gameplay.md#platform-physics-and-camera-follow-c14b)).
-- **Now:** C15 home screen kit, then C12 test ads and purchases, C17 complete templates, C16 Character Forge, C13
-  AI-first building, C11c, C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) and C8 (owner decisions 2026-11-22 and 23, [design](docs/design/2026-11-22-title-screens-presets-accounts-ads.md),
+- **Done:** C15 home screen kit and images, C12 test ads and purchases, and C17 complete-game templates (PRs #99–#103).
+- **In review:** C16 Character Forge (PRs #104, #105), live Anthropic tool calls (#106), C13a Game Architect (#107) and
+  C13b AI-first builder: the chat first, changes applied right away with Revert, prompt-first New game and the labelled
+  whole-game replay ([AI Studio](docs/ai-studio.md#ai-first-builder-c13b)), with C13c's live whole game on Android.
+- **In review:** C11c sync: Save to my account and Open from my account, with revisions
+  ([project files](docs/project-persistence.md)), the Arcade page with likes and My played games, and the deploy
+  steps with trusted-proxy addresses ([hosting](docs/arcade-hosting.md#deploy-c11c)).
+- **Dropped (owner, 2026-11-29):** Google and Apple sign-in. Email and password accounts are the login, and
+  dependencies stay Apache-2.0 or MIT ([ADR-0010](docs/adr/0010-accounts-on-ktor.md#update-2026-11-29-email-only)).
+- **Now:** C11c deployment on Azure, C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) and C8 (owner decisions 2026-11-22 and 23, [design](docs/design/2026-11-22-title-screens-presets-accounts-ads.md),
   [ADR-0010](docs/adr/0010-accounts-on-ktor.md), [ADR-0011](docs/adr/0011-hosted-ai-model-proxy.md)), in the
   [contest delivery track](docs/plans/2026-11-20-engine-foundation-revision.md#contest-delivery-track). Track K
   continues alongside. Check the latest checkpoint in `PROGRESS.md` before continuing.
@@ -171,6 +179,20 @@ unavailable on most machines. Use the aggregates above.
 - Tests use `kotlin.test` in `commonTest` unless a platform API is under test. No live LLM/image API calls in tests;
   use the replaying executor and recorded fixtures.
 
+## Upstream reports
+
+The owner reports bugs in JetBrains products (Kotlin, Compose Multiplatform, the Kotlin Toolchain, Koog, Ktor, IntelliJ
+tooling and the like) to show the teams that the project uses them.
+- **When to write one.** You find behaviour in such a product that is wrong, crashes, or contradicts its documentation.
+  First confirm it is not caused by SpawnKit: reproduce it in isolation where possible, and say so when you could not.
+- **Where.** Add one Markdown file per problem under [docs/upstream/](docs/upstream/README.md), written to be filed as
+  it is: title with product and version, environment, steps to reproduce, expected and actual (quoting the error),
+  SpawnKit's workaround, and evidence. Add a row to the index there.
+- **Tell the owner** in your summary.
+- **Never** include secrets, keys, personal data or the owner's details. Never file the report yourself.
+- **Third-party problems** found on the way (for example Google's Android Gradle Plugin) go in the same folder only
+  when a JetBrains product is involved. Say which part belongs to whom.
+
 ## Guardrails
 
 - Never commit secrets: `.env`, API keys, keystores, signing certificates. Keys come from the environment (development, CI, desktop) or the platform's secure storage on devices, never
@@ -182,7 +204,9 @@ unavailable on most machines. Use the aggregates above.
   or disable a lint rule to get green.
 - Never bypass required checks or branch rules; never force-push `main`; never merge without the owner's authorization.
 - Do not present mocks, placeholders or replayed AI sessions as live functionality. Replay mode must stay labelled.
-- Do not add dependencies without a reason recorded in the PR (license, maintenance, multiplatform support).
+- Do not add dependencies without a reason recorded in the PR (license, maintenance, multiplatform support). Shipped
+  libraries, fonts and media must be Apache-2.0 or MIT, including what they bring with them (owner, 2026-11-29;
+  [THIRD_PARTY](docs/THIRD_PARTY.md)). Check the POM licences first.
 
 ## Workflow
 

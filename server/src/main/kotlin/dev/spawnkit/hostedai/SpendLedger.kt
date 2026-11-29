@@ -22,8 +22,8 @@ import java.util.Locale
 internal data class AiLimits(
     /** Everything the server may spend on AI in one calendar month (UTC). */
     val monthlyMicros: Long = 20_000_000,
-    /** What one account may spend in one UTC day. */
-    val dailyMicros: Long = 1_000_000,
+    /** What one account may spend in one UTC day: two whole games from one prompt (about $1.50 each, C13a). */
+    val dailyMicros: Long = 3_000_000,
     /** Model calls one account may make per hour. */
     val callsPerHour: Int = 120,
 )
@@ -33,8 +33,12 @@ internal data class ModelPrices(
     val inputMicrosPerToken: Long = 3,
     val outputMicrosPerToken: Long = 15,
 ) {
-    /** What [usage] cost. */
-    fun cost(usage: Usage): Long = usage.inputTokens * inputMicrosPerToken + usage.outputTokens * outputMicrosPerToken
+    /** What [usage] cost; prompt-cache writes cost 1.25 × the input price and reads 0.1 ×, rounded up. */
+    fun cost(usage: Usage): Long =
+        usage.inputTokens * inputMicrosPerToken +
+            usage.outputTokens * outputMicrosPerToken +
+            (usage.cacheWriteTokens * inputMicrosPerToken * 5 + 3) / 4 +
+            (usage.cacheReadTokens * inputMicrosPerToken + 9) / 10
 }
 
 /** Spending set aside for one model call before it runs. */

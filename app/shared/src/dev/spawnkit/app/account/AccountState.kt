@@ -12,18 +12,41 @@ import dev.spawnkit.ai.AccountSession
 import dev.spawnkit.ai.AdStatsReport
 import dev.spawnkit.ai.AgentModel
 import dev.spawnkit.ai.ArcadeGame
+import dev.spawnkit.ai.CharacterResult
+import dev.spawnkit.ai.CloudProject
 import dev.spawnkit.ai.HostedModel
+import dev.spawnkit.ai.ProjectConflict
 import dev.spawnkit.ai.ServerStatus
 import dev.spawnkit.app.assistant.HostedChoice
+import dev.spawnkit.app.assistant.PhotoForge
 import dev.spawnkit.app.assistant.SecretStore
+import dev.spawnkit.editing.ProjectImages
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** One HTTP client for every SpawnKit server call; the platform's engine is found on the classpath. */
-internal val sharedHttpClient: HttpClient by lazy { HttpClient() }
+/**
+ * One HTTP client for every SpawnKit server call; the platform's engine is found on the classpath. Engines time out
+ * after 10 to 15 seconds by default, but Character Forge and long assistant replies take up to a few minutes, so the
+ * waits are set here explicitly.
+ */
+internal val sharedHttpClient: HttpClient by lazy {
+    HttpClient {
+        install(HttpTimeout) {
+            connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
+            requestTimeoutMillis = SERVER_WORK_MILLIS
+            socketTimeoutMillis = SERVER_WORK_MILLIS
+        }
+    }
+}
+
+private const val CONNECT_TIMEOUT_MILLIS = 15_000L
+
+/** Longest wait for a server answer: three images in a row through the image model take about two minutes. */
+private const val SERVER_WORK_MILLIS = 240_000L
 
 /**
  * The creator's SpawnKit account in the builder (C11b, ADR-0010): which server, who is signed in, and the session.
@@ -194,13 +217,68 @@ class AccountState(
         owned { api, token -> api.unpublish(token, slug) }
     }
 
+    /**
+     * Makes characters from [png] in [styles] through the server's Character Forge (ADR-0013). The photo is stripped
+     * of metadata here, before it leaves the device. Throws [AccountException] with a plain message.
+     */
+    suspend fun forge(
+        png: ByteArray,
+        styles: List<String>,
+        consent: Boolean,
+    ): CharacterResult {
+        val token = token() ?: throw AccountException(SIGN_IN_FIRST, 401)
+        val photo = ProjectImages.encode(ProjectImages.stripMetadata(png))
+        return signedInApi().character(token, photo, styles, consent)
+    }
+
+    /** Character Forge for the assistant (C16b), when signed in to a server that offers it; otherwise `null`. */
+    fun photoForge(): PhotoForge? {
+        if (!signedIn || status?.characterAvailable != true) return null
+        return PhotoForge(::forge)
+    }
+
     /** Test ad statistics of the owned game [slug] from Arcade plays (C12). Throws [AccountException] with a plain message. */
     suspend fun adStats(slug: String): AdStatsReport {
         val token = token() ?: throw AccountException(SIGN_IN_FIRST, 401)
         return signedInApi().adStats(token, slug)
     }
 
+    /** The games kept in the account, most recently saved first (C11c). Throws [AccountException] with a plain message. */
+    suspend fun projects(): List<CloudProject> = signedInCall { api, token -> api.projects(token) }
+
+    /** The kept game [id] with its project file. */
+    suspend fun openProject(id: Long): Pair<CloudProject, String> = signedInCall { api, token -> api.openProject(token, id) }
+
+    /** Keeps [document] in the account as a new game. */
+    suspend fun createProject(document: String): CloudProject = signedInCall { api, token -> api.createProject(token, document) }
+
+    /** Saves [document] over the kept game [id], started from [baseRevision]; a newer copy throws [ProjectConflict]. */
+    suspend fun saveProject(
+        id: Long,
+        baseRevision: Long,
+        document: String,
+    ): CloudProject = signedInCall { api, token -> api.saveProject(token, id, baseRevision, document) }
+
+    /** Deletes the kept game [id]. */
+    suspend fun deleteProject(id: Long) {
+        signedInCall { api, token -> api.deleteProject(token, id) }
+    }
+
     override fun toString(): String = "AccountState(server=${secrets.read(SERVER_NAME)}, account=$account)"
+
+    /** Runs [work] as the signed-in account; an ended session signs out with a plain message. */
+    private suspend fun <T> signedInCall(work: suspend (AccountService, String) -> T): T {
+        val token = token() ?: throw AccountException(SIGN_IN_FIRST, 401)
+        return try {
+            work(signedInApi(), token)
+        } catch (problem: AccountException) {
+            if (problem.status == 401) {
+                clear(SESSION_ENDED)
+                throw AccountException(SESSION_ENDED, 401)
+            }
+            throw problem
+        }
+    }
 
     private suspend fun <T> owned(work: suspend (AccountService, String) -> T): T {
         val token = token() ?: throw AccountException(SIGN_IN_FIRST, 401)

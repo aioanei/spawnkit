@@ -47,6 +47,7 @@ fun ProjectMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    val cloud = LocalCloudProjects.current
     TextButton(
         { expanded = true },
         Modifier
@@ -73,6 +74,17 @@ fun ProjectMenu(
         MenuAction("Save a copy…", "project-copy", session.files.picker != null) {
             expanded = false
             session.save(copy = true)
+        }
+        if (cloud != null && onAccount != null) {
+            // Signed out, both open the account screen: keeping games in an account needs one (C11c).
+            MenuAction("Save to my account", "project-save-account", !cloud.busy) {
+                expanded = false
+                if (cloud.signedIn) cloud.save() else onAccount()
+            }
+            MenuAction("Open from my account…", "project-open-account") {
+                expanded = false
+                if (cloud.signedIn) cloud.choose() else onAccount()
+            }
         }
         MenuAction("Rename game…", "project-rename") {
             expanded = false
@@ -150,7 +162,10 @@ private fun RenameGame(
 
 /** Debounced autosave and explicit recovery/navigation decisions. No dialog silently discards an existing draft. */
 @Composable
-fun ProjectDialogs(session: ProjectSession) {
+fun ProjectDialogs(
+    session: ProjectSession,
+    newGameAi: NewGameAi? = null,
+) {
     val state = session.state
     LaunchedEffect(state.revision, session.recovery) {
         delay(500)
@@ -201,7 +216,7 @@ fun ProjectDialogs(session: ProjectSession) {
 
         else -> {}
     }
-    NewGamePicker(session)
+    NewGamePicker(session, ai = newGameAi)
     val action = session.pending ?: return
     AlertDialog(
         onDismissRequest = session::cancelNavigation,
@@ -209,6 +224,12 @@ fun ProjectDialogs(session: ProjectSession) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Save a project file before ${if (action == ProjectAction.New) "starting a new game" else "opening another game"}.")
+                if (session.cloud != null) {
+                    Text(
+                        "Changes since your last Save to my account are not in your account yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 Text(
                     "Cancel keeps your current game open. Discard continues without saving these changes.",
                     style = MaterialTheme.typography.bodySmall,
