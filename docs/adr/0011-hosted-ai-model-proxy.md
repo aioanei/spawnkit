@@ -36,8 +36,9 @@ everything with the builder's tools. The owner decided:
 4. **Spending limits.**
    - A **monthly cap**, $20 by default (`SPAWNKIT_AI_MONTHLY_DOLLARS`). It is kept in the database from the usage the
      model reports. When it is reached, requests are refused with a plain message and the date the cap resets.
-   - A **per-account fair-use limit** protects that shared cap from one account. The default is $1 of AI per account
-     per day (`SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS`), plus a request rate limit.
+   - A **per-account fair-use limit** protects that shared cap from one account. The default is $3 of AI per account
+     per day (`SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS`), plus a request rate limit. It was $1 until a whole game from
+     one prompt turned out to cost about $1.50 (C13a); the owner raised it on 2026-11-29.
    - These are abuse protection, not paid tiers. Everything is free.
 5. **Subscriptions plug in later.** The check that allows a request reads an account's **plan**. Every account is on
    the free plan for now; paid plans and their billing (Stripe, Google Play, App Store) come with the launch, after the

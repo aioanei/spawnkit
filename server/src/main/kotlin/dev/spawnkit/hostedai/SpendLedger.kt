@@ -22,8 +22,8 @@ import java.util.Locale
 internal data class AiLimits(
     /** Everything the server may spend on AI in one calendar month (UTC). */
     val monthlyMicros: Long = 20_000_000,
-    /** What one account may spend in one UTC day. */
-    val dailyMicros: Long = 1_000_000,
+    /** What one account may spend in one UTC day: two whole games from one prompt (about $1.50 each, C13a). */
+    val dailyMicros: Long = 3_000_000,
     /** Model calls one account may make per hour. */
     val callsPerHour: Int = 120,
 )
