@@ -186,22 +186,33 @@ internal fun Application.arcadePage(
             )
         }
         get("/sign-in") {
-            call.respondPage("Sign in · SpawnKit Arcade", signInForm(null))
+            val token = call.signInToken(local) ?: Tokens.newToken()
+            call.response.cookies.append(signInCookie(token, local, SIGN_IN_SECONDS))
+            call.respondPage("Sign in · SpawnKit Arcade", signInForm(token))
         }
         post("/sign-in") {
             val form = call.receiveParameters()
+            val token = call.signInToken(local)
+            if (token == null || !Tokens.same(form["csrf"].orEmpty(), csrf(token))) {
+                return@post call.respondPage(
+                    "Sign in · SpawnKit Arcade",
+                    "<p>Open the <a href=\"/sign-in\">sign-in page</a> and try again.</p>",
+                    HttpStatusCode.Forbidden,
+                )
+            }
             val email = form["email"].orEmpty()
             val password = form["password"].orEmpty()
             val result = withContext(Dispatchers.IO) { accounts.signIn(email, password, call.request.local.remoteAddress) }
             when (result) {
                 is AuthResult.SignedIn -> {
                     call.response.cookies.append(sessionCookie(result.token, local, SESSION_SECONDS))
+                    call.response.cookies.append(signInCookie("", local, 0))
                     call.respondRedirect("/")
                 }
 
                 is AuthResult.Refused -> {
                     val status = if (result.retryLater) HttpStatusCode.TooManyRequests else HttpStatusCode.Unauthorized
-                    call.respondPage("Sign in · SpawnKit Arcade", signInForm(result.message), status)
+                    call.respondPage("Sign in · SpawnKit Arcade", signInForm(token, result.message), status)
                 }
             }
         }
@@ -258,16 +269,39 @@ private fun sessionCookie(
     extensions = mapOf("SameSite" to "Lax"),
 )
 
-private fun signInForm(problem: String?) =
-    buildString {
-        append("<header><h1><a href=\"/\">SpawnKit Arcade</a></h1></header><main><section><h2>Sign in</h2>")
-        problem?.let { append("<p class=\"problem\" role=\"alert\">${esc(it)}</p>") }
-        append("<form method=\"post\" action=\"/sign-in\" class=\"stack\">")
-        append("<label>Email <input type=\"email\" name=\"email\" autocomplete=\"email\" required></label>")
-        append("<label>Password <input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label>")
-        append("<button type=\"submit\">Sign in</button></form>")
-        append("<p>No account yet? Create one in the SpawnKit builder: Project → Account.</p></section></main>")
-    }
+private fun signInCookieName(local: Boolean) = if (local) "spawnkit_sign_in" else "__Host-spawnkit_sign_in"
+
+private fun ApplicationCall.signInToken(local: Boolean): String? =
+    request.cookies[signInCookieName(local), CookieEncoding.RAW]?.takeIf { SIGN_IN_TOKEN.matches(it) }
+
+private fun signInCookie(
+    token: String,
+    local: Boolean,
+    maxAge: Int,
+) = Cookie(
+    signInCookieName(local),
+    token,
+    encoding = CookieEncoding.RAW,
+    maxAge = maxAge,
+    path = "/",
+    secure = !local,
+    httpOnly = true,
+    extensions = mapOf("SameSite" to "Strict"),
+)
+
+private fun signInForm(
+    token: String,
+    problem: String? = null,
+) = buildString {
+    append("<header><h1><a href=\"/\">SpawnKit Arcade</a></h1></header><main><section><h2>Sign in</h2>")
+    problem?.let { append("<p class=\"problem\" role=\"alert\">${esc(it)}</p>") }
+    append("<form method=\"post\" action=\"/sign-in\" class=\"stack\">")
+    append(csrfField(token))
+    append("<label>Email <input type=\"email\" name=\"email\" autocomplete=\"email\" required></label>")
+    append("<label>Password <input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label>")
+    append("<button type=\"submit\">Sign in</button></form>")
+    append("<p>No account yet? Create one in the SpawnKit builder: Project → Account.</p></section></main>")
+}
 
 private fun likes(count: Long) = if (count == 1L) "1 like" else "$count likes"
 
@@ -304,6 +338,8 @@ private suspend fun ApplicationCall.respondPage(
 }
 
 private const val SESSION_SECONDS = 30 * 24 * 60 * 60
+private const val SIGN_IN_SECONDS = 15 * 60
+private val SIGN_IN_TOKEN = Regex("[A-Za-z0-9_-]{43}")
 
 private const val STYLE =
     "body{margin:0 auto;max-width:760px;padding:16px;font:16px/1.5 system-ui,sans-serif;background:#12141a;color:#e8eaf0}" +
