@@ -71,8 +71,14 @@ fun BrowserExample(
                             Modifier.heightIn(min = 48.dp).testTag("example-restart"),
                         ) { Text("Restart") }
                     }
-                    state.message?.let { Text(it, Modifier.padding(horizontal = 16.dp)) }
-                    Viewport(state, Modifier.weight(1f), touchControls = touch)
+                    if (state.play != null) {
+                        Viewport(state, Modifier.weight(1f), touchControls = touch)
+                    } else {
+                        Text(
+                            state.message ?: "Play stopped. Restart to play again.",
+                            Modifier.padding(16.dp),
+                        )
+                    }
                 }
             }
         }

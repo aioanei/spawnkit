@@ -186,7 +186,7 @@ fun EditorScreen(
             }
         AccountScreen(
             accounts,
-            secrets.where,
+            if (secrets.persistent) secrets.where else "memory until you close Studio",
             intent,
             onContinue =
                 next?.let { action ->

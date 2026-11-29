@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 internal fun CreatorWelcome(
     onChoose: (String) -> Unit,
     openFile: Boolean,
+    showBrand: Boolean,
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
@@ -42,7 +43,9 @@ internal fun CreatorWelcome(
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("noslopify Studio", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+                if (showBrand) {
+                    Text("noslopify Studio", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+                }
                 Text(
                     "Start a game",
                     Modifier.semantics { heading() }.testTag("creator-welcome"),

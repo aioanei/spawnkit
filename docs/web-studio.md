@@ -6,7 +6,7 @@ playtest tools. The landing page loads without the Kotlin or Skiko runtime. The 
 visitor opens a Studio or playable example link.
 
 [Desktop landing](media/web-landing-desktop.webp) · [Phone landing](media/web-landing-phone.webp) ·
-[Guest Studio](media/web-landing-studio.webp)
+[Guest Studio](media/web-landing-studio.webp) · [Android first launch](media/web-landing-android.webp)
 
 Android and iOS enter the shared creator directly. On first use it offers a blank game, templates, AI and, where
 the platform has a project picker, opening a file. Returning creators resume their latest readable draft. The

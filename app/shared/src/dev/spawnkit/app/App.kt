@@ -63,7 +63,7 @@ private fun CreatorApp(
     }
     MaterialTheme(colorScheme = SpawnKitColors) {
         if (showWelcome) {
-            CreatorWelcome(onChoose = ::enter, openFile = files.picker != null)
+            CreatorWelcome(onChoose = ::enter, openFile = files.picker != null, showBrand = !browser)
         } else {
             EditorScreen(
                 session.state,
