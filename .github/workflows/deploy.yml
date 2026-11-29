@@ -1,0 +1,98 @@
+name: deploy
+
+# Deploys the SpawnKit server to the owner's host only when someone runs it from the Actions tab (Run workflow), never
+# on push. It builds the chosen branch, tag or commit, uploads the server as the `deploy` user, and the host's
+# root-owned `spawnkit-install` swaps it in, restarts the service and waits for /health. The server's settings and keys
+# stay on the host in /etc/spawnkit.env; this workflow never sees them.
+#
+# Environment `production`: secrets DEPLOY_SSH_KEY (the deploy user's private key) and DEPLOY_KNOWN_HOSTS (the host's
+# pinned SSH key); variables DEPLOY_HOST and DEPLOY_USER. See docs/arcade-hosting.md, "Deploy from GitHub".
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to deploy
+        required: true
+        default: main
+      rollback:
+        description: Put the previous build back instead (ignores the branch)
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: ${{ inputs.rollback && 'roll back' || format('deploy {0}', inputs.ref) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: https://${{ vars.DEPLOY_HOST }}
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+    steps:
+      - uses: actions/checkout@v7
+        if: ${{ !inputs.rollback }}
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-java@v6
+        if: ${{ !inputs.rollback }}
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+        if: ${{ !inputs.rollback }}
+
+      # The server bundles the web player, which the Kotlin Toolchain builds (see ci.yml).
+      - name: Cache Kotlin Toolchain distribution, JDKs and dependencies
+        if: ${{ !inputs.rollback }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'gradle/libs.versions.toml', '**/module.yaml', 'toolchain/*.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      - name: Test and build the server
+        if: ${{ !inputs.rollback }}
+        run: |
+          ./gradlew --console=plain :server:test :server:installDist
+          tar -C server/build/install/server -czf spawnkit-server.tar.gz .
+          echo "Built $(git rev-parse --short HEAD) ($(du -h spawnkit-server.tar.gz | cut -f1))"
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host target\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 20\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+
+      - name: Install on the host
+        if: ${{ !inputs.rollback }}
+        run: |
+          scp spawnkit-server.tar.gz target:/tmp/spawnkit-server.tar.gz
+          ssh target sudo /usr/local/bin/spawnkit-install
+
+      - name: Roll back on the host
+        if: ${{ inputs.rollback }}
+        run: ssh target sudo /usr/local/bin/spawnkit-install --rollback
+
+      - name: Check from outside
+        run: curl -fsS --retry 5 --retry-delay 3 "https://$DEPLOY_HOST/health" && echo " <- https://$DEPLOY_HOST answers"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
