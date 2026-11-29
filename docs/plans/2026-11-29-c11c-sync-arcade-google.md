@@ -67,6 +67,8 @@ Google sign-in needs the owner's Google OAuth client IDs to be seen working live
 - Tests: the page lists games; likes need sign-in; plays are recorded only for signed-in players; escaping.
 
 ## Part 3: Google sign-in
+
+**Status (2026-11-29).** The server side is done (`GoogleSignIn`, `POST /api/auth/google`, `POST /api/me/google`, `GoogleSignInTest` 8). Still to do: the Android button (Credential Manager), the desktop browser flow and the Arcade page's button. They need new dependencies (Android) and the owner's OAuth client IDs to be seen working.
 - Server: `POST /api/auth/google` with an ID token, verified against Google's keys (RS256, `aud`, `iss`, `exp`), using
   the JDK only. `SPAWNKIT_GOOGLE_CLIENT_IDS` lists accepted client IDs; without it, Google is hidden
   (`/api/server` says so). Tests with a fake key set and issuer.

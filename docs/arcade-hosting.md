@@ -36,6 +36,7 @@ names it loaded, builds the installed server and starts it.
 | `OPENAI_API_KEY` | unset | The owner's image model key for Character Forge (ADR-0013). Without it, `/api/ai/character` answers that Character Forge is not set up, and the builder hides "Character from photo…". |
 | `SPAWNKIT_IMAGE_MODEL` | `gpt-image-1-mini` | The OpenAI image model Character Forge uses. |
 | `SPAWNKIT_AI_MONTHLY_DOLLARS` | `20` | Everything the server may spend on AI in one calendar month (UTC). |
+| `SPAWNKIT_GOOGLE_CLIENT_IDS` | unset | Comma-separated OAuth client IDs from the owner's Google Cloud project whose ID tokens the server accepts (C11c). The first is given to clients in `/api/server`. Without it, Google sign-in is hidden. |
 | `SPAWNKIT_TRUSTED_PROXIES` | unset | Comma-separated addresses of the reverse proxies in front of the server, for example `127.0.0.1`. Only requests from them have their `X-Forwarded-For` believed, so per-address limits count each player rather than the proxy. |
 | `SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS` | `3` | What one account may spend on AI in one UTC day: about two whole games from one prompt. |
 
@@ -52,6 +53,8 @@ Secrets come only from the environment. The startup log prints the configuration
 | `POST /api/auth/sign-out` | (bearer token) | 204 |
 | `POST /api/auth/reset` | `email` | 202 and a message. A code is emailed if the account exists. |
 | `POST /api/auth/reset/confirm` | `email`, `code`, `password` | `token` and `account`. Other sessions end. |
+| `POST /api/auth/google` | `idToken` (a Google ID token) | `token` and `account`. A new Google user gets an account. An existing verified email account with the same address is not merged: 401 asks to sign in with the password and add Google. 503 when not configured. |
+| `POST /api/me/google` | `idToken` (bearer token) | Adds Google sign-in to the signed-in account. 409 when that Google account already signs in to another one. |
 | `GET /api/me`, `DELETE /api/me` | (bearer token) | The account; deleting removes it, its sessions and projects. Its games stay published, unowned. |
 | `GET /api/me/games` | (bearer token) | Games this account published. |
 | `GET /api/me/projects` | (bearer token) | Games kept in this account (C11c), newest first: `id`, `name`, `revision`, `updatedAt`, `chars`. |
@@ -67,6 +70,9 @@ Signed-in requests send `Authorization: Bearer <token>`. Errors are `{"error": "
   token or code. Sessions last 30 days. Codes last 15 minutes and allow 5 tries.
 - **Kept games.** Each must be a project the server can open (`ProjectCodec`), at most 10 M characters, and at most
   50 per account. Another account's game answers 404. Deleting an account deletes its kept games.
+- **Google ID tokens** are verified on the server with the JDK: the RS256 signature against Google's published keys
+  (cached as long as Google says, refreshed for an unknown key at most once a minute), the issuer, the audience (one
+  of `SPAWNKIT_GOOGLE_CLIENT_IDS`), the expiry and a verified email. Failed attempts are limited per address.
 - **No enumeration.** Register, sign-in and reset answer the same whether an email has an account or not.
 - **Limits.** Sign-in: 5 failures per email and 10 per network address in 15 minutes. Emails: 5 per address in 15
   minutes. Code requests: 10 per network address in 15 minutes. These counters live in memory; a restart forgets them.

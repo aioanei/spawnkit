@@ -1,6 +1,23 @@
 # SpawnKit progress
 
-## Current checkpoint — C11c deployment steps (2026-11-29)
+## Current checkpoint — C11c Google sign-in on the server (2026-11-29)
+
+- **Branch.** `feat/76-google-sign-in`, stacked on `feat/76-deployment` (PR #112).
+- **Added.**
+  - `POST /api/auth/google` verifies a Google ID token with the JDK: the RS256 signature against Google's keys (cached),
+    the issuer, the audience (`SPAWNKIT_GOOGLE_CLIENT_IDS`), the expiry and a verified email.
+  - A new Google user gets an account. A verified email account with the same address is never merged; its owner
+    links Google with `POST /api/me/google`. An unverified registration does not block the email's owner.
+  - `/api/server` reports `googleSignIn` and the public client ID. Without client IDs, Google is hidden.
+- **Evidence.** `GoogleSignInTest` 8 with a fake key set: valid tokens, ten kinds of refused tokens, the key cache,
+  new accounts, no merging, linking, one link per Google account, and unavailable without configuration. Server: 92
+  tests.
+- **Owner steps.** Create OAuth client IDs (web, Android with the app's signing certificate, desktop) in Google Cloud and
+  set `SPAWNKIT_GOOGLE_CLIENT_IDS`. The Android and desktop buttons and the Arcade page's button come after that: the
+  Android one needs `androidx.credentials` and Google's ID library (to be recorded as new dependencies).
+- **Also waiting for the owner.** The C19 direction (PR #113, docs only) and the deploy steps on the host.
+
+## Previous checkpoint — C11c deployment steps (2026-11-29)
 
 - **Branch.** `feat/76-deployment`, stacked on `fix/player-arrows` (PR #111), on the Arcade page (PR #110).
 - **Added.** `SPAWNKIT_TRUSTED_PROXIES`: behind a trusted reverse proxy, per-address limits read the client from
