@@ -30,11 +30,11 @@ membership yet.
      - Email is verified with a short-lived code, and passwords are reset with a code.
      - Codes are sent by SMTP. In local mode only (`SPAWNKIT_LOCAL=1`, without SMTP), codes are written to the
        server console, clearly labelled.
-   - **Google.**
+   - **Google** (dropped on 2026-11-29, see the update below).
      - On Android, Credential Manager returns an ID token. Desktop and the Arcade page use the authorization-code
        flow with `state` and PKCE.
      - The server verifies the ID token's issuer, audience, expiry and signature.
-   - **Apple: designed, built when the owner has an Apple Developer membership.** It uses the web flow with
+   - **Apple: designed, built when the owner has an Apple Developer membership** (dropped on 2026-11-29 with Google). It uses the web flow with
      `form_post`, a client-secret JWT signed with the owner's key, and ID-token verification like Google's. The App
      Store will require it in the iOS app once Google sign-in is offered there.
    - **Behaviour common to all methods.**
@@ -74,3 +74,10 @@ membership yet.
   not sign in. The owner wants email sign-in, and does not need GitHub.
 - **A hosted backend (Firebase or Supabase).** Faster to wire, but data would move off SpawnKit's own server. It
   would add an outside account to every deployment and split ad statistics across two backends.
+
+## Update 2026-11-29: email only
+
+The owner dropped Google and Apple sign-in. SpawnKit's login is the email and password account above, with emailed
+codes. Reasons: the contest needs only a working login system, and its rules call for Apache-2.0 or MIT dependencies,
+while Google's Android sign-in library (`googleid`) and the Play services it brings are under the Android SDK License.
+The server-side Google verification (PR #114) was closed unmerged. Adding a provider later starts from a new decision.

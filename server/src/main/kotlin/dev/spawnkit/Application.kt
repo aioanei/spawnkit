@@ -41,6 +41,7 @@ fun Application.module() {
 internal fun Application.spawnkit(config: ServerConfig) {
     log.info("Starting SpawnKit: $config")
     if (config.local) log.info("Local mode: without SMTP, account codes are printed to this console. Never use it in production.")
+    attributes.put(TrustedProxies, config.trustedProxies)
     val db = Db.open(config.databaseFile)
     val accounts = Accounts(db, config.mail)
     val activity = PlayerActivity(db)

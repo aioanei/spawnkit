@@ -214,7 +214,7 @@ private fun Route.adRoutes(
 ) {
     post("/api/games/{slug}/ad-events") {
         call.arcadeResponse {
-            if (!limits.allow(request.local.remoteAddress)) {
+            if (!limits.allow(clientAddress())) {
                 response.header(HttpHeaders.RetryAfter, "60")
                 throw ArcadeProblem(HttpStatusCode.TooManyRequests, "Too many ad reports. Try again in a minute.")
             }
@@ -232,7 +232,7 @@ private fun Route.adRoutes(
     }
     post("/api/games/{slug}/purchase-events") {
         call.arcadeResponse {
-            if (!limits.allow(request.local.remoteAddress)) {
+            if (!limits.allow(clientAddress())) {
                 response.header(HttpHeaders.RetryAfter, "60")
                 throw ArcadeProblem(HttpStatusCode.TooManyRequests, "Too many purchase reports. Try again in a minute.")
             }
@@ -357,7 +357,7 @@ private suspend fun RoutingCall.receiveGame(
     limits: PublishLimits,
     save: (GamePackage, ByteArray) -> PublishedGame,
 ): PublishedGame {
-    if (!limits.allow(request.local.remoteAddress)) {
+    if (!limits.allow(clientAddress())) {
         response.header(HttpHeaders.RetryAfter, "60")
         throw ArcadeProblem(HttpStatusCode.TooManyRequests, "Too many publish attempts. Try again in a minute.")
     }

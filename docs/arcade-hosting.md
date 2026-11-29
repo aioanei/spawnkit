@@ -36,6 +36,7 @@ names it loaded, builds the installed server and starts it.
 | `OPENAI_API_KEY` | unset | The owner's image model key for Character Forge (ADR-0013). Without it, `/api/ai/character` answers that Character Forge is not set up, and the builder hides "Character from photo…". |
 | `SPAWNKIT_IMAGE_MODEL` | `gpt-image-1-mini` | The OpenAI image model Character Forge uses. |
 | `SPAWNKIT_AI_MONTHLY_DOLLARS` | `20` | Everything the server may spend on AI in one calendar month (UTC). |
+| `SPAWNKIT_TRUSTED_PROXIES` | unset | Comma-separated addresses of the reverse proxies in front of the server, for example `127.0.0.1`. Only requests from them have their `X-Forwarded-For` believed, so per-address limits count each player rather than the proxy. |
 | `SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS` | `3` | What one account may spend on AI in one UTC day: about two whole games from one prompt. |
 
 Secrets come only from the environment. The startup log prints the configuration without them.
@@ -69,8 +70,10 @@ Signed-in requests send `Authorization: Bearer <token>`. Errors are `{"error": "
 - **No enumeration.** Register, sign-in and reset answer the same whether an email has an account or not.
 - **Limits.** Sign-in: 5 failures per email and 10 per network address in 15 minutes. Emails: 5 per address in 15
   minutes. Code requests: 10 per network address in 15 minutes. These counters live in memory; a restart forgets them.
-- **Behind a reverse proxy**, every request comes from the proxy's address, so the per-address limits are shared by
-  everyone. Reading the client address from `X-Forwarded-For` comes with public deployment (C11c).
+- **Behind a reverse proxy**, set `SPAWNKIT_TRUSTED_PROXIES` to the proxy's address. The server then reads the
+  client's address from `X-Forwarded-For`, from the right, past trusted proxies. Without it, every request seems to
+  come from the proxy and the per-address limits are shared by everyone. The header is never believed from other
+  addresses, since any client can send it.
 
 ## The Arcade page (C11c)
 
@@ -107,6 +110,183 @@ reply. The agent and its tools stay on the device; the server only talks to the 
 - **Refusals** are plain: the monthly cap names the day it starts again; the daily limit renews at midnight UTC.
 - Spending rows keep only an account number, a day and an amount. They stay when an account is deleted, so deleting
   an account never lowers the month's total.
+
+## Deploy (C11c)
+
+One server, a reverse proxy for HTTPS, and a nightly copy of the data. The owner runs these steps on their host;
+nothing here needs a SpawnKit change. Paths and the domain are examples.
+
+1. **Build** on a machine with the repository, then copy `server/build/install/server/` to the host as
+   `/opt/spawnkit`:
+
+   ```sh
+   ./gradlew :server:installDist
+   ```
+
+2. **Settings** go in `/etc/spawnkit.env`, readable only by root (`chmod 600`). Never commit it.
+
+   ```sh
+   HOST=127.0.0.1
+   PORT=8080
+   SPAWNKIT_DATA_DIR=/srv/spawnkit
+   SPAWNKIT_TRUSTED_PROXIES=127.0.0.1
+   SPAWNKIT_SMTP_HOST=smtp.example.org
+   SPAWNKIT_SMTP_USER=...
+   SPAWNKIT_SMTP_PASSWORD=...
+   SPAWNKIT_SMTP_FROM=SpawnKit <no-reply@arcade.example.org>
+   ANTHROPIC_API_KEY=...
+   OPENAI_API_KEY=...
+   ```
+
+   Leave `SPAWNKIT_LOCAL` unset: in production, codes go only by email.
+
+3. **A service** that starts at boot, as its own user, with the data directory as its only writable place:
+
+   ```ini
+   # /etc/systemd/system/spawnkit.service
+   [Unit]
+   Description=SpawnKit server
+   After=network-online.target
+
+   [Service]
+   User=spawnkit
+   EnvironmentFile=/etc/spawnkit.env
+   ExecStart=/usr/bin/java -Dio.ktor.development=false -cp "/opt/spawnkit/lib/*" dev.spawnkit.ApplicationKt
+   Restart=on-failure
+   ProtectSystem=strict
+   ReadWritePaths=/srv/spawnkit
+   NoNewPrivileges=true
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   `useradd --system spawnkit`, `mkdir -p /srv/spawnkit && chown spawnkit /srv/spawnkit`, then
+   `systemctl enable --now spawnkit`.
+
+4. **HTTPS** with Caddy, which gets and renews the certificate and adds `X-Forwarded-For`:
+
+   ```
+   # /etc/caddy/Caddyfile
+   arcade.example.org {
+       reverse_proxy 127.0.0.1:8080
+   }
+   ```
+
+   A host platform that terminates TLS itself works the same way: point it at port 8080 and put its address in
+   `SPAWNKIT_TRUSTED_PROXIES`.
+
+5. **A nightly copy** of the database and the games, kept for 14 days (see Backups below):
+
+   ```sh
+   # /etc/cron.daily/spawnkit-backup
+   #!/bin/sh
+   set -e
+   day=$(date +%F)
+   mkdir -p /backups/spawnkit
+   sqlite3 /srv/spawnkit/spawnkit.db ".backup /backups/spawnkit/spawnkit-$day.db"
+   tar -C /srv/spawnkit -czf /backups/spawnkit/arcade-$day.tar.gz arcade
+   find /backups/spawnkit -type f -mtime +14 -delete
+   ```
+
+   Copy `/backups` off the host too: a copy on the same disk does not survive the disk.
+
+6. **Check it.**
+   - `curl https://arcade.example.org/health` answers `ok`.
+   - `/api/server` says whether email sign-in and AI are available.
+   - `/` shows the Arcade page.
+   - In the builder, Project → Account → Server address is `https://arcade.example.org`. The address is the
+     creator's choice, so a builder works with any SpawnKit server.
+
+## Deploy on Azure (C11c)
+
+The owner's choice (2026-11-29): one Azure virtual machine running the steps above. A VM keeps the SQLite file on
+a normal disk; Azure App Service and Container Apps would put it on a network share, where SQLite's locking is not
+reliable. `arcade.example.org` stands for the owner's domain.
+
+1. **Create the VM** in the Azure portal (Virtual machines → Create):
+   - Image **Ubuntu Server 24.04 LTS**. Size **B2ats v2** or **B1s** (1 GiB; both are in Azure's free tier for 12
+     months, and Azure for Students credit covers them). Authentication: **SSH public key**, user `azureuser`.
+   - Inbound ports: **SSH (22)**, **HTTP (80)** and **HTTPS (443)**. Then, in the VM's Networking page, limit the SSH
+     rule's source to your own IP address.
+   - In the public IP's configuration, set the assignment to **Static**, so the address survives restarts.
+2. **Point the domain at it.** At the domain's DNS provider, add an `A` record for `@` (and one for `www` if wanted)
+   with the VM's public IP. Wait until `nslookup arcade.example.org` answers with that IP: Caddy needs it to get the
+   certificate.
+3. **Prepare the VM** over SSH (`ssh azureuser@arcade.example.org`):
+
+   ```sh
+   sudo apt update && sudo apt install -y openjdk-21-jre-headless sqlite3 caddy python3
+   sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   sudo useradd --system spawnkit && sudo mkdir -p /srv/spawnkit /opt/spawnkit && sudo chown spawnkit /srv/spawnkit
+   ```
+
+   The swap file gives a 1 GiB VM room for Java and password hashing (64 MiB per sign-in).
+4. **Settings and service:** steps 2–4 of [Deploy](#deploy-c11c), with your domain in the Caddyfile and in
+   `SPAWNKIT_SMTP_FROM`. Add `JAVA_TOOL_OPTIONS=-Xmx512m` to `/etc/spawnkit.env` on a 1 GiB VM. To send `www` to the
+   bare domain, add a second site to the Caddyfile:
+
+   ```
+   www.arcade.example.org {
+       redir https://arcade.example.org{uri} permanent
+   }
+   ```
+   - **Email.** Azure blocks outbound port 25, so use an email service on port 587 (for example Brevo, Mailjet or
+     Resend, which have free plans): `SPAWNKIT_SMTP_HOST`, `SPAWNKIT_SMTP_PORT=587`, user, password and a `From`
+     address on your domain. The service asks for DNS records (SPF, DKIM) on the domain so mail is not marked as spam.
+5. **The install command.** Builds reach `/opt/spawnkit` only through one root-owned script on the VM,
+   `/usr/local/bin/spawnkit-install-v2`. It reads a Gradle distribution ZIP from standard input, validates the
+   files in a private staging directory and switches the service to the new build. It restores the previous build
+   if the new one fails its health check. `spawnkit-install-v2 --rollback` restores the previous build on demand.
+   Copy it with `scp tools/host/spawnkit-install azureuser@arcade.example.org:spawnkit-install-v2`. On the VM, run
+   `sudo install -o root -g root -m 755 ~/spawnkit-install-v2 /usr/local/bin/spawnkit-install-v2`.
+6. **Install the server** from the repository on your computer:
+
+   ```sh
+   sh tools/deploy-server.sh deploy@arcade.example.org            # build here, upload, install
+   sh tools/deploy-server.sh deploy@arcade.example.org --rollback # back to the previous build
+   ```
+
+   Run it again for each update; the data in `/srv/spawnkit` and the settings stay. Or deploy from GitHub (below).
+7. **Backups:** step 5 of [Deploy](#deploy-c11c), plus a copy off the VM: enable **Azure Backup** for the VM (daily,
+   in the VM's Backup page), or copy `/backups/spawnkit` to your computer with `scp` now and then.
+8. **Check it:** step 6 of [Deploy](#deploy-c11c). `sudo journalctl -u spawnkit -f` shows the server's log; the
+   startup line lists the settings it found (never the keys).
+
+### Deploy from GitHub
+
+The **deploy** workflow (`.github/workflows/deploy.yml`) deploys only when you run it: GitHub → Actions → deploy →
+**Run workflow**. Choose a branch, tag or commit (default `main`), or tick **rollback** to put the previous build
+back. It runs the server tests, builds the server, runs `spawnkit-install-v2` on the VM, then checks
+`https://<host>/health` from outside. It never runs on push.
+
+The `deploy` user runs `spawnkit-install-v2` through sudo. The installer accepts only the expected distribution files
+and the service runs them as the unprivileged `spawnkit` user. One-time setup:
+
+1. On the VM: `sudo useradd --create-home --shell /bin/bash deploy && sudo passwd -l deploy`, then the sudo rule
+   `deploy ALL=(root) NOPASSWD: /usr/local/bin/spawnkit-install-v2` in `/etc/sudoers.d/spawnkit-deploy`
+   (`chmod 440`, check it with `sudo visudo -cf /etc/sudoers.d/spawnkit-deploy`).
+2. On your computer, make a key only for GitHub: `ssh-keygen -t ed25519 -N "" -f deploy_key`. Put `deploy_key.pub`
+   in `/home/deploy/.ssh/authorized_keys` on the VM (folder 700, file 600, owned by `deploy`).
+3. Pin the VM's host key: `ssh-keyscan -t ed25519 <IP>`, written as `<domain>,<IP> ssh-ed25519 AAAA…`. Compare its
+   fingerprint (`ssh-keygen -lf`) with the one your own SSH client trusts.
+4. In GitHub → Settings → Environments, create **production** with secrets `DEPLOY_SSH_KEY` (the content of
+   `deploy_key`) and `DEPLOY_KNOWN_HOSTS` (the pinned line), and variables `DEPLOY_HOST` (the domain) and
+   `DEPLOY_USER` (`deploy`). Then delete `deploy_key` from your computer; make a new one if it is ever needed.
+
+When upgrading an existing host, replace the legacy sudo rule with the v2 rule using `visudo`.
+
+The server's keys and SMTP password stay in `/etc/spawnkit.env` on the VM and are never in GitHub.
+
+### Live on Azure (2026-11-29)
+
+The owner's VM (Ubuntu 24.04, 2 vCPUs, 836 MB RAM with 1 GiB swap) runs these steps, set up over SSH from the
+repository with `tools/deploy-server.sh`. From outside: `/health` answers `ok` over HTTPS with a Let's Encrypt
+certificate, `http://` redirects to `https://` (308), `www` redirects to the bare domain (301), the Arcade page
+answers 200, and `/api/server` reports AI available and email sign-in off until SMTP is set.
+The `deploy` user's key (now only in GitHub's production environment) installed a build and rolled it back through
+`spawnkit-install`; the same key was refused `systemctl` and reading `/etc/spawnkit.env`.
 
 ## Backups
 

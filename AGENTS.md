@@ -31,7 +31,7 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   (New game picker with Coin Dash, Tap Targets and Maze Run); C10b, brain-rot presets Aura Farmer and NPC Dodge, and How
   it works guidance in every preset.
 - **Done:** C11a accounts server and hosted AI proxy (PR #94), and C11b sign-in, hosted AI access and My games in the
-  builder (PR #95). Hosted AI still needs a configured server key; Google sign-in, sync and deployment are C11c.
+  builder (PR #95). Hosted AI still needs a configured server key; sync and deployment are C11c.
 - **Done:** C14a kept numbers, spawning, randomness and income, and C14b platform physics (body, solid, On the
   ground, Jump, Set speed, riding moving platforms) and camera follow, each with catalog parity and phone/desktop
   builder tests ([gameplay](docs/gameplay.md#platform-physics-and-camera-follow-c14b)).
@@ -40,8 +40,11 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   C13b AI-first builder: the chat first, changes applied right away with Revert, prompt-first New game and the labelled
   whole-game replay ([AI Studio](docs/ai-studio.md#ai-first-builder-c13b)), with C13c's live whole game on Android.
 - **In review:** C11c sync: Save to my account and Open from my account, with revisions
-  ([project files](docs/project-persistence.md)), and the Arcade page with likes and My played games.
-- **Now:** C11c (Google sign-in, deployment), C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) and C8 (owner decisions 2026-11-22 and 23, [design](docs/design/2026-11-22-title-screens-presets-accounts-ads.md),
+  ([project files](docs/project-persistence.md)), the Arcade page with likes and My played games, and the deploy
+  steps with trusted-proxy addresses ([hosting](docs/arcade-hosting.md#deploy-c11c)).
+- **Dropped (owner, 2026-11-29):** Google and Apple sign-in. Email and password accounts are the login, and
+  dependencies stay Apache-2.0 or MIT ([ADR-0010](docs/adr/0010-accounts-on-ktor.md#update-2026-11-29-email-only)).
+- **Now:** C11c deployment on Azure, C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) and C8 (owner decisions 2026-11-22 and 23, [design](docs/design/2026-11-22-title-screens-presets-accounts-ads.md),
   [ADR-0010](docs/adr/0010-accounts-on-ktor.md), [ADR-0011](docs/adr/0011-hosted-ai-model-proxy.md)), in the
   [contest delivery track](docs/plans/2026-11-20-engine-foundation-revision.md#contest-delivery-track). Track K
   continues alongside. Check the latest checkpoint in `PROGRESS.md` before continuing.

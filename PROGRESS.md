@@ -1,6 +1,22 @@
 # SpawnKit progress
 
-## Current checkpoint — C11c the Arcade page (2026-11-29)
+## Current checkpoint — C11c deployment steps (2026-11-29)
+
+- **Branch.** `feat/76-deployment`, stacked on `fix/player-arrows` (PR #111), on the Arcade page (PR #110).
+- **Added.** `SPAWNKIT_TRUSTED_PROXIES`: behind a trusted reverse proxy, per-address limits read the client from
+  `X-Forwarded-For` (from the right, past trusted proxies); from anywhere else the header is ignored.
+  [Deploy steps](docs/arcade-hosting.md#deploy-c11c): the server as a systemd service, Caddy for HTTPS, a nightly
+  copy of the database and games, and checks.
+  [On Azure](docs/arcade-hosting.md#deploy-on-azure-c11c): one Ubuntu VM (not App Service, whose network share
+  does not suit SQLite), DNS, email on port 587, and `tools/deploy-server.sh` to build, install and restart.
+- **Evidence.** `ClientAddressTest` 3 (ignored by default, believed only from a trusted proxy, sign-in limits per
+  client behind it) and `ApplicationTest` (the setting is parsed and off by default). Server: 84 tests.
+- **Owner decision (2026-11-29).** Google sign-in is dropped (PR #114 closed): email and password accounts are the
+  login, and dependencies stay Apache-2.0 or MIT. The server goes on Azure at the owner's domain.
+- **Owner steps.** Run the deploy steps on the host.
+- **Next.** Deployment on Azure with the owner, then C8. C19 is the owner's (later, with their own design tool).
+
+## Previous checkpoint — C11c the Arcade page (2026-11-29)
 
 - **Branch.** `feat/76-arcade-page`, stacked on `feat/76-sync` (PR #109).
   [Plan](docs/plans/2026-11-29-c11c-sync-arcade-google.md), part of [#76](https://github.com/aioanei/spawnkit/issues/76),
