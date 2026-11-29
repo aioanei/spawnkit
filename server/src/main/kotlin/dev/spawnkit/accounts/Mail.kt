@@ -124,8 +124,8 @@ internal class SmtpMail(
                 throw MailException("The mail server $host does not offer STARTTLS, so mail is not sent unencrypted.")
             }
             command("STARTTLS", 220)
+            requireEmptyPlaintextInput()
             conversation = Conversation(secure(socket))
-            conversation.expectNothingBuffered(this)
             extensions = conversation.ehlo()
         }
         conversation.run {
@@ -244,9 +244,9 @@ internal class SmtpMail(
             }
         }
 
-        /** After STARTTLS, nothing may arrive unencrypted (RFC 3207 §6); a reply sitting in the old buffer is refused. */
-        fun expectNothingBuffered(old: Conversation) {
-            if (old.input.available() > 0) throw MailException("The mail server $host sent data before encryption started.")
+        /** Check the SMTP stream before the handshake, when any pending bytes would still be plaintext. */
+        fun requireEmptyPlaintextInput() {
+            if (input.available() > 0) throw MailException("The mail server $host sent data before encryption started.")
         }
 
         private fun readLine(): String? {
