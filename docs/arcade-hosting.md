@@ -198,6 +198,49 @@ nothing here needs a SpawnKit change. Paths and the domain are examples.
    - In the builder, Project → Account → Server address is `https://arcade.example.org`. The address is the
      creator's choice, so a builder works with any SpawnKit server.
 
+## Deploy on Azure (C11c)
+
+The owner's choice (2026-11-29): one Azure virtual machine running the steps above. A VM keeps the SQLite file on
+a normal disk; Azure App Service and Container Apps would put it on a network share, where SQLite's locking is not
+reliable. `arcade.example.org` stands for the owner's domain.
+
+1. **Create the VM** in the Azure portal (Virtual machines → Create):
+   - Image **Ubuntu Server 24.04 LTS**. Size **B2ats v2** or **B1s** (1 GiB; both are in Azure's free tier for 12
+     months, and Azure for Students credit covers them). Authentication: **SSH public key**, user `azureuser`.
+   - Inbound ports: **SSH (22)**, **HTTP (80)** and **HTTPS (443)**. Then, in the VM's Networking page, limit the SSH
+     rule's source to your own IP address.
+   - In the public IP's configuration, set the assignment to **Static**, so the address survives restarts.
+2. **Point the domain at it.** At the domain's DNS provider, add an `A` record for `@` (and one for `www` if wanted)
+   with the VM's public IP. Wait until `nslookup arcade.example.org` answers with that IP: Caddy needs it to get the
+   certificate.
+3. **Prepare the VM** over SSH (`ssh azureuser@arcade.example.org`):
+
+   ```sh
+   sudo apt update && sudo apt install -y openjdk-21-jre-headless sqlite3 caddy
+   sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   sudo useradd --system spawnkit && sudo mkdir -p /srv/spawnkit /opt/spawnkit && sudo chown spawnkit /srv/spawnkit
+   ```
+
+   The swap file gives a 1 GiB VM room for Java and password hashing (64 MiB per sign-in).
+4. **Settings and service:** steps 2–4 of [Deploy](#deploy-c11c), with your domain in the Caddyfile and in
+   `SPAWNKIT_SMTP_FROM`. Add `JAVA_TOOL_OPTIONS=-Xmx512m` to `/etc/spawnkit.env` on a 1 GiB VM.
+   - **Email.** Azure blocks outbound port 25, so use an email service on port 587 (for example Brevo, Mailjet or
+     Resend, which have free plans): `SPAWNKIT_SMTP_HOST`, `SPAWNKIT_SMTP_PORT=587`, user, password and a `From`
+     address on your domain. The service asks for DNS records (SPF, DKIM) on the domain so mail is not marked as spam.
+5. **Install the server** from the repository on your computer, then start it:
+
+   ```sh
+   tools/deploy-server.sh azureuser@arcade.example.org
+   ```
+
+   The script builds the server, copies it to `/opt/spawnkit` and restarts the service. Run it again for each update;
+   the data in `/srv/spawnkit` stays.
+6. **Backups:** step 5 of [Deploy](#deploy-c11c), plus a copy off the VM: enable **Azure Backup** for the VM (daily,
+   in the VM's Backup page), or copy `/backups/spawnkit` to your computer with `scp` now and then.
+7. **Check it:** step 6 of [Deploy](#deploy-c11c). `sudo journalctl -u spawnkit -f` shows the server's log; the
+   startup line lists the settings it found (never the keys).
+
 ## Backups
 
 The database is one SQLite file. Back it up while the server runs with the SQLite shell:

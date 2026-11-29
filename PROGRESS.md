@@ -7,12 +7,14 @@
   `X-Forwarded-For` (from the right, past trusted proxies); from anywhere else the header is ignored.
   [Deploy steps](docs/arcade-hosting.md#deploy-c11c): the server as a systemd service, Caddy for HTTPS, a nightly
   copy of the database and games, and checks.
+  [On Azure](docs/arcade-hosting.md#deploy-on-azure-c11c): one Ubuntu VM (not App Service, whose network share
+  does not suit SQLite), DNS, email on port 587, and `tools/deploy-server.sh` to build, install and restart.
 - **Evidence.** `ClientAddressTest` 3 (ignored by default, believed only from a trusted proxy, sign-in limits per
   client behind it) and `ApplicationTest` (the setting is parsed and off by default). Server: 84 tests.
-- **Owner steps.** Run the deploy steps on the host. Google sign-in needs OAuth client IDs from the owner's Google
-  Cloud project.
-- **Next.** Google sign-in on the server (verified against Google's keys, hidden until configured), the C19 design
-  note with mockups for the owner's approval, and C8.
+- **Owner decision (2026-11-29).** Google sign-in is dropped (PR #114 closed): email and password accounts are the
+  login, and dependencies stay Apache-2.0 or MIT. The server goes on Azure at the owner's domain.
+- **Owner steps.** Run the deploy steps on the host.
+- **Next.** Deployment on Azure with the owner, then C8. C19 is the owner's (later, with their own design tool).
 
 ## Previous checkpoint — C11c the Arcade page (2026-11-29)
 

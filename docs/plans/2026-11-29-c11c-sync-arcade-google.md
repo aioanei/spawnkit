@@ -66,7 +66,11 @@ Google sign-in needs the owner's Google OAuth client IDs to be seen working live
 - Plain HTML and CSS, working at phone width; forms post with a CSRF token tied to the session.
 - Tests: the page lists games; likes need sign-in; plays are recorded only for signed-in players; escaping.
 
-## Part 3: Google sign-in
+## Part 3: Google sign-in (dropped)
+
+**Dropped by the owner (2026-11-29).** Email and password accounts are the login; dependencies stay Apache-2.0 or
+MIT. The server part was built and closed unmerged (PR #114). See
+[ADR-0010](../adr/0010-accounts-on-ktor.md#update-2026-11-29-email-only).
 - Server: `POST /api/auth/google` with an ID token, verified against Google's keys (RS256, `aud`, `iss`, `exp`), using
   the JDK only. `SPAWNKIT_GOOGLE_CLIENT_IDS` lists accepted client IDs; without it, Google is hidden
   (`/api/server` says so). Tests with a fake key set and issuer.
@@ -75,6 +79,6 @@ Google sign-in needs the owner's Google OAuth client IDs to be seen working live
 
 ## Part 4: Deployment
 
-**Status (2026-11-29).** The server side is done: `SPAWNKIT_TRUSTED_PROXIES` and the steps in [hosting](../arcade-hosting.md#deploy-c11c) (service, Caddy, nightly copy, checks). Running them on the owner's host is the owner's step.
+**Status (2026-11-29).** The server side is done: `SPAWNKIT_TRUSTED_PROXIES` and the steps in [hosting](../arcade-hosting.md#deploy-c11c) (service, Caddy, nightly copy, checks). The owner chose Azure: one Ubuntu VM, with [the Azure steps](../arcade-hosting.md#deploy-on-azure-c11c) and `tools/deploy-server.sh` for installs and updates. Running them is the owner's step.
 - `docs/arcade-hosting.md`: the server JAR as a service, Caddy for TLS, the data volume and a nightly copy, forwarded
   headers trusted only from the proxy. The owner runs it on their host.
