@@ -216,7 +216,7 @@ reliable. `arcade.example.org` stands for the owner's domain.
 3. **Prepare the VM** over SSH (`ssh azureuser@arcade.example.org`):
 
    ```sh
-   sudo apt update && sudo apt install -y openjdk-21-jre-headless sqlite3 caddy
+   sudo apt update && sudo apt install -y openjdk-21-jre-headless sqlite3 caddy python3
    sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
    sudo useradd --system spawnkit && sudo mkdir -p /srv/spawnkit /opt/spawnkit && sudo chown spawnkit /srv/spawnkit
@@ -236,16 +236,16 @@ reliable. `arcade.example.org` stands for the owner's domain.
      Resend, which have free plans): `SPAWNKIT_SMTP_HOST`, `SPAWNKIT_SMTP_PORT=587`, user, password and a `From`
      address on your domain. The service asks for DNS records (SPF, DKIM) on the domain so mail is not marked as spam.
 5. **The install command.** Builds reach `/opt/spawnkit` only through one root-owned script on the VM,
-   `/usr/local/bin/spawnkit-install`. It takes the build uploaded to `/tmp/spawnkit-server.tar.gz`, keeps the
-   previous one as `/opt/spawnkit.old`, swaps the new one in, restarts the service and waits for `/health`, printing
-   the log if the server does not answer. `spawnkit-install --rollback` puts the previous build back. Install it
-   from the repository: `scp tools/host/spawnkit-install azureuser@arcade.example.org:/tmp/`, then on the VM
-   `sudo install -o root -g root -m 755 /tmp/spawnkit-install /usr/local/bin/spawnkit-install`.
+   `/usr/local/bin/spawnkit-install-v2`. It reads a Gradle distribution ZIP from standard input, validates the
+   files in a private staging directory and switches the service to the new build. It restores the previous build
+   if the new one fails its health check. `spawnkit-install-v2 --rollback` restores the previous build on demand.
+   Copy it with `scp tools/host/spawnkit-install azureuser@arcade.example.org:spawnkit-install-v2`. On the VM, run
+   `sudo install -o root -g root -m 755 ~/spawnkit-install-v2 /usr/local/bin/spawnkit-install-v2`.
 6. **Install the server** from the repository on your computer:
 
    ```sh
-   tools/deploy-server.sh azureuser@arcade.example.org            # build here, upload, install
-   tools/deploy-server.sh azureuser@arcade.example.org --rollback # back to the previous build
+   sh tools/deploy-server.sh deploy@arcade.example.org            # build here, upload, install
+   sh tools/deploy-server.sh deploy@arcade.example.org --rollback # back to the previous build
    ```
 
    Run it again for each update; the data in `/srv/spawnkit` and the settings stay. Or deploy from GitHub (below).
@@ -258,14 +258,14 @@ reliable. `arcade.example.org` stands for the owner's domain.
 
 The **deploy** workflow (`.github/workflows/deploy.yml`) deploys only when you run it: GitHub → Actions → deploy →
 **Run workflow**. Choose a branch, tag or commit (default `main`), or tick **rollback** to put the previous build
-back. It runs the server tests, builds the server, uploads it and runs `spawnkit-install` on the VM, then checks
+back. It runs the server tests, builds the server, runs `spawnkit-install-v2` on the VM, then checks
 `https://<host>/health` from outside. It never runs on push.
 
-It signs in as a separate `deploy` user that may run exactly one command as root, `spawnkit-install`, so its key
-cannot read the settings, stop the service or change anything else. One-time setup:
+The `deploy` user runs `spawnkit-install-v2` through sudo. The installer accepts only the expected distribution files
+and the service runs them as the unprivileged `spawnkit` user. One-time setup:
 
 1. On the VM: `sudo useradd --create-home --shell /bin/bash deploy && sudo passwd -l deploy`, then the sudo rule
-   `deploy ALL=(root) NOPASSWD: /usr/local/bin/spawnkit-install` in `/etc/sudoers.d/spawnkit-deploy`
+   `deploy ALL=(root) NOPASSWD: /usr/local/bin/spawnkit-install-v2` in `/etc/sudoers.d/spawnkit-deploy`
    (`chmod 440`, check it with `sudo visudo -cf /etc/sudoers.d/spawnkit-deploy`).
 2. On your computer, make a key only for GitHub: `ssh-keygen -t ed25519 -N "" -f deploy_key`. Put `deploy_key.pub`
    in `/home/deploy/.ssh/authorized_keys` on the VM (folder 700, file 600, owned by `deploy`).
@@ -274,6 +274,8 @@ cannot read the settings, stop the service or change anything else. One-time set
 4. In GitHub → Settings → Environments, create **production** with secrets `DEPLOY_SSH_KEY` (the content of
    `deploy_key`) and `DEPLOY_KNOWN_HOSTS` (the pinned line), and variables `DEPLOY_HOST` (the domain) and
    `DEPLOY_USER` (`deploy`). Then delete `deploy_key` from your computer; make a new one if it is ever needed.
+
+When upgrading an existing host, replace the legacy sudo rule with the v2 rule using `visudo`.
 
 The server's keys and SMTP password stay in `/etc/spawnkit.env` on the VM and are never in GitHub.
 
