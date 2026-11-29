@@ -1,6 +1,20 @@
 # SpawnKit progress
 
-## Current checkpoint — C11c the Arcade page (2026-11-29)
+## Current checkpoint — C11c deployment steps (2026-11-29)
+
+- **Branch.** `feat/76-deployment`, stacked on `fix/player-arrows` (PR #111), on the Arcade page (PR #110).
+- **Added.** `SPAWNKIT_TRUSTED_PROXIES`: behind a trusted reverse proxy, per-address limits read the client from
+  `X-Forwarded-For` (from the right, past trusted proxies); from anywhere else the header is ignored.
+  [Deploy steps](docs/arcade-hosting.md#deploy-c11c): the server as a systemd service, Caddy for HTTPS, a nightly
+  copy of the database and games, and checks.
+- **Evidence.** `ClientAddressTest` 3 (ignored by default, believed only from a trusted proxy, sign-in limits per
+  client behind it) and `ApplicationTest` (the setting is parsed and off by default). Server: 84 tests.
+- **Owner steps.** Run the deploy steps on the host. Google sign-in needs OAuth client IDs from the owner's Google
+  Cloud project.
+- **Next.** Google sign-in on the server (verified against Google's keys, hidden until configured), the C19 design
+  note with mockups for the owner's approval, and C8.
+
+## Previous checkpoint — C11c the Arcade page (2026-11-29)
 
 - **Branch.** `feat/76-arcade-page`, stacked on `feat/76-sync` (PR #109).
   [Plan](docs/plans/2026-11-29-c11c-sync-arcade-google.md), part of [#76](https://github.com/aioanei/spawnkit/issues/76),

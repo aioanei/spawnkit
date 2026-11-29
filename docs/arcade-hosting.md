@@ -36,6 +36,7 @@ names it loaded, builds the installed server and starts it.
 | `OPENAI_API_KEY` | unset | The owner's image model key for Character Forge (ADR-0013). Without it, `/api/ai/character` answers that Character Forge is not set up, and the builder hides "Character from photo…". |
 | `SPAWNKIT_IMAGE_MODEL` | `gpt-image-1-mini` | The OpenAI image model Character Forge uses. |
 | `SPAWNKIT_AI_MONTHLY_DOLLARS` | `20` | Everything the server may spend on AI in one calendar month (UTC). |
+| `SPAWNKIT_TRUSTED_PROXIES` | unset | Comma-separated addresses of the reverse proxies in front of the server, for example `127.0.0.1`. Only requests from them have their `X-Forwarded-For` believed, so per-address limits count each player rather than the proxy. |
 | `SPAWNKIT_AI_ACCOUNT_DAILY_DOLLARS` | `3` | What one account may spend on AI in one UTC day: about two whole games from one prompt. |
 
 Secrets come only from the environment. The startup log prints the configuration without them.
@@ -69,8 +70,10 @@ Signed-in requests send `Authorization: Bearer <token>`. Errors are `{"error": "
 - **No enumeration.** Register, sign-in and reset answer the same whether an email has an account or not.
 - **Limits.** Sign-in: 5 failures per email and 10 per network address in 15 minutes. Emails: 5 per address in 15
   minutes. Code requests: 10 per network address in 15 minutes. These counters live in memory; a restart forgets them.
-- **Behind a reverse proxy**, every request comes from the proxy's address, so the per-address limits are shared by
-  everyone. Reading the client address from `X-Forwarded-For` comes with public deployment (C11c).
+- **Behind a reverse proxy**, set `SPAWNKIT_TRUSTED_PROXIES` to the proxy's address. The server then reads the
+  client's address from `X-Forwarded-For`, from the right, past trusted proxies. Without it, every request seems to
+  come from the proxy and the per-address limits are shared by everyone. The header is never believed from other
+  addresses, since any client can send it.
 
 ## The Arcade page (C11c)
 
@@ -107,6 +110,93 @@ reply. The agent and its tools stay on the device; the server only talks to the 
 - **Refusals** are plain: the monthly cap names the day it starts again; the daily limit renews at midnight UTC.
 - Spending rows keep only an account number, a day and an amount. They stay when an account is deleted, so deleting
   an account never lowers the month's total.
+
+## Deploy (C11c)
+
+One server, a reverse proxy for HTTPS, and a nightly copy of the data. The owner runs these steps on their host;
+nothing here needs a SpawnKit change. Paths and the domain are examples.
+
+1. **Build** on a machine with the repository, then copy `server/build/install/server/` to the host as
+   `/opt/spawnkit`:
+
+   ```sh
+   ./gradlew :server:installDist
+   ```
+
+2. **Settings** go in `/etc/spawnkit.env`, readable only by root (`chmod 600`). Never commit it.
+
+   ```sh
+   HOST=127.0.0.1
+   PORT=8080
+   SPAWNKIT_DATA_DIR=/srv/spawnkit
+   SPAWNKIT_TRUSTED_PROXIES=127.0.0.1
+   SPAWNKIT_SMTP_HOST=smtp.example.org
+   SPAWNKIT_SMTP_USER=...
+   SPAWNKIT_SMTP_PASSWORD=...
+   SPAWNKIT_SMTP_FROM=SpawnKit <no-reply@arcade.example.org>
+   ANTHROPIC_API_KEY=...
+   OPENAI_API_KEY=...
+   ```
+
+   Leave `SPAWNKIT_LOCAL` unset: in production, codes go only by email.
+
+3. **A service** that starts at boot, as its own user, with the data directory as its only writable place:
+
+   ```ini
+   # /etc/systemd/system/spawnkit.service
+   [Unit]
+   Description=SpawnKit server
+   After=network-online.target
+
+   [Service]
+   User=spawnkit
+   EnvironmentFile=/etc/spawnkit.env
+   ExecStart=/usr/bin/java -Dio.ktor.development=false -cp "/opt/spawnkit/lib/*" dev.spawnkit.ApplicationKt
+   Restart=on-failure
+   ProtectSystem=strict
+   ReadWritePaths=/srv/spawnkit
+   NoNewPrivileges=true
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   `useradd --system spawnkit`, `mkdir -p /srv/spawnkit && chown spawnkit /srv/spawnkit`, then
+   `systemctl enable --now spawnkit`.
+
+4. **HTTPS** with Caddy, which gets and renews the certificate and adds `X-Forwarded-For`:
+
+   ```
+   # /etc/caddy/Caddyfile
+   arcade.example.org {
+       reverse_proxy 127.0.0.1:8080
+   }
+   ```
+
+   A host platform that terminates TLS itself works the same way: point it at port 8080 and put its address in
+   `SPAWNKIT_TRUSTED_PROXIES`.
+
+5. **A nightly copy** of the database and the games, kept for 14 days (see Backups below):
+
+   ```sh
+   # /etc/cron.daily/spawnkit-backup
+   #!/bin/sh
+   set -e
+   day=$(date +%F)
+   mkdir -p /backups/spawnkit
+   sqlite3 /srv/spawnkit/spawnkit.db ".backup /backups/spawnkit/spawnkit-$day.db"
+   tar -C /srv/spawnkit -czf /backups/spawnkit/arcade-$day.tar.gz arcade
+   find /backups/spawnkit -type f -mtime +14 -delete
+   ```
+
+   Copy `/backups` off the host too: a copy on the same disk does not survive the disk.
+
+6. **Check it.**
+   - `curl https://arcade.example.org/health` answers `ok`.
+   - `/api/server` says whether email sign-in and AI are available.
+   - `/` shows the Arcade page.
+   - In the builder, Project → Account → Server address is `https://arcade.example.org`. The address is the
+     creator's choice, so a builder works with any SpawnKit server.
 
 ## Backups
 

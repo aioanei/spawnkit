@@ -74,5 +74,7 @@ Google sign-in needs the owner's Google OAuth client IDs to be seen working live
   dependencies, recorded in an ADR note when added.
 
 ## Part 4: Deployment
+
+**Status (2026-11-29).** The server side is done: `SPAWNKIT_TRUSTED_PROXIES` and the steps in [hosting](../arcade-hosting.md#deploy-c11c) (service, Caddy, nightly copy, checks). Running them on the owner's host is the owner's step.
 - `docs/arcade-hosting.md`: the server JAR as a service, Caddy for TLS, the data volume and a nightly copy, forwarded
   headers trusted only from the proxy. The owner runs it on their host.
