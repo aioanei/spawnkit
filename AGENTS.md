@@ -204,7 +204,9 @@ tooling and the like) to show the teams that the project uses them.
   or disable a lint rule to get green.
 - Never bypass required checks or branch rules; never force-push `main`; never merge without the owner's authorization.
 - Do not present mocks, placeholders or replayed AI sessions as live functionality. Replay mode must stay labelled.
-- Do not add dependencies without a reason recorded in the PR (license, maintenance, multiplatform support).
+- Do not add dependencies without a reason recorded in the PR (license, maintenance, multiplatform support). Shipped
+  libraries, fonts and media must be Apache-2.0 or MIT, including what they bring with them (owner, 2026-11-29;
+  [THIRD_PARTY](docs/THIRD_PARTY.md)). Check the POM licences first.
 
 ## Workflow
 

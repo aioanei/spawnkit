@@ -71,7 +71,7 @@ try {
       report.errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
     } else if (message.method === 'Network.responseReceived') {
       const response = message.params.response;
-      if (response.url.endsWith('/font/lilita_one.ttf') && response.status === 200) fontLoaded = true;
+      if (response.url.endsWith('/font/chewy.ttf') && response.status === 200) fontLoaded = true;
     }
   });
   function send(method, params = {}) {
@@ -112,7 +112,7 @@ try {
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 800, y: 400, button: 'left', clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 800, y: 400, button: 'left', clickCount: 1 });
   assert.equal(state.deaths, 0);
-  passed('Wasm starts and loads bundled Lilita One');
+  passed('Wasm starts and loads bundled Chewy');
   await screenshot('wasm-gameview-wide.png');
 
   const start = { ...state };

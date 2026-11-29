@@ -37,7 +37,7 @@ import dev.spawnkit.engine.GameEvent
 import dev.spawnkit.engine.GameSession
 import org.jetbrains.compose.resources.Font
 import spawnkit.render.generated.resources.Res
-import spawnkit.render.generated.resources.lilita_one
+import spawnkit.render.generated.resources.chewy
 
 /**
  * Plays [session] inside a Compose layout: drives fixed simulation steps from frame timestamps, collects keyboard
@@ -109,7 +109,7 @@ public fun GameView(
     }
     LaunchedEffect(input) { if (!paused) focus.requestFocus() }
 
-    val fontFamily = FontFamily(Font(Res.font.lilita_one))
+    val fontFamily = FontFamily(Font(Res.font.chewy))
     Box(
         modifier
             .background(LetterboxColor)

@@ -29,7 +29,7 @@ names it loaded, builds the installed server and starts it.
 | `SPAWNKIT_DATA_DIR` | `~/.spawnkit` | Holds the database `spawnkit.db` and, by default, the Arcade's game files. |
 | `SPAWNKIT_ARCADE_DIR` | `$SPAWNKIT_DATA_DIR/arcade` | Published game files. |
 | `SPAWNKIT_LOCAL` | unset | `1` turns on local mode: without SMTP, account codes are printed to the console. Never in production. |
-| `SPAWNKIT_SMTP_HOST`, `SPAWNKIT_SMTP_PORT` | unset, `587` | The SMTP server for account emails (STARTTLS required). Without it, and outside local mode, email sign-in is unavailable. |
+| `SPAWNKIT_SMTP_HOST`, `SPAWNKIT_SMTP_PORT` | unset, `587` | The SMTP server for account emails (STARTTLS required; port 465 uses TLS from the start). Without it, and outside local mode, email sign-in is unavailable. |
 | `SPAWNKIT_SMTP_USER`, `SPAWNKIT_SMTP_PASSWORD` | unset | SMTP sign-in. |
 | `SPAWNKIT_SMTP_FROM` | `SpawnKit <no-reply@HOST>` | Sender of account emails. |
 | `ANTHROPIC_API_KEY` | unset | The owner's model key. Without it, `/api/ai/reply` answers that SpawnKit AI is not set up. |
@@ -63,7 +63,7 @@ Secrets come only from the environment. The startup log prints the configuration
 Signed-in requests send `Authorization: Bearer <token>`. Errors are `{"error": "plain message"}`: 400 for bad input,
 401 for a wrong code, password or session, 429 when a limit is reached, 503 when email is not set up.
 
-- **What the database keeps.** Argon2id password hashes, and SHA-256 hashes of codes and session tokens; never a raw
+- **What the database keeps.** PBKDF2-HMAC-SHA256 password hashes (600,000 iterations), and SHA-256 hashes of codes and session tokens; never a raw
   token or code. Sessions last 30 days. Codes last 15 minutes and allow 5 tries.
 - **Kept games.** Each must be a project the server can open (`ProjectCodec`), at most 10 M characters, and at most
   50 per account. Another account's game answers 404. Deleting an account deletes its kept games.
@@ -222,7 +222,7 @@ reliable. `arcade.example.org` stands for the owner's domain.
    sudo useradd --system spawnkit && sudo mkdir -p /srv/spawnkit /opt/spawnkit && sudo chown spawnkit /srv/spawnkit
    ```
 
-   The swap file gives a 1 GiB VM room for Java and password hashing (64 MiB per sign-in).
+   The swap file gives a 1 GiB VM room for Java.
 4. **Settings and service:** steps 2–4 of [Deploy](#deploy-c11c), with your domain in the Caddyfile and in
    `SPAWNKIT_SMTP_FROM`. Add `JAVA_TOOL_OPTIONS=-Xmx512m` to `/etc/spawnkit.env` on a 1 GiB VM. To send `www` to the
    bare domain, add a second site to the Caddyfile:
@@ -253,6 +253,14 @@ reliable. `arcade.example.org` stands for the owner's domain.
    in the VM's Backup page), or copy `/backups/spawnkit` to your computer with `scp` now and then.
 8. **Check it:** step 6 of [Deploy](#deploy-c11c). `sudo journalctl -u spawnkit -f` shows the server's log; the
    startup line lists the settings it found (never the keys).
+
+### Passwords when upgrading an existing server
+
+The PBKDF2 server keeps existing accounts and sessions. People whose passwords were hashed with Argon2id must use
+**Reset password** in Project → Account before signing in again. On a host with existing accounts, verify that the
+configured SMTP provider delivers a reset code before upgrading. The email reset keeps the account and its games.
+A build rollback restores the older password verifier, so passwords reset or created under PBKDF2 need a reset again
+if the host rolls back to Argon2id.
 
 ### Deploy from GitHub
 

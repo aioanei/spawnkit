@@ -1,6 +1,22 @@
 # SpawnKit progress
 
-## Current checkpoint — C11c deployment steps (2026-11-29)
+## Current checkpoint — Apache-2.0 or MIT libraries only (2026-11-29)
+
+- **Branch.** `chore/apache-mit-only`, stacked on `feat/76-deployment` (PR #112).
+- **Owner decision.** Shipped libraries, fonts and media must be Apache-2.0 or MIT (for the contest). Replaced:
+  Bouncy Castle (Argon2id) with JDK PBKDF2-HMAC-SHA256 at 600,000 iterations; Angus Mail with a JDK SMTP client
+  (STARTTLS required or TLS on 465, host-checked certificate, AUTH PLAIN/LOGIN); Netty (bundles native QUIC code under
+  BSD/ISC/OpenSSL) with Ktor's CIO engine; Logback with SLF4J's simple logger (MIT); the OFL Lilita One HUD font with
+  Apache-2.0 Chewy. Recorded in [THIRD_PARTY](docs/THIRD_PARTY.md) and
+  [ADR-0010](docs/adr/0010-accounts-on-ktor.md#update-2026-11-29-apache-20-or-mit-libraries-only).
+- **Evidence.** Server 91 tests (new: `SmtpMailTest` 6 against a fake TLS SMTP server, password format and limits).
+  The installed server has no Netty, Logback, Bouncy Castle, Angus or Jakarta jars; it ran on CIO locally: register,
+  emailed code, verify, sign-in (375 ms with 600,000 iterations), wrong password refused, the Arcade page and a
+  published game in headless Chrome. The web player bundle carries `chewy.ttf`. Render tests and both linters pass.
+- **Note.** Argon2id hashes from earlier local runs no longer match; those accounts reset their password by email.
+- **Next.** Deploy on Azure with the owner, then C8.
+
+## Previous checkpoint — C11c deployment steps (2026-11-29)
 
 - **Branch.** `feat/76-deployment`, stacked on `fix/player-arrows` (PR #111), on the Arcade page (PR #110).
 - **Added.** `SPAWNKIT_TRUSTED_PROXIES`: behind a trusted reverse proxy, per-address limits read the client from
