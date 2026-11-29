@@ -74,7 +74,12 @@ internal class HostedAi(
         prices.cost(
             Usage(
                 outputTokens = maxOutputTokens.toLong(),
-                cacheWriteTokens = ModelRequestJson.encodeRequest(request).encodeToByteArray().size.toLong(),
+                cacheWriteTokens =
+                    ModelRequestJson
+                        .encodeRequest(request)
+                        .encodeToByteArray()
+                        .size
+                        .toLong(),
             ),
         )
 
