@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpawnKit builder, phone (C19 mockup)</title><link rel="stylesheet" href="kit.css">
+<style>
+  body { display: flex; flex-direction: column; height: 915px; width: 412px; }
+  .stage { height: 330px; }
+  .game { width: 396px; height: 300px; }
+  .panel { flex: 1; display: flex; flex-direction: column; background: var(--sheet); min-height: 0; }
+  .chat { flex: 1; overflow: hidden; }
+</style></head>
+<body>
+  <div class="bar">
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></div>
+    <div class="icon dim"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></div>
+    <div class="spacer"></div>
+    <button class="btn go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>Play</button>
+  </div>
+  <div class="stage mat">
+    <div class="game">
+      <div class="t" style="left:16px;top:14px;color:#ffd54f">Stars: 0</div>
+      <div class="t" style="right:16px;top:14px;color:#4fc3f7">Shield: 0</div>
+      <div class="dot star" style="left:60px;top:70px"></div>
+      <div class="dot star" style="left:250px;top:110px"></div>
+      <div class="dot star" style="left:150px;top:200px"></div>
+      <div class="dot star" style="left:330px;top:205px"></div>
+      <div class="rocket" style="left:8px;top:140px"></div>
+      <div class="dot portal" style="left:345px;top:100px"></div>
+      <div class="t" style="left:120px;top:270px">Get 3 stars, then the portal!</div>
+    </div>
+  </div>
+  <div class="status">13 objects in Level 1. Tap one to select it.</div>
+  <div class="tabs"><div class="tab on">AI</div><div class="tab">Add</div><div class="tab">Scene</div><div class="tab">Object</div><div class="tab">Rules</div></div>
+  <div class="panel">
+    <div class="chat">
+      <div class="model"><span>SpawnKit AI, free with limits</span><span>Settings</span></div>
+      <div class="req">Make a complete space game: a rocket collects stars and avoids asteroids to reach a portal.</div>
+      <div class="applied">
+        <h4><i></i>Applied to your game</h4>
+        <p>Star Portal: a title screen, two levels, a shop with a test shield, and win and lose screens.</p>
+        <div class="row"><button class="btn">Show 118 changes</button><button class="btn">Revert</button></div>
+      </div>
+      <div class="ans">Fly with the arrow keys, collect at least 3 stars, then touch the portal. An asteroid without a shield ends the run.</div>
+    </div>
+    <div class="composer"><div class="field">Describe what to build or change…</div><button class="btn go">Send</button></div>
+  </div>
+</body></html>
