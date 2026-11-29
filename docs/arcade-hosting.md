@@ -86,8 +86,8 @@ HTML and CSS, no scripts, made for phone width.
 
 - **The session** is a cookie, `spawnkit_session`: HttpOnly, SameSite=Lax, Secure outside local mode, for 30 days.
   Its value is a session token, like the builder's bearer token, stored on the server only as a hash.
-- **Form tokens.** Every form carries a token derived from the session (a hash of it), so another site cannot like or
-  sign out for a player. A post without the right token is treated as signed out.
+- **Form tokens.** Sign-in uses a browser cookie that expires after 15 minutes and a matching token in the form.
+  If the form expires, open the sign-in page again. Like, unlike and sign-out use tokens derived from the session.
 - **Plays.** Opening `/play/{slug}/` while signed in to the page records the game in My played games; anonymous plays
   record nothing.
 - **Headers.** `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self';
