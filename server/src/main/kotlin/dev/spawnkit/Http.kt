@@ -4,9 +4,11 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.application
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respondText
+import io.ktor.util.AttributeKey
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
@@ -27,6 +29,28 @@ internal suspend fun ApplicationCall.respondProblem(
 ) {
     val error = JsonObject(mapOf("error" to JsonPrimitive(detail.take(512))))
     respondText(error.toString(), ContentType.Application.Json, status)
+}
+
+/** Addresses of the reverse proxies whose `X-Forwarded-For` the server believes (`SPAWNKIT_TRUSTED_PROXIES`). */
+internal val TrustedProxies: AttributeKey<Set<String>> = AttributeKey("SpawnKitTrustedProxies")
+
+/**
+ * The network address of the client, for per-address limits. Behind a trusted reverse proxy it is the address the proxy
+ * saw, read from `X-Forwarded-For` from the right, past any other trusted proxy. From anywhere else the header is
+ * ignored, since any client could send it.
+ */
+internal fun ApplicationCall.clientAddress(): String {
+    val remote = request.local.remoteAddress
+    val trusted = application.attributes.getOrNull(TrustedProxies).orEmpty()
+    if (remote !in trusted) return remote
+    val chain =
+        request.headers
+            .getAll("X-Forwarded-For")
+            .orEmpty()
+            .flatMap { it.split(',') }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    return chain.lastOrNull { it !in trusted } ?: remote
 }
 
 /** The token from `Authorization: Bearer <token>`, or `null` when the request has none. */

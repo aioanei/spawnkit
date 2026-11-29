@@ -2,6 +2,7 @@ package dev.spawnkit.accounts
 
 import dev.spawnkit.ArcadeProblem
 import dev.spawnkit.bearerToken
+import dev.spawnkit.clientAddress
 import dev.spawnkit.readLimitedText
 import dev.spawnkit.respondProblem
 import io.ktor.http.ContentType
@@ -46,7 +47,7 @@ internal fun Application.authRoutes(
     val codeRequests = AttemptLimiter(CODE_REQUESTS_PER_ADDRESS, CODE_WINDOW, clock)
 
     fun ApplicationCall.limitCodeRequests() {
-        val from = request.local.remoteAddress
+        val from = clientAddress()
         if (codeRequests.blocked(
                 from,
             )
@@ -74,7 +75,7 @@ internal fun Application.authRoutes(
         post("/api/auth/sign-in") {
             call.accountResponse {
                 val body = readJson()
-                respondAuth(io { accounts.signIn(body.field("email"), body.field("password"), request.local.remoteAddress) })
+                respondAuth(io { accounts.signIn(body.field("email"), body.field("password"), clientAddress()) })
             }
         }
         post("/api/auth/sign-out") {

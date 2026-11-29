@@ -192,7 +192,7 @@ internal fun Application.arcadePage(
             val form = call.receiveParameters()
             val email = form["email"].orEmpty()
             val password = form["password"].orEmpty()
-            val result = withContext(Dispatchers.IO) { accounts.signIn(email, password, call.request.local.remoteAddress) }
+            val result = withContext(Dispatchers.IO) { accounts.signIn(email, password, call.clientAddress()) }
             when (result) {
                 is AuthResult.SignedIn -> {
                     call.response.cookies.append(sessionCookie(result.token, local, SESSION_SECONDS))
