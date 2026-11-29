@@ -1,6 +1,27 @@
 # SpawnKit progress
 
-## Current checkpoint — C13c live whole game on Android (2026-11-29)
+## Current checkpoint — C11c sync: Save to and Open from my account (2026-11-29)
+
+- **Branch.** `feat/76-sync`, stacked on `feat/85-ai-first-builder` (PR #108).
+  [Plan](docs/plans/2026-11-29-c11c-sync-arcade-google.md), part of [#76](https://github.com/aioanei/spawnkit/issues/76),
+  [project files](docs/project-persistence.md).
+- **Added.**
+  - Server: `/api/me/projects` lists, keeps, opens, saves and deletes an account's games. Each save is a revision;
+    a save over a newer revision answers 409 with the newer entry and overwrites nothing. Every kept game must open
+    with `ProjectCodec`; 50 per account.
+  - Builder: Project → **Save to my account** and **Open from my account…** (Open and Delete, with the save time and
+    version). A conflict keeps this device's version as a separate game and says so. Opening asks about unsaved
+    changes first. Signed out, both open the account screen.
+- **Decisions taken while the owner was away** are in the plan: both copies are kept on a conflict, the quotas, and
+  a kept game counting as saved.
+- **Evidence.** `SyncedProjectsTest` 5, `AccountClientTest` +1, `CloudProjectsTest` 6 and `SyncUiTest` 4. Android
+  API 36: `tools/android-sync-smoke.py` saved two versions, started a blank game and opened the kept one.
+- **Gates.** Gradle `spotlessCheck allJvmAndWebTests` pass. One earlier run had two server test classes fail to load
+  (`NoClassDefFoundError`); the server tests alone (77) and a full rerun both passed.
+- **Next.** C11c part 2: the Arcade page (games, likes, My played games). Then Google sign-in (needs the owner's
+  OAuth client IDs to be seen working) and deployment (needs the owner's host), C19 and C8.
+
+## Previous checkpoint — C13c live whole game on Android (2026-11-29)
 
 - **Branch.** `feat/85-ai-first-builder` (PR #108), on top of C13b. Part of
   [#85](https://github.com/aioanei/spawnkit/issues/85), [AI Studio](docs/ai-studio.md#live-whole-game-on-android-c13c).

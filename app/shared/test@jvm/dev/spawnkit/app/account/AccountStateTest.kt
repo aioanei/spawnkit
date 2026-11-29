@@ -7,8 +7,11 @@ import dev.spawnkit.ai.AccountSession
 import dev.spawnkit.ai.AdStatsReport
 import dev.spawnkit.ai.ArcadeGame
 import dev.spawnkit.ai.CharacterResult
+import dev.spawnkit.ai.CloudProject
+import dev.spawnkit.ai.ProjectConflict
 import dev.spawnkit.ai.ServerStatus
 import dev.spawnkit.app.assistant.MemorySecretStore
+import dev.spawnkit.editing.ProjectCodec
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -305,7 +308,55 @@ internal class FakeAccountService : AccountService {
         slug: String,
     ): AdStatsReport = stats
 
+    /** Games kept in the account, with their project files (C11c). */
+    val kept = mutableListOf<Pair<CloudProject, String>>()
+    private var nextProject = 1L
+    private var savedAt = 0L
+
+    override suspend fun projects(token: String): List<CloudProject> = kept.map { it.first }.sortedByDescending { it.updatedAt }
+
+    override suspend fun openProject(
+        token: String,
+        id: Long,
+    ): Pair<CloudProject, String> = kept.firstOrNull { it.first.id == id } ?: throw AccountException(MISSING, 404)
+
+    override suspend fun createProject(
+        token: String,
+        document: String,
+    ): CloudProject =
+        CloudProject(nextProject++, ProjectCodec.decode(document).name, 1, ++savedAt, document.length).also { kept += it to document }
+
+    override suspend fun saveProject(
+        token: String,
+        id: Long,
+        baseRevision: Long,
+        document: String,
+    ): CloudProject {
+        val index = kept.indexOfFirst { it.first.id == id }
+        if (index < 0) throw AccountException(MISSING, 404)
+        val current = kept[index].first
+        if (current.revision != baseRevision) throw ProjectConflict(CONFLICT, current)
+        val saved =
+            current.copy(
+                name = ProjectCodec.decode(document).name,
+                revision = baseRevision + 1,
+                updatedAt = ++savedAt,
+                chars = document.length,
+            )
+        kept[index] = saved to document
+        return saved
+    }
+
+    override suspend fun deleteProject(
+        token: String,
+        id: Long,
+    ) {
+        if (!kept.removeAll { it.first.id == id }) throw AccountException(MISSING, 404)
+    }
+
     companion object {
         const val TOKEN = "secret-session-token"
+        const val MISSING = "This game is not in your account. It may have been deleted."
+        const val CONFLICT = "This game was saved from another device since you opened it. Nothing was overwritten."
     }
 }

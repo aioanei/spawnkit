@@ -3,6 +3,7 @@ package dev.spawnkit.app.persistence
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.spawnkit.ai.CloudProject
 import dev.spawnkit.app.editor.EditorState
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.ProjectCodec
@@ -11,7 +12,7 @@ import dev.spawnkit.editing.RecoveryResult
 import dev.spawnkit.presets.GamePreset
 
 /** The pending destructive navigation, confirmed before the current workspace is replaced. */
-enum class ProjectAction { New, Open }
+enum class ProjectAction { New, Open, OpenFromAccount }
 
 /**
  * What the assistant builds once a new blank game is open: the prompt-first New game (C13b). [prompt] is the creator's
@@ -57,6 +58,13 @@ class ProjectSession(
         private set
     var status by mutableStateOf("Changes are autosaved on this device")
         private set
+
+    /** The copy of this game kept in the creator's account (C11c), or `null` when it has none. */
+    var cloud by mutableStateOf<CloudProject?>(null)
+        private set
+
+    /** The game from the account that [ProjectAction.OpenFromAccount] opens, already decoded. */
+    private var fromAccount: Pair<Project, CloudProject>? = null
     val dirty: Boolean get() = state.project != saved
 
     /** Called after a short idle period, on lifecycle stop and on disposal. Recovery is never silently overwritten. */
@@ -75,6 +83,7 @@ class ProjectSession(
         val found = recovery as? RecoveryResult.Found ?: return
         state.loadProject(found.project)
         saved = null
+        cloud = null
         autosaved = if (found.fromPrevious) null else found.project
         recovery = null
         status =
@@ -92,6 +101,7 @@ class ProjectSession(
         state.loadProject(Project.blank())
         saved = state.project
         target = null
+        cloud = null
         autosaved = null
         autosave()
     }
@@ -143,6 +153,54 @@ class ProjectSession(
         pending = null
         newFrom = null
         newRequest = null
+        fromAccount = null
+    }
+
+    /**
+     * The current game as a project file for the account (C11c), or `null` with a message when it cannot be saved yet.
+     * The snapshot is what [keptInAccount] marks as saved.
+     */
+    fun accountCopy(): Pair<Project, String>? {
+        if (busy || state.play != null || recovery != null) return null
+        val snapshot = state.project
+        return try {
+            snapshot to ProjectCodec.encode(state.editor.saveSnapshot())
+        } catch (problem: Exception) {
+            state.message = problem.message ?: "This project cannot be saved yet"
+            null
+        }
+    }
+
+    /** Records a completed account save if its workspace is still open. */
+    fun keptInAccount(
+        generation: Int,
+        snapshot: Project,
+        copy: CloudProject,
+        message: String,
+    ): Boolean {
+        if (generation != state.projectGeneration) return false
+        cloud = copy
+        if (state.project == snapshot) saved = snapshot
+        status = message
+        return true
+    }
+
+    /** Forgets the kept copy, for example after it was deleted from the account. */
+    fun forgetAccountCopy(id: Long) {
+        if (cloud?.id == id) cloud = null
+    }
+
+    /**
+     * Opens [project], the account's game [copy], already decoded. Unsaved changes are asked about first, as for New and
+     * Open; cancelling keeps the current game.
+     */
+    fun openFromAccount(
+        project: Project,
+        copy: CloudProject,
+    ) {
+        if (busy || state.play != null || recovery != null) return
+        fromAccount = project to copy
+        request(ProjectAction.OpenFromAccount)
     }
 
     fun discardAndContinue() {
@@ -220,11 +278,24 @@ class ProjectSession(
                 state.loadProject(project)
                 saved = state.project
                 target = null
+                cloud = null
                 autosaved = null
                 autosave()
                 if (preset != null) status = "Started from ${preset.name} · save a file to keep your own copy"
                 buildRequest = newRequest.takeIf { preset == null }
                 newRequest = null
+            }
+
+            ProjectAction.OpenFromAccount -> {
+                val (project, copy) = fromAccount ?: return
+                fromAccount = null
+                state.loadProject(project)
+                saved = project
+                target = null
+                cloud = copy
+                autosaved = null
+                autosave()
+                status = "Opened ${copy.name} from your account"
             }
 
             ProjectAction.Open -> {
@@ -253,6 +324,7 @@ class ProjectSession(
         state.loadProject(project)
         saved = project
         target = file
+        cloud = null
         autosaved = null
         autosave()
         status = "Opened ${file.name}"

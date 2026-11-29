@@ -9,6 +9,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -22,11 +23,31 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 
 /** A SpawnKit server refused a request or could not be reached; [message] is a plain explanation for the creator. */
-public class AccountException(
+public open class AccountException(
     message: String,
     /** The HTTP status, or 0 when the server could not be reached. */
     public val status: Int,
 ) : Exception(message)
+
+/** A game kept in the creator's account (C11c), without its document. */
+public data class CloudProject(
+    /** The project's number in the account. */
+    public val id: Long,
+    /** The game's name when it was last saved. */
+    public val name: String,
+    /** Each save adds one; saving names the revision it started from. */
+    public val revision: Long,
+    /** When it was last saved, in milliseconds since 1970 (UTC). */
+    public val updatedAt: Long,
+    /** The project file's size in characters. */
+    public val chars: Int,
+)
+
+/** The game was saved from another device since [CloudProject.revision] was opened. [current] is the newer copy; nothing was overwritten. */
+public class ProjectConflict(
+    message: String,
+    public val current: CloudProject,
+) : AccountException(message, 409)
 
 /** What a signed-in creator knows about their account. */
 public data class AccountProfile(
@@ -207,6 +228,35 @@ public interface AccountService {
         token: String,
         slug: String,
     ): AdStatsReport
+
+    /** The games kept in the account of [token], most recently saved first (C11c). */
+    public suspend fun projects(token: String): List<CloudProject>
+
+    /** The kept game [id] with its project file. */
+    public suspend fun openProject(
+        token: String,
+        id: Long,
+    ): Pair<CloudProject, String>
+
+    /** Keeps [document] (a project file) in the account as a new game. */
+    public suspend fun createProject(
+        token: String,
+        document: String,
+    ): CloudProject
+
+    /** Saves [document] over the kept game [id], started from [baseRevision]; a newer copy throws [ProjectConflict]. */
+    public suspend fun saveProject(
+        token: String,
+        id: Long,
+        baseRevision: Long,
+        document: String,
+    ): CloudProject
+
+    /** Deletes the kept game [id]. */
+    public suspend fun deleteProject(
+        token: String,
+        id: Long,
+    )
 }
 
 /**
@@ -298,6 +348,59 @@ public class AccountClient(
         call(HttpMethod.Delete, "/api/games/${checkedSlug(slug)}", token = token)
     }
 
+    override suspend fun projects(token: String): List<CloudProject> =
+        (call(HttpMethod.Get, "/api/me/projects", token = token) as? JsonArray ?: unreadable()).map { cloudProject(it.obj()) }
+
+    override suspend fun openProject(
+        token: String,
+        id: Long,
+    ): Pair<CloudProject, String> {
+        val json = call(HttpMethod.Get, "/api/me/projects/$id", token = token).obj()
+        return cloudProject(json) to json.text("document")
+    }
+
+    override suspend fun createProject(
+        token: String,
+        document: String,
+    ): CloudProject = cloudProject(call(HttpMethod.Post, "/api/me/projects", document, token).obj())
+
+    override suspend fun saveProject(
+        token: String,
+        id: Long,
+        baseRevision: Long,
+        document: String,
+    ): CloudProject =
+        try {
+            cloudProject(call(HttpMethod.Put, "/api/me/projects/$id?base=$baseRevision", document, token).obj())
+        } catch (conflict: RefusedWith) {
+            if (conflict.status != HttpStatusCode.Conflict.value) throw conflict
+            val current = (conflict.json as? JsonObject)?.get("project") as? JsonObject ?: unreadable()
+            throw ProjectConflict(conflict.message.orEmpty(), cloudProject(current))
+        }
+
+    override suspend fun deleteProject(
+        token: String,
+        id: Long,
+    ) {
+        call(HttpMethod.Delete, "/api/me/projects/$id", token = token)
+    }
+
+    private fun cloudProject(json: JsonObject): CloudProject =
+        CloudProject(
+            json.whole("id"),
+            json.text("name"),
+            json.whole("revision"),
+            json.whole("updatedAt"),
+            json.whole("chars").toInt(),
+        )
+
+    /** A refusal whose body has more than the message: a save's conflict carries the newer copy. */
+    private class RefusedWith(
+        message: String,
+        status: Int,
+        val json: JsonElement?,
+    ) : AccountException(message, status)
+
     private suspend fun call(
         method: HttpMethod,
         path: String,
@@ -322,9 +425,10 @@ public class AccountClient(
         val json = if (text.isBlank()) null else runCatching { Json.parseToJsonElement(text) }.getOrNull()
         if (!response.status.isSuccess()) {
             val message = ((json as? JsonObject)?.get("error") as? JsonPrimitive)?.contentOrNull?.take(MAX_MESSAGE)
-            throw AccountException(
+            throw RefusedWith(
                 message ?: "The SpawnKit server could not do that (HTTP ${response.status.value}).",
                 response.status.value,
+                json,
             )
         }
         return json
