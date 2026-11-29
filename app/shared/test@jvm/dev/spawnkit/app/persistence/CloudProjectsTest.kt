@@ -72,6 +72,26 @@ class CloudProjectsTest {
         }
 
     @Test
+    fun aLateSaveDoesNotAttachItsCopyToTheNextGame() =
+        runTest {
+            val cloud = signedIn()
+            rename("Rocket Run")
+            cloud.save()
+            session.startNew(null)
+            session.discardAndContinue()
+            rename("Moon Run")
+            advanceUntilIdle()
+
+            assertNull(session.cloud)
+            assertTrue(session.dirty)
+            cloud.save()
+            advanceUntilIdle()
+
+            assertEquals(setOf("Rocket Run", "Moon Run"), server.kept.map { it.first.name }.toSet())
+            assertEquals(1, session.cloud?.revision)
+        }
+
+    @Test
     fun savingOverAGameChangedOnAnotherDeviceKeepsBothCopies() =
         runTest {
             val cloud = signedIn()
