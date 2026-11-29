@@ -1,6 +1,20 @@
 # SpawnKit progress
 
-## Current checkpoint — C11c sync: Save to and Open from my account (2026-11-29)
+## Current checkpoint — C11c the Arcade page (2026-11-29)
+
+- **Branch.** `feat/76-arcade-page`, stacked on `feat/76-sync` (PR #109).
+  [Plan](docs/plans/2026-11-29-c11c-sync-arcade-google.md), part of [#76](https://github.com/aioanei/spawnkit/issues/76),
+  [hosting](docs/arcade-hosting.md#the-arcade-page-c11c).
+- **Added.** `/` lists the published games with likes and Play. Players sign in by email (an HttpOnly, SameSite=Lax
+  session cookie, Secure outside local mode), like and unlike with form tokens, and see My played games, recorded
+  when they open a game while signed in. Plain HTML and CSS without a new library (the design named kotlinx.html).
+- **Evidence.** `ArcadePageTest` 4. Android API 36 Chrome against a local server, with real taps: the list, sign-in,
+  Like, Play Coin Dash, My played games and sign-out ([screenshots](docs/arcade-hosting.md#local-evidence-2026-11-29)).
+- **Found.** Chrome on Android draws the web player's ◀ ▶ buttons as emoji (orange). Not changed here.
+- **Next.** Google sign-in (needs the owner's OAuth client IDs to be seen working), deployment (needs the owner's
+  host), C19 and C8.
+
+## Previous checkpoint — C11c sync: Save to and Open from my account (2026-11-29)
 
 - **Branch.** `feat/76-sync`, stacked on `feat/85-ai-first-builder` (PR #108).
   [Plan](docs/plans/2026-11-29-c11c-sync-arcade-google.md), part of [#76](https://github.com/aioanei/spawnkit/issues/76),

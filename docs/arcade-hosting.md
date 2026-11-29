@@ -72,6 +72,27 @@ Signed-in requests send `Authorization: Bearer <token>`. Errors are `{"error": "
 - **Behind a reverse proxy**, every request comes from the proxy's address, so the per-address limits are shared by
   everyone. Reading the client address from `X-Forwarded-For` comes with public deployment (C11c).
 
+## The Arcade page (C11c)
+
+`/` is a server-rendered page for players: every published game, newest first, with its likes and **Play**. Plain
+HTML and CSS, no scripts, made for phone width.
+
+| Request | What it does |
+|---|---|
+| `GET /` | The games list. Signed in: Like or Liked on each game, and **My played games** (the last 20 opened). |
+| `GET /sign-in`, `POST /sign-in` | Email sign-in with a SpawnKit account (accounts are created in the builder). The same per-email and per-address limits as the API apply. |
+| `POST /sign-out` | Ends the session. |
+| `POST /games/{slug}/like`, `POST /games/{slug}/unlike` | Likes or unlikes a game. |
+
+- **The session** is a cookie, `spawnkit_session`: HttpOnly, SameSite=Lax, Secure outside local mode, for 30 days.
+  Its value is a session token, like the builder's bearer token, stored on the server only as a hash.
+- **Form tokens.** Every form carries a token derived from the session (a hash of it), so another site cannot like or
+  sign out for a player. A post without the right token is treated as signed out.
+- **Plays.** Opening `/play/{slug}/` while signed in to the page records the game in My played games; anonymous plays
+  record nothing.
+- **Headers.** `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self';
+  frame-ancestors 'none'`, and `Cache-Control: no-store`.
+
 ## Hosted AI
 
 `POST /api/ai/reply` takes one model request from a signed-in builder (`HostedModel` in `ai`) and returns the model's
@@ -104,3 +125,12 @@ With `SPAWNKIT_LOCAL=1` and no model key, curl registered an account (the code a
 signed in, published Coin Dash while signed in, listed it in My games, republished it as its owner, was refused
 republishing while signed out, played it, and got the AI route's "not set up" answer:
 [transcript](evidence/c11a/local-server-curl.txt).
+
+## Local evidence (2026-11-29)
+
+The Arcade page on the Android API 36 emulator's Chrome, through an adb tunnel to a local server in local mode, with
+real taps. Three preset games were published through the API and an account was made with the console code. Then:
+the signed-out list; sign-in with email and password; Like on Maze Run ("1 like", "♥ Liked"); Play on Coin Dash,
+which opened in the web player; back on the page, Coin Dash under My played games; Sign out.
+Screenshots: [signed out](media/arcade-page-signed-out.png), [sign-in](media/arcade-page-sign-in.png),
+[signed in, liked and played](media/arcade-page-signed-in.png), [Coin Dash playing](media/arcade-page-play.png).
