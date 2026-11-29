@@ -1,0 +1,36 @@
+#!/bin/sh
+# Installs a SpawnKit server build into /opt/spawnkit and restarts the service; the previous build is kept in
+# /opt/spawnkit.old. "spawnkit-install --rollback" puts the previous build back. Run as root (sudo).
+# The archive is server/build/install/server as a .tar.gz, uploaded to /tmp/spawnkit-server.tar.gz.
+set -eu
+wait_for_health() {
+  for i in $(seq 1 30); do
+    if curl -fs http://127.0.0.1:8080/health >/dev/null; then echo "SpawnKit answers on /health"; return 0; fi
+    sleep 2
+  done
+  echo "SpawnKit did not answer within a minute:" >&2
+  journalctl -u spawnkit -n 30 --no-pager >&2
+  return 1
+}
+if [ "${1:-}" = "--rollback" ]; then
+  [ -d /opt/spawnkit.old ] || { echo "There is no previous build to go back to." >&2; exit 1; }
+  rm -rf /opt/spawnkit.failed
+  mv /opt/spawnkit /opt/spawnkit.failed
+  mv /opt/spawnkit.old /opt/spawnkit
+  systemctl restart spawnkit
+  wait_for_health
+  exit
+fi
+archive=/tmp/spawnkit-server.tar.gz
+[ -f "$archive" ] && [ ! -L "$archive" ] || { echo "Upload the build to $archive first." >&2; exit 2; }
+rm -rf /opt/spawnkit.new
+mkdir -p /opt/spawnkit.new
+tar -C /opt/spawnkit.new --no-same-owner --no-same-permissions -xzf "$archive"
+rm -f "$archive"
+[ -d /opt/spawnkit.new/lib ] || { echo "That archive is not a SpawnKit server build." >&2; rm -rf /opt/spawnkit.new; exit 1; }
+chown -R root:root /opt/spawnkit.new
+rm -rf /opt/spawnkit.old
+[ ! -d /opt/spawnkit ] || mv /opt/spawnkit /opt/spawnkit.old
+mv /opt/spawnkit.new /opt/spawnkit
+systemctl restart spawnkit
+wait_for_health

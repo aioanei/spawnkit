@@ -235,18 +235,47 @@ reliable. `arcade.example.org` stands for the owner's domain.
    - **Email.** Azure blocks outbound port 25, so use an email service on port 587 (for example Brevo, Mailjet or
      Resend, which have free plans): `SPAWNKIT_SMTP_HOST`, `SPAWNKIT_SMTP_PORT=587`, user, password and a `From`
      address on your domain. The service asks for DNS records (SPF, DKIM) on the domain so mail is not marked as spam.
-5. **Install the server** from the repository on your computer, then start it:
+5. **The install command.** Builds reach `/opt/spawnkit` only through one root-owned script on the VM,
+   `/usr/local/bin/spawnkit-install`. It takes the build uploaded to `/tmp/spawnkit-server.tar.gz`, keeps the
+   previous one as `/opt/spawnkit.old`, swaps the new one in, restarts the service and waits for `/health`, printing
+   the log if the server does not answer. `spawnkit-install --rollback` puts the previous build back. Install it
+   from the repository: `scp tools/host/spawnkit-install azureuser@arcade.example.org:/tmp/`, then on the VM
+   `sudo install -o root -g root -m 755 /tmp/spawnkit-install /usr/local/bin/spawnkit-install`.
+6. **Install the server** from the repository on your computer:
 
    ```sh
-   tools/deploy-server.sh azureuser@arcade.example.org
+   tools/deploy-server.sh azureuser@arcade.example.org            # build here, upload, install
+   tools/deploy-server.sh azureuser@arcade.example.org --rollback # back to the previous build
    ```
 
-   The script builds the server, copies it to `/opt/spawnkit` and restarts the service. Run it again for each update;
-   the data in `/srv/spawnkit` stays.
-6. **Backups:** step 5 of [Deploy](#deploy-c11c), plus a copy off the VM: enable **Azure Backup** for the VM (daily,
+   Run it again for each update; the data in `/srv/spawnkit` and the settings stay. Or deploy from GitHub (below).
+7. **Backups:** step 5 of [Deploy](#deploy-c11c), plus a copy off the VM: enable **Azure Backup** for the VM (daily,
    in the VM's Backup page), or copy `/backups/spawnkit` to your computer with `scp` now and then.
-7. **Check it:** step 6 of [Deploy](#deploy-c11c). `sudo journalctl -u spawnkit -f` shows the server's log; the
+8. **Check it:** step 6 of [Deploy](#deploy-c11c). `sudo journalctl -u spawnkit -f` shows the server's log; the
    startup line lists the settings it found (never the keys).
+
+### Deploy from GitHub
+
+The **deploy** workflow (`.github/workflows/deploy.yml`) deploys only when you run it: GitHub → Actions → deploy →
+**Run workflow**. Choose a branch, tag or commit (default `main`), or tick **rollback** to put the previous build
+back. It runs the server tests, builds the server, uploads it and runs `spawnkit-install` on the VM, then checks
+`https://<host>/health` from outside. It never runs on push.
+
+It signs in as a separate `deploy` user that may run exactly one command as root, `spawnkit-install`, so its key
+cannot read the settings, stop the service or change anything else. One-time setup:
+
+1. On the VM: `sudo useradd --create-home --shell /bin/bash deploy && sudo passwd -l deploy`, then the sudo rule
+   `deploy ALL=(root) NOPASSWD: /usr/local/bin/spawnkit-install` in `/etc/sudoers.d/spawnkit-deploy`
+   (`chmod 440`, check it with `sudo visudo -cf /etc/sudoers.d/spawnkit-deploy`).
+2. On your computer, make a key only for GitHub: `ssh-keygen -t ed25519 -N "" -f deploy_key`. Put `deploy_key.pub`
+   in `/home/deploy/.ssh/authorized_keys` on the VM (folder 700, file 600, owned by `deploy`).
+3. Pin the VM's host key: `ssh-keyscan -t ed25519 <IP>`, written as `<domain>,<IP> ssh-ed25519 AAAA…`. Compare its
+   fingerprint (`ssh-keygen -lf`) with the one your own SSH client trusts.
+4. In GitHub → Settings → Environments, create **production** with secrets `DEPLOY_SSH_KEY` (the content of
+   `deploy_key`) and `DEPLOY_KNOWN_HOSTS` (the pinned line), and variables `DEPLOY_HOST` (the domain) and
+   `DEPLOY_USER` (`deploy`). Then delete `deploy_key` from your computer; make a new one if it is ever needed.
+
+The server's keys and SMTP password stay in `/etc/spawnkit.env` on the VM and are never in GitHub.
 
 ### Live on Azure (2026-11-29)
 
@@ -254,6 +283,8 @@ The owner's VM (Ubuntu 24.04, 2 vCPUs, 836 MB RAM with 1 GiB swap) runs these st
 repository with `tools/deploy-server.sh`. From outside: `/health` answers `ok` over HTTPS with a Let's Encrypt
 certificate, `http://` redirects to `https://` (308), `www` redirects to the bare domain (301), the Arcade page
 answers 200, and `/api/server` reports AI available and email sign-in off until SMTP is set.
+The `deploy` user's key (now only in GitHub's production environment) installed a build and rolled it back through
+`spawnkit-install`; the same key was refused `systemctl` and reading `/etc/spawnkit.env`.
 
 ## Backups
 
