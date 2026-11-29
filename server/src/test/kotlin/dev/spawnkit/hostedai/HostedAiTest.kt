@@ -211,6 +211,16 @@ class HostedAiTest {
         }
 
     @Test
+    fun theReservationIncludesTheCacheWritePremium() {
+        val request = prompt.copy(tools = emptyList())
+        val bytes = ModelRequestJson.encodeRequest(request).encodeToByteArray().size.toLong()
+        val ai = HostedAi(gateway, SpendLedger(db), maxOutputTokens = 100)
+        val cached = Usage(outputTokens = 100, cacheWriteTokens = bytes)
+        assertEquals(ModelPrices().cost(cached), ai.costBound(request))
+        assertTrue(ai.costBound(request) > ModelPrices().cost(Usage(inputTokens = bytes, outputTokens = 100)))
+    }
+
+    @Test
     fun promptCacheTokensAreChargedAndSentToTheBuilder() =
         proxy { ledger ->
             gateway.reply = gateway.reply.copy(usage = Usage(1000, 100, cacheWriteTokens = 8000, cacheReadTokens = 20000))
