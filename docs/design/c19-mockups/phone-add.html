@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpawnKit Add palette, phone (C19 mockup)</title><link rel="stylesheet" href="kit.css">
+<style>
+  body { display: flex; flex-direction: column; height: 915px; width: 412px; }
+  .stage { height: 330px; }
+  .game { width: 396px; height: 300px; background: #263238; }
+  .panel { flex: 1; background: var(--sheet); padding: 22px 14px; display: flex; flex-direction: column; gap: 26px; }
+</style></head>
+<body>
+  <div class="bar">
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></div>
+    <div class="icon dim"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></div>
+    <div class="spacer"></div>
+    <button class="btn go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>Play</button>
+  </div>
+  <div class="stage mat">
+    <div class="game">
+      <div class="rocket" style="left:120px;top:150px;background:#42a5f5;width:40px;height:40px"></div>
+      <div class="dot star" style="left:250px;top:120px;background:#ffc107"></div>
+      <div style="position:absolute;left:40px;right:40px;top:230px;height:22px;background:#8d6e63"></div>
+    </div>
+  </div>
+  <div class="status">3 objects in Main scene. Tap one to select it.</div>
+  <div class="tabs"><div class="tab">AI</div><div class="tab on">Add</div><div class="tab">Scene</div><div class="tab">Object</div><div class="tab">Rules</div></div>
+  <div class="panel">
+    <div class="sprue" style="--cols:3">
+      <span class="label">Shapes</span>
+      <div class="parts">
+        <div class="part"><span class="swatch" style="background:#90a4ae"></span>Box</div>
+        <div class="part"><span class="swatch round" style="background:#90a4ae"></span>Circle</div>
+        <div class="part"><span class="swatch" style="background:#8d6e63;height:10px"></span>Platform</div>
+      </div>
+    </div>
+    <div class="sprue" style="--cols:3">
+      <span class="label">Game pieces</span>
+      <div class="parts">
+        <div class="part"><span class="swatch" style="background:#42a5f5"></span>Player</div>
+        <div class="part"><span class="swatch round" style="background:#ffc107"></span>Coin</div>
+        <div class="part"><span class="swatch" style="background:#ef5350"></span>Enemy</div>
+        <div class="part"><span class="swatch" style="background:#fff;width:34px"></span>Text</div>
+        <div class="part"><span class="swatch" style="background:#43a047;width:34px"></span>Button</div>
+        <div class="part"><span class="swatch" style="background:#263238;width:34px"></span>Score</div>
+      </div>
+    </div>
+  </div>
+</body></html>

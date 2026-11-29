@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpawnKit builder, desktop (C19 mockup)</title><link rel="stylesheet" href="kit.css">
+<style>
+  body { display: flex; flex-direction: column; width: 1280px; height: 800px; }
+  main { flex: 1; display: grid; grid-template-columns: 250px 1fr 360px; min-height: 0; }
+  .left { background: var(--sheet); border-right: 1px solid var(--runner); padding: 20px 14px; display: flex; flex-direction: column; gap: 26px; overflow: hidden; }
+  .scenes { list-style: none; margin: 0; padding: 0; font-size: 15px; }
+  .scenes li { min-height: 40px; display: flex; align-items: center; padding: 0 10px; border-radius: var(--r-control); }
+  .scenes li.on { background: var(--sheet-2); font-weight: 600; }
+  .scenes li span { margin-left: auto; font-size: 12px; color: var(--ink-2); }
+  .center { display: flex; flex-direction: column; min-width: 0; }
+  .stage { flex: 1; }
+  .game { width: 560px; height: 420px; }
+  .right { background: var(--sheet); border-left: 1px solid var(--runner); display: flex; flex-direction: column; min-height: 0; }
+  .right .chat { flex: 1; overflow: hidden; }
+  .h { font: 700 15px/1 var(--display); color: var(--ink-2); margin: 0 0 8px 2px; }
+</style></head>
+<body>
+  <div class="bar">
+    <button class="btn" style="border:none">Project</button>
+    <div class="name">Star Portal</div>
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></div>
+    <div class="icon dim"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></div>
+    <div class="spacer"></div>
+    <button class="btn">Release game</button>
+    <button class="btn go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>Play</button>
+  </div>
+  <main>
+    <aside class="left">
+      <div>
+        <p class="h">Scenes</p>
+        <ul class="scenes">
+          <li>Title<span>Start</span></li><li class="on">Level 1</li><li>Level 2</li><li>Shop</li><li>You win</li><li>Game over</li>
+        </ul>
+      </div>
+      <div class="sprue" style="--cols:2">
+        <span class="label">Add</span>
+        <div class="parts">
+          <div class="part"><span class="swatch" style="background:#42a5f5"></span>Player</div>
+          <div class="part"><span class="swatch round" style="background:#ffc107"></span>Coin</div>
+          <div class="part"><span class="swatch" style="background:#8d6e63;height:10px"></span>Platform</div>
+          <div class="part"><span class="swatch" style="background:#43a047;width:34px"></span>Button</div>
+        </div>
+      </div>
+    </aside>
+    <section class="center">
+      <div class="stage mat">
+        <div class="game">
+          <div class="t" style="left:20px;top:18px;color:#ffd54f;font-size:18px">Stars: 0</div>
+          <div class="t" style="right:20px;top:18px;color:#4fc3f7;font-size:18px">Shield: 0</div>
+          <div class="dot star" style="left:90px;top:100px;width:32px;height:32px"></div>
+          <div class="dot star" style="left:350px;top:150px;width:32px;height:32px"></div>
+          <div class="dot star" style="left:220px;top:280px;width:32px;height:32px"></div>
+          <div class="dot star" style="left:460px;top:290px;width:32px;height:32px"></div>
+          <div class="rocket" style="left:14px;top:190px;width:60px;height:32px;outline:3px solid var(--part);outline-offset:3px"></div>
+          <div class="dot portal" style="left:490px;top:140px;width:62px;height:124px"></div>
+          <div class="t" style="left:170px;top:380px;font-size:18px">Get 3 stars, then the portal!</div>
+        </div>
+      </div>
+      <div class="status">Rocket selected. Drag to move it, or change it in Properties.</div>
+    </section>
+    <aside class="right">
+      <div class="tabs"><div class="tab on">AI</div><div class="tab">Properties</div><div class="tab">Rules</div></div>
+      <div class="chat">
+        <div class="model"><span>SpawnKit AI, free with limits</span><span>Settings</span></div>
+        <div class="req">Make the asteroids slower in Level 1.</div>
+        <div class="applied">
+          <h4><i></i>Applied to your game</h4>
+          <p>The spawner in Level 1 now sends an asteroid every 1.5 seconds, at half the speed.</p>
+          <div class="row"><button class="btn">Show 2 changes</button><button class="btn">Revert</button></div>
+        </div>
+        <div class="ans">Level 2 is unchanged, so the game still gets harder after the portal.</div>
+      </div>
+      <div class="composer"><div class="field">Describe what to build or change…</div><button class="btn go">Send</button></div>
+    </aside>
+  </main>
+</body></html>
