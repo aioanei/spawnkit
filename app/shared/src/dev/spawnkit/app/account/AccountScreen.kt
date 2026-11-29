@@ -3,6 +3,7 @@ package dev.spawnkit.app.account
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +53,25 @@ private enum class AccountTab(
     Reset("Forgot password", "account-tab-reset"),
 }
 
+/** Why the account screen was opened, so the creator can return to the requested task. */
+enum class AccountIntent(
+    internal val explanation: String? = null,
+    internal val next: String? = null,
+) {
+    SignIn,
+    SignUp,
+    SaveProject(
+        "Sign in to save this game to your account and open it on another device. Your edits stay open here.",
+        "Save to my account",
+    ),
+    OpenProject(
+        "Sign in to see the games saved to your account. Your current game stays open until you choose another one.",
+        "Browse my games",
+    ),
+    Generate("Sign in to send your prompt to SpawnKit AI when your server offers it. Your project stays open here."),
+    Release("Sign in to create an Arcade release you can update or unpublish from your account.", "Open Release Manager"),
+}
+
 /**
  * Project → Account (C11b): choose a SpawnKit server, then sign in, create an account with an emailed code, or reset a
  * password. Signed in, it shows the account with Sign out and Delete account. Full screen on phones; a centred column
@@ -61,6 +81,8 @@ private enum class AccountTab(
 fun AccountScreen(
     accounts: AccountState,
     storageWhere: String,
+    intent: AccountIntent = AccountIntent.SignIn,
+    onContinue: (() -> Unit)? = null,
     close: () -> Unit,
 ) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -75,12 +97,18 @@ fun AccountScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     TextButton(close, Modifier.heightIn(min = 48.dp).testTag("account-back")) { Text("Back to editor") }
-                    Text("SpawnKit account", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                    Text("Studio account", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                     val account = accounts.account
                     if (account != null) {
                         SignedIn(accounts)
+                        if (onContinue != null && intent.next != null) {
+                            Button(onContinue, Modifier.heightIn(min = 48.dp).testTag("account-continue"), enabled = !accounts.busy) {
+                                Text(intent.next)
+                            }
+                        }
                     } else {
-                        SignedOut(accounts)
+                        intent.explanation?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                        SignedOut(accounts, create = intent == AccountIntent.SignUp)
                     }
                     if (accounts.busy) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,8 +181,11 @@ private fun SignedIn(accounts: AccountState) {
 }
 
 @Composable
-private fun SignedOut(accounts: AccountState) {
-    var tab by remember { mutableStateOf(AccountTab.SignIn) }
+private fun SignedOut(
+    accounts: AccountState,
+    create: Boolean,
+) {
+    var tab by remember(create) { mutableStateOf(if (create) AccountTab.Create else AccountTab.SignIn) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -180,7 +211,7 @@ private fun SignedOut(accounts: AccountState) {
             style = MaterialTheme.typography.bodySmall,
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         AccountTab.entries.forEach { entry ->
             TextButton({ tab = entry }, Modifier.heightIn(min = 48.dp).testTag(entry.tag)) {
                 Text(entry.label, fontWeight = if (tab == entry) FontWeight.Bold else FontWeight.Normal)

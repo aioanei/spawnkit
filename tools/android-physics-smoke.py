@@ -119,7 +119,7 @@ tap("Add")
 tap("Camera")
 tap("Object")
 tap("+ Follow", scroll=True)
-tap("▶ Play")
+tap("Play")
 time.sleep(1.5)
 resting = gap(capture("android-physics-play.png"))
 assert abs(resting) <= 6, f"The player is not standing on the platform: gap {resting}px"

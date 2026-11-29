@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.spawnkit.app.account.AccountIntent
+import dev.spawnkit.app.editor.StudioIcon
+import dev.spawnkit.app.editor.ToolIcon
 import dev.spawnkit.editing.EditOperation
 import dev.spawnkit.editing.OperationResult
 import dev.spawnkit.editing.RecoveryResult
@@ -43,7 +46,7 @@ fun ProjectMenu(
     session: ProjectSession,
     compact: Boolean = false,
     onRelease: (() -> Unit)? = null,
-    onAccount: (() -> Unit)? = null,
+    onAccount: ((AccountIntent) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -56,7 +59,10 @@ fun ProjectMenu(
             .semantics { contentDescription = "Project" },
         enabled = !session.busy && session.state.play == null && session.recovery == null,
         contentPadding = if (compact) PaddingValues(0.dp) else ButtonDefaults.TextButtonContentPadding,
-    ) { Text(if (compact) "☰" else "Project ▾", maxLines = 1, softWrap = false) }
+    ) {
+        if (!compact) Text("Project", maxLines = 1, softWrap = false)
+        StudioIcon(if (compact) ToolIcon.Menu else ToolIcon.Down)
+    }
     DropdownMenu(expanded, { expanded = false }) {
         Text(session.state.project.name, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)
         MenuAction("New game…", "project-new") {
@@ -79,11 +85,11 @@ fun ProjectMenu(
             // Signed out, both open the account screen: keeping games in an account needs one (C11c).
             MenuAction("Save to my account", "project-save-account", !cloud.busy) {
                 expanded = false
-                if (cloud.signedIn) cloud.save() else onAccount()
+                if (cloud.signedIn) cloud.save() else onAccount(AccountIntent.SaveProject)
             }
             MenuAction("Open from my account…", "project-open-account") {
                 expanded = false
-                if (cloud.signedIn) cloud.choose() else onAccount()
+                if (cloud.signedIn) cloud.choose() else onAccount(AccountIntent.OpenProject)
             }
         }
         MenuAction("Rename game…", "project-rename") {
@@ -99,7 +105,7 @@ fun ProjectMenu(
         if (onAccount != null) {
             MenuAction("Account…", "project-account") {
                 expanded = false
-                onAccount()
+                onAccount(AccountIntent.SignIn)
             }
         }
         Text(session.status, Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
@@ -223,7 +229,13 @@ fun ProjectDialogs(
         title = { Text("Save your changes?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Save a project file before ${if (action == ProjectAction.New) "starting a new game" else "opening another game"}.")
+                if (session.files.picker != null) {
+                    Text(
+                        "Save a project file before ${if (action == ProjectAction.New) "starting a new game" else "opening another game"}.",
+                    )
+                } else {
+                    Text("Save to your account from the Project menu to keep a copy before switching games.")
+                }
                 if (session.cloud != null) {
                     Text(
                         "Changes since your last Save to my account are not in your account yet.",

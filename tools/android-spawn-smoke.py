@@ -124,7 +124,7 @@ for _ in range(2):
     time.sleep(0.3)
 tap("Done")
 capture("android-spawn-rules.png")
-tap("▶ Play")
+tap("Play")
 time.sleep(0.8)
 first = yellow_center(capture("android-spawn-play.png"))
 time.sleep(1)

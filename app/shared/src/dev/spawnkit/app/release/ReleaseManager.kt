@@ -239,7 +239,7 @@ internal fun ReleaseManager(
                             Text("Release Manager", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                             GameSettings(session)
                             TestAdsCard(session.state, enabled = session.active == null)
-                            if (!platform.available) Text("Open this project in the Android or desktop builder to export or publish.")
+                            if (!platform.available) Text("Web ZIP export is available in the Android and desktop builders.")
                             if (expanded) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     WebCard(session, Modifier.weight(1f))

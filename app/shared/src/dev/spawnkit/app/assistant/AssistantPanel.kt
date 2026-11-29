@@ -63,6 +63,7 @@ internal val Suggestions =
 fun AssistantPanel(
     assistant: AssistantState,
     modifier: Modifier = Modifier,
+    signIn: (() -> Unit)? = null,
 ) {
     LaunchedEffect(assistant.gameKey) { assistant.refresh() }
     var settings by remember { mutableStateOf(false) }
@@ -112,7 +113,7 @@ fun AssistantPanel(
             )
         }
         HorizontalDivider()
-        Composer(assistant)
+        Composer(assistant, signIn)
     }
 }
 
@@ -275,7 +276,14 @@ private fun Progress(assistant: AssistantState) {
 
 /** The prompt, Send and Attach photo, always at the bottom like a chat. */
 @Composable
-private fun Composer(assistant: AssistantState) {
+private fun Composer(
+    assistant: AssistantState,
+    signIn: (() -> Unit)?,
+) {
+    val send =
+        signIn?.takeIf {
+            assistant.needsSignIn && DemoModel.PROMPTS.none { it.equals(assistant.prompt.trim(), ignoreCase = true) }
+        } ?: assistant::ask
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -286,7 +294,11 @@ private fun Composer(assistant: AssistantState) {
                 maxLines = 4,
                 enabled = !assistant.running,
             )
-            Button(assistant::ask, Modifier.heightIn(min = 48.dp).testTag("assistant-ask"), enabled = assistant.canAsk()) { Text("Send") }
+            Button(
+                send,
+                Modifier.heightIn(min = 48.dp).testTag("assistant-ask"),
+                enabled = assistant.canAsk(),
+            ) { Text("Send") }
         }
         if (assistant.playing) Text("Stop the game to ask.", style = MaterialTheme.typography.bodySmall)
         AttachPhoto(assistant)
