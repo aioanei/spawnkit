@@ -11,10 +11,13 @@ on Android and desktop.
 
 ## What a creator can do
 
-- **Start** from a functional blank project. A guided empty state invites adding objects.
+- **Start** from a blank project, an editable template, or an AI prompt. The first Android and iOS launch opens
+  the creator's project chooser. Subsequent launches reopen the latest valid local draft. The browser has a
+  [separate landing page and guest Studio entry](web-studio.md).
 - **Keep and reopen work (C5).** The **Project** menu provides New, Open project file, Save, Save a copy, Save to my
-  account and Open from my account (C11c), and Rename game. Android and desktop use native file pickers. Changes autosave locally; startup offers to restore the draft,
-  including a previous valid draft when the latest one is damaged. New/Open confirm before replacing unsaved work.
+  account and Open from my account (C11c), and Rename game. Android and desktop use native file pickers. Changes
+  autosave locally. Recovery offers a previous valid draft when the latest one is damaged. New/Open confirm
+  before replacing unsaved work.
   Cancellation and failed opens/writes keep the current game. See [project files and recovery](project-persistence.md).
   On phones, **☰** opens Project; **⋯** holds Duplicate/Delete so Play stays readable with larger text.
 - **Add objects** from a palette (Box, Circle, Platform, Player, Camera). Each preset is built only from general

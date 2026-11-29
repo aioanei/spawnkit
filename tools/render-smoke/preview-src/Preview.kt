@@ -15,7 +15,12 @@ import dev.spawnkit.templates.EmbeddedTemplates
 
 /** Test-only entry point; telemetry reads the real world without driving or mutating it. */
 @Composable
-fun App() {
+@Suppress("UNUSED_PARAMETER")
+fun BrowserStudio(
+    entry: String,
+    templateId: String?,
+    serverAddress: String?,
+) {
     val session =
         remember {
             val decoded = SpawnJson.decode(EmbeddedTemplates.all.getValue("platformer-adventure"))

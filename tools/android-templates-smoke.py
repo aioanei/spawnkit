@@ -89,7 +89,7 @@ def near(color, target):
 
 TEMPLATES = [
     ("Toaster Tycoon", "toaster", (0x4E, 0x34, 0x2E)),
-    ("Sky Hopper", "sky", (0x81, 0xD4, 0xFA)),
+    ("Sky Hopper", "sky", None),
     ("Star Defender", "star", (0x0B, 0x10, 0x26)),
 ]
 
@@ -97,6 +97,9 @@ adb("shell", "am", "force-stop", "dev.spawnkit")
 adb("shell", "am", "start", "-W", "-n", "dev.spawnkit/.MainActivity")
 deadline = time.time() + 120
 while time.time() < deadline:
+    if find("Blank game"):
+        tap("Blank game")
+        break
     if find("Start new"):
         tap("Start new")
         break
@@ -115,7 +118,7 @@ for name, short, level_color in TEMPLATES:
     if find("Discard changes"):
         tap("Discard changes")
     time.sleep(1)
-    tap("▶ Play")
+    tap("Play")
     time.sleep(1.5)
     title = capture(f"android-template-{short}-title.png")
     runs = green_runs(title)
@@ -128,8 +131,13 @@ for name, short, level_color in TEMPLATES:
         adb("shell", "input", "swipe", str(right[2]), str(right[3]), str(right[2]), str(right[3]), "1200")
         time.sleep(0.3)
     level = capture(f"android-template-{short}-play.png")
-    color = level.getpixel((60, 1200))
-    assert near(color, level_color), f"{name}: the first level did not open ({color})"
+    if level_color is None:
+        width, height = level.size
+        center = level.crop((width // 3, height // 2, width * 2 // 3, height * 2 // 3))
+        assert (0x21, 0x96, 0xF3) in center.getdata(), "Sky Hopper did not render the blue player"
+    else:
+        color = level.getpixel((60, 1200))
+        assert near(color, level_color), f"{name}: the first level did not open ({color})"
     print(f"OK: {name} opened from New game, played its title and started the game", flush=True)
-    tap("■ Stop")
+    tap("Stop")
     time.sleep(1)
