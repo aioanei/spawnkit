@@ -292,17 +292,16 @@ private fun signInCookie(
 private fun signInForm(
     token: String,
     problem: String? = null,
-) =
-    buildString {
-        append("<header><h1><a href=\"/\">SpawnKit Arcade</a></h1></header><main><section><h2>Sign in</h2>")
-        problem?.let { append("<p class=\"problem\" role=\"alert\">${esc(it)}</p>") }
-        append("<form method=\"post\" action=\"/sign-in\" class=\"stack\">")
-        append(csrfField(token))
-        append("<label>Email <input type=\"email\" name=\"email\" autocomplete=\"email\" required></label>")
-        append("<label>Password <input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label>")
-        append("<button type=\"submit\">Sign in</button></form>")
-        append("<p>No account yet? Create one in the SpawnKit builder: Project → Account.</p></section></main>")
-    }
+) = buildString {
+    append("<header><h1><a href=\"/\">SpawnKit Arcade</a></h1></header><main><section><h2>Sign in</h2>")
+    problem?.let { append("<p class=\"problem\" role=\"alert\">${esc(it)}</p>") }
+    append("<form method=\"post\" action=\"/sign-in\" class=\"stack\">")
+    append(csrfField(token))
+    append("<label>Email <input type=\"email\" name=\"email\" autocomplete=\"email\" required></label>")
+    append("<label>Password <input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label>")
+    append("<button type=\"submit\">Sign in</button></form>")
+    append("<p>No account yet? Create one in the SpawnKit builder: Project → Account.</p></section></main>")
+}
 
 private fun likes(count: Long) = if (count == 1L) "1 like" else "$count likes"
 

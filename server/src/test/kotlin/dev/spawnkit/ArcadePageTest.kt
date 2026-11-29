@@ -126,7 +126,12 @@ class ArcadePageTest {
 
             for (response in listOf(noCookie, wrongCookie)) {
                 assertEquals(HttpStatusCode.Forbidden, response.status)
-                assertFalse(response.headers.getAll(HttpHeaders.SetCookie).orEmpty().any { it.startsWith("$SESSION_COOKIE=") })
+                assertFalse(
+                    response.headers
+                        .getAll(HttpHeaders.SetCookie)
+                        .orEmpty()
+                        .any { it.startsWith("$SESSION_COOKIE=") },
+                )
             }
         }
 
