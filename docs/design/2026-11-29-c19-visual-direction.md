@@ -45,11 +45,9 @@ ink2 7.9:1; part ink on part yellow 9.6:1; white on decal 4.9:1; runner on sheet
 Game content keeps its own colors; only the chrome around it changes.
 
 **Type.**
-- **Bricolage Grotesque** (600–700) for names, tabs, part labels and headings. It is a grotesque with a slightly
-  hand-cut feel, like printed kit labels.
-- **Atkinson Hyperlegible Next** (400, 600) for everything people read: chat, forms, the inspector, messages. It was
-  designed for low-vision readers, and many creators are young or new to games.
-- Both are SIL Open Font License. They would be bundled as font resources (no library), with the license in `NOTICE`.
+- Platform sans-serif for labels, headings, forms and chat. Labels and headings use semibold or bold weights
+  to distinguish them from body text. The app uses the same type roles across screens.
+- The mockups use the browser's system UI font. The theme uses the platform's existing sans-serif font.
 - Scale (sp): 12, 14, 16 (body), 18, 22, 28. Text keeps scaling with the system setting.
 
 **Shapes.**
@@ -99,7 +97,7 @@ What they show:
 
 ## Plan once approved
 
-1. `SpawnKitTheme` with the tokens, fonts, `ChamferShape` and the icon set; a test that screens use theme tokens (no
+1. `SpawnKitTheme` with the tokens, type scale, `ChamferShape` and the icon set; a test that screens use theme tokens (no
    `Color(0x…)` in screen code outside the theme and game content).
 2. The builder chrome: bars, tabs, chat, the sprue palette, the inspector, the rules panel, dialogs, the Release
    Manager, the account screen and the New game picker.

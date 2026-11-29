@@ -1,5 +1,4 @@
 /* C19 proposal: "model kit on a cutting mat". Mockup only; the app would carry these as Compose theme tokens. */
-@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap");
 
 :root {
   --mat: #1e4d40;        /* cutting mat: the canvas surround */
@@ -16,8 +15,8 @@
   --r-control: 10px;
   --r-sheet: 6px;
   --chamfer: 9px;
-  --display: "Bricolage Grotesque", system-ui, sans-serif;
-  --body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --display: system-ui, sans-serif;
+  --body: system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
