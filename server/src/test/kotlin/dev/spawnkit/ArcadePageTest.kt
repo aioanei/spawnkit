@@ -63,14 +63,23 @@ class ArcadePageTest {
     private suspend fun HttpClient.signIn(
         email: String,
         password: String = "correct horse",
-    ): HttpResponse =
-        submitForm(
+    ): HttpResponse {
+        val page = get("/sign-in")
+        val cookie =
+            page.headers
+                .getAll(HttpHeaders.SetCookie)
+                .orEmpty()
+                .single { it.substringBefore('=').endsWith("spawnkit_sign_in") }
+                .substringBefore(';')
+        return submitForm(
             "/sign-in",
             parameters {
                 append("email", email)
                 append("password", password)
+                append("csrf", csrf(page.bodyAsText()))
             },
-        )
+        ) { header(HttpHeaders.Cookie, cookie) }
+    }
 
     /** The session cookie from a sign-in answer, as a browser would send it back. */
     private fun HttpResponse.session(): String {
@@ -97,6 +106,28 @@ class ArcadePageTest {
             assertTrue("0 likes" in html && "href=\"/sign-in\"" in html)
             assertTrue("default-src 'none'" in answer.headers["Content-Security-Policy"].orEmpty())
             assertTrue("width=device-width" in html, "made for phone width")
+        }
+
+    @Test
+    fun aSignInPostNeedsTheTokenFromItsOwnBrowser() =
+        page {
+            register("ada@example.com")
+            val form = client.get("/sign-in")
+            val otherCookie = assertNotNull(client.get("/sign-in").headers[HttpHeaders.SetCookie]).substringBefore(';')
+            val data =
+                parameters {
+                    append("email", "ada@example.com")
+                    append("password", "correct horse")
+                    append("csrf", csrf(form.bodyAsText()))
+                }
+
+            val noCookie = client.submitForm("/sign-in", data)
+            val wrongCookie = client.submitForm("/sign-in", data) { header(HttpHeaders.Cookie, otherCookie) }
+
+            for (response in listOf(noCookie, wrongCookie)) {
+                assertEquals(HttpStatusCode.Forbidden, response.status)
+                assertFalse(response.headers.getAll(HttpHeaders.SetCookie).orEmpty().any { it.startsWith("$SESSION_COOKIE=") })
+            }
         }
 
     @Test
