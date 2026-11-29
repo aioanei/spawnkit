@@ -350,7 +350,7 @@ class AssistantState(
                         label,
                         editor.projectGeneration,
                         editor.editor.project,
-                        replay = replaying != null,
+                        replay = sessionFor?.first?.startsWith(REPLAY) == true,
                     )
             }
 

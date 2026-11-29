@@ -352,6 +352,22 @@ class AssistantChatTest {
         }
 
     @Test
+    fun anAcceptedReplayKeepsItsLabelAfterReview() =
+        runTest {
+            editor.loadProject(Project.blank())
+            val assistant = assistant().apply { reviewFirst = true }
+
+            assistant.watchReplay(pauseMillis = 0)
+            advanceUntilIdle()
+
+            assertIs<AgentOutcome.Proposal>(assistant.outcome)
+            assertEquals(1, editor.project.scenes.size)
+            assistant.accept()
+            assertTrue(assertIs<ChatEntry.Applied>(assistant.chat.last()).replay)
+            assertEquals(6, editor.project.scenes.size)
+        }
+
+    @Test
     fun theWholeGameReplayBuildsJungleBananaRunLabelledOnABlankGame() =
         runTest {
             editor.loadProject(Project.blank())

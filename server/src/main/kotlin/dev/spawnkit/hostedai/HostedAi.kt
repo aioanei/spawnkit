@@ -9,6 +9,7 @@ import dev.spawnkit.ai.KoogModel
 import dev.spawnkit.ai.ModelReply
 import dev.spawnkit.ai.ModelRequest
 import dev.spawnkit.ai.ModelRequestJson
+import dev.spawnkit.ai.Usage
 import dev.spawnkit.editing.ToolDefinition
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.readLimitedText
@@ -66,12 +67,21 @@ internal class HostedAi(
     }
 
     /**
-     * The most [request] can cost: every UTF-8 byte counted as an input token (a token is never shorter than a byte)
-     * and a full reply.
+     * Reserve for a full reply and price every UTF-8 request byte as a possible cache-write token.
+     * A cache miss is more expensive than an uncached prompt or a cache hit.
      */
     fun costBound(request: ModelRequest): Long =
-        ModelRequestJson.encodeRequest(request).encodeToByteArray().size * prices.inputMicrosPerToken +
-            maxOutputTokens * prices.outputMicrosPerToken
+        prices.cost(
+            Usage(
+                outputTokens = maxOutputTokens.toLong(),
+                cacheWriteTokens =
+                    ModelRequestJson
+                        .encodeRequest(request)
+                        .encodeToByteArray()
+                        .size
+                        .toLong(),
+            ),
+        )
 
     companion object {
         /** Largest accepted request body: a long session with every tool definition fits. */
