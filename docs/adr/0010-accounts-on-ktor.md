@@ -26,7 +26,8 @@ membership yet.
      in projects, exports or logs.
 2. **Sign-in methods sit behind one `SignInProvider` interface.**
    - **Email and password.**
-     - Passwords are hashed with Argon2id.
+     - Passwords are hashed with PBKDF2-HMAC-SHA256 from the JDK, 600,000 iterations (Argon2id from Bouncy Castle
+       until 2026-11-29; see the update below).
      - Email is verified with a short-lived code, and passwords are reset with a code.
      - Codes are sent by SMTP. In local mode only (`SPAWNKIT_LOCAL=1`, without SMTP), codes are written to the
        server console, clearly labelled.
@@ -81,3 +82,16 @@ The owner dropped Google and Apple sign-in. SpawnKit's login is the email and pa
 codes. Reasons: the contest needs only a working login system, and its rules call for Apache-2.0 or MIT dependencies,
 while Google's Android sign-in library (`googleid`) and the Play services it brings are under the Android SDK License.
 The server-side Google verification (PR #114) was closed unmerged. Adding a provider later starts from a new decision.
+
+## Update 2026-11-29: Apache-2.0 or MIT libraries only
+
+For the contest, the owner allowed only Apache-2.0 or MIT libraries. Bouncy Castle (its own MIT-style licence) and
+Angus Mail (EPL-2.0, GPL-2.0 with Classpath Exception or EDL-1.0) were replaced with the JDK:
+- **Passwords:** PBKDF2-HMAC-SHA256 with 600,000 iterations and a 16-byte salt (OWASP's recommendation for PBKDF2),
+  stored as `$pbkdf2-sha256$i=…$salt$hash`. Argon2id resists GPU cracking better; per-address and per-email sign-in
+  limits and the decoy hash for unknown emails still apply. Argon2id hashes from earlier local runs no longer match:
+  those accounts reset their password by email. Nothing was deployed with them.
+- **Mail:** a small SMTP client on JDK sockets: STARTTLS required (or implicit TLS on port 465), the certificate checked
+  against the host name, AUTH PLAIN or LOGIN, UTF-8 text in Base64, line breaks refused in addresses.
+The server's Netty engine (which bundles native QUIC code under BSD, ISC and OpenSSL licences) became Ktor's CIO
+engine, and Logback (EPL-1.0 or LGPL-2.1) became SLF4J's simple logger (MIT).

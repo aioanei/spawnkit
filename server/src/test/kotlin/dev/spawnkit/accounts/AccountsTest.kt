@@ -158,12 +158,31 @@ class AccountsTest {
     }
 
     @Test
-    fun passwordsAreArgon2idAndVerify() {
-        val passwords = Passwords(memoryKb = 1024, iterations = 1)
+    fun passwordsArePbkdf2AndVerify() {
+        val passwords = Passwords(iterations = 1_000)
         val hash = passwords.hash("correct horse")
 
-        assertTrue(hash.startsWith("\$argon2id\$v=19\$m=1024,t=1,p=1\$"), hash)
+        assertTrue(hash.startsWith("\$pbkdf2-sha256\$i=1000\$"), hash)
         assertTrue(passwords.verify("correct horse", hash))
         assertFalse(passwords.verify("correct horsf", hash))
+        assertTrue(Passwords(iterations = 5).verify("correct horse", hash), "the stored count is used, not the default")
+        assertFalse(passwords.hash("correct horse") == hash, "each hash has its own salt")
+    }
+
+    @Test
+    fun theDefaultIsOwaspsCountAndOtherFormsNeverMatch() {
+        assertTrue(Passwords().hash("correct horse").startsWith("\$pbkdf2-sha256\$i=600000\$"))
+        val passwords = testPasswords()
+        val good = passwords.hash("correct horse")
+        val refused =
+            listOf(
+                "\$argon2id\$v=19\$m=1024,t=1,p=1\$c2FsdHNhbHRzYWx0c2FsdA\$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g",
+                good.replace("i=1\$", "i=0\$"),
+                good.replace("i=1\$", "i=99999999999\$"),
+                good.substringBeforeLast('$'),
+                good.replace("pbkdf2-sha256", "pbkdf2-sha1"),
+                "",
+            )
+        for (hash in refused) assertFalse(passwords.verify("correct horse", hash), hash)
     }
 }

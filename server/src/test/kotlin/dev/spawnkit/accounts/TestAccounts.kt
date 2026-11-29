@@ -23,5 +23,5 @@ internal class CapturedMail : MailSender {
 internal fun testDb(): Db =
     Db.open(Files.createTempDirectory(Files.createDirectories(Path.of("build")), "accounts-").resolve("spawnkit.db"))
 
-/** Cheap Argon2id parameters: the real ones take ~100 ms per hash. */
-internal fun testPasswords(): Passwords = Passwords(memoryKb = 1024, iterations = 1)
+/** One PBKDF2 iteration: the real 600,000 take a few hundred milliseconds per hash. */
+internal fun testPasswords(): Passwords = Passwords(iterations = 1)

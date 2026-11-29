@@ -13,8 +13,8 @@ import dev.spawnkit.hostedai.characterRoutes
 import io.ktor.http.ContentType
 import io.ktor.server.application.Application
 import io.ktor.server.application.log
+import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.netty.Netty
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
@@ -26,7 +26,7 @@ const val DEFAULT_PORT: Int = 8080
 
 fun main() {
     val config = ServerConfig.fromEnvironment()
-    embeddedServer(Netty, port = config.port, host = config.host) { spawnkit(config) }.start(wait = true)
+    embeddedServer(CIO, port = config.port, host = config.host) { spawnkit(config) }.start(wait = true)
 }
 
 /** The server with the configuration from the environment. */

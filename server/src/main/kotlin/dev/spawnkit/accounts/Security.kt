@@ -1,24 +1,29 @@
 package dev.spawnkit.accounts
 
-import org.bouncycastle.crypto.generators.Argon2BytesGenerator
-import org.bouncycastle.crypto.params.Argon2Parameters
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 /**
- * Argon2id password hashes in the standard `$argon2id$v=19$m=…,t=…,p=…$salt$hash` form (ADR-0010). The stored
- * parameters are used to verify, so the defaults can be raised later without breaking old hashes.
+ * PBKDF2-HMAC-SHA256 password hashes from the JDK, stored as `$pbkdf2-sha256$i=…$salt$hash` (ADR-0010). The default
+ * is OWASP's 600,000 iterations. The stored count is used to verify, so the default can be raised later without
+ * breaking old hashes. Hashes in any other form (such as Argon2id from before 2026-11-29) never match; their owners
+ * reset the password by email.
  */
 internal class Passwords(
-    private val memoryKb: Int = 65_536,
-    private val iterations: Int = 3,
+    private val iterations: Int = 600_000,
     private val random: SecureRandom = SecureRandom(),
 ) {
+    init {
+        require(iterations > 0) { "iterations must be positive" }
+    }
+
     fun hash(password: String): String {
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
-        val hash = derive(password, salt, memoryKb, iterations)
-        return "\$argon2id\$v=19\$m=$memoryKb,t=$iterations,p=1\$${b64.encodeToString(salt)}\$${b64.encodeToString(hash)}"
+        val hash = derive(password, salt, iterations)
+        return "\$$SCHEME\$i=$iterations\$${b64.encodeToString(salt)}\$${b64.encodeToString(hash)}"
     }
 
     /** Whether [password] matches [encoded]; malformed hashes never match. */
@@ -27,40 +32,39 @@ internal class Passwords(
         encoded: String,
     ): Boolean {
         val parts = encoded.split('$')
-        if (parts.size != 6 || parts[1] != "argon2id" || parts[2] != "v=19") return false
-        val params = parts[3].split(',').associate { it.substringBefore('=') to it.substringAfter('=').toIntOrNull() }
-        val memory = params["m"] ?: return false
-        val time = params["t"] ?: return false
+        if (parts.size != 5 || parts[0].isNotEmpty() || parts[1] != SCHEME) return false
+        val count = parts[2].removePrefix("i=").toIntOrNull()?.takeIf { parts[2].startsWith("i=") && it in 1..MAX_ITERATIONS }
+        count ?: return false
         val (salt, expected) =
             try {
-                b64d.decode(parts[4]) to b64d.decode(parts[5])
+                b64d.decode(parts[3]) to b64d.decode(parts[4])
             } catch (_: IllegalArgumentException) {
                 return false
             }
-        return MessageDigest.isEqual(derive(password, salt, memory, time), expected)
+        if (salt.isEmpty() || expected.size != HASH_BYTES) return false
+        return MessageDigest.isEqual(derive(password, salt, count), expected)
     }
 
     private fun derive(
         password: String,
         salt: ByteArray,
-        memory: Int,
-        time: Int,
+        count: Int,
     ): ByteArray {
-        val params =
-            Argon2Parameters
-                .Builder(Argon2Parameters.ARGON2_id)
-                .withVersion(Argon2Parameters.ARGON2_VERSION_13)
-                .withIterations(time)
-                .withMemoryAsKB(memory)
-                .withParallelism(1)
-                .withSalt(salt)
-                .build()
-        return ByteArray(HASH_BYTES).also { Argon2BytesGenerator().apply { init(params) }.generateBytes(password.toCharArray(), it) }
+        val spec = PBEKeySpec(password.toCharArray(), salt, count, HASH_BYTES * 8)
+        try {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
     }
 
     private companion object {
+        const val SCHEME = "pbkdf2-sha256"
         const val SALT_BYTES = 16
         const val HASH_BYTES = 32
+
+        /** Refuses absurd stored counts, so a damaged row cannot make one sign-in take minutes. */
+        const val MAX_ITERATIONS = 10_000_000
         val b64: Base64.Encoder = Base64.getEncoder().withoutPadding()
         val b64d: Base64.Decoder = Base64.getDecoder()
     }

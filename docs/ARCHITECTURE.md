@@ -137,7 +137,7 @@ K5–K6 cover compiled releases on remote workers. See the
    by default. Internal focus changes, host window focus loss, and lifecycle pause/stop/destroy clear held input.
    The lifecycle path is necessary on Wasm, where Compose's window-focus value is constant. Pausing resets the
    clock and input; session replacement starts fresh.
-   The HUD follows `GameSettings.hud` order and uses bundled OFL-licensed Lilita One, including on Wasm.
+   The HUD follows `GameSettings.hud` order and uses the bundled Apache-2.0 font Chewy, including on Wasm.
 4. **Shells**: `player/*` (exported games) and `app/*` (creator) are thin platform entry points over shared UI.
 5. **Services** (`server`): publish and serve game bundles; validate them with `core/validation` before accepting.
 
