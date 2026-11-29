@@ -65,6 +65,7 @@ class ArcadePageTest {
         password: String = "correct horse",
     ): HttpResponse {
         val page = get("/sign-in")
+        val formToken = csrf(page.bodyAsText())
         val cookie =
             page.headers
                 .getAll(HttpHeaders.SetCookie)
@@ -76,7 +77,7 @@ class ArcadePageTest {
             parameters {
                 append("email", email)
                 append("password", password)
-                append("csrf", csrf(page.bodyAsText()))
+                append("csrf", formToken)
             },
         ) { header(HttpHeaders.Cookie, cookie) }
     }
@@ -113,12 +114,13 @@ class ArcadePageTest {
         page {
             register("ada@example.com")
             val form = client.get("/sign-in")
+            val formToken = csrf(form.bodyAsText())
             val otherCookie = assertNotNull(client.get("/sign-in").headers[HttpHeaders.SetCookie]).substringBefore(';')
             val data =
                 parameters {
                     append("email", "ada@example.com")
                     append("password", "correct horse")
-                    append("csrf", csrf(form.bodyAsText()))
+                    append("csrf", formToken)
                 }
 
             val noCookie = client.submitForm("/sign-in", data)
