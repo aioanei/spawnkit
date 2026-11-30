@@ -137,7 +137,18 @@ private fun ViewportContent(
                     val (wx, wy) = view.toWorld(down.position.x.toDouble(), down.position.y.toDouble())
                     val built = s.previewWorld()
                     // The assistant's preview is not in the game yet: it can be panned and zoomed, not edited.
-                    val hit = if (s.assistantPreview != null) null else s.frame(built).hitTest(wx, wy)?.let(built::objectId)
+                    val hit =
+                        if (s.assistantPreview !=
+                            null
+                        ) {
+                            null
+                        } else {
+                            s
+                                .frame(built)
+                                .forCamera(s.camera)
+                                .hitTest(wx, wy)
+                                ?.let(built::objectId)
+                        }
                     var moved = false
                     var dragId: String? = if (hit != null && s.canMove(hit)) hit else null
                     var dragX = 0.0

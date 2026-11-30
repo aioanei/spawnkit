@@ -146,7 +146,19 @@ public sealed interface DrawItem {
     ) : DrawItem
 }
 
-/** The camera used to view a scene: its world centre and zoom. */
+/** The projection and draw order used by a camera. */
+public enum class ViewMode {
+    /** Draw each layer in scene order. */
+    Flat,
+
+    /** Put lower objects in front within their layer. */
+    Depth,
+
+    /** Project the ground as diamonds and stand sprites and text upright. */
+    Isometric,
+}
+
+/** The camera used to view a scene. */
 public data class CameraView(
     /** World x at the centre of the view. */
     public val centerX: Double = 0.0,
@@ -154,7 +166,12 @@ public data class CameraView(
     public val centerY: Double = 0.0,
     /** Magnification. */
     public val zoom: Double = 1.0,
+    /** Projection and draw order. */
+    public val mode: ViewMode = ViewMode.Flat,
 )
+
+private val ISOMETRIC = Affine2D(a = 1.0, b = 0.5, c = -1.0, d = 0.5)
+private val INVERSE_ISOMETRIC = Affine2D(a = 0.5, b = -0.5, c = 1.0, d = 1.0)
 
 /**
  * Maps world coordinates to a pixel viewport of [widthPx] × [heightPx]: world units are scaled by [pixelsPerUnit]
@@ -179,13 +196,22 @@ public data class ViewTransform(
 
     /** World-to-screen affine transform. */
     public val worldToScreen: Affine2D
-        get() = Affine2D(scale, 0.0, 0.0, scale, widthPx / 2 - camera.centerX * scale, heightPx / 2 - camera.centerY * scale)
+        get() {
+            val projection = if (camera.mode == ViewMode.Isometric) ISOMETRIC else Affine2D.IDENTITY
+            val (x, y) = projection.apply(camera.centerX, camera.centerY)
+            return Affine2D(scale, 0.0, 0.0, scale, widthPx / 2 - x * scale, heightPx / 2 - y * scale) * projection
+        }
 
     /** Converts a screen point (pixels) to world coordinates. */
     public fun toWorld(
         x: Double,
         y: Double,
-    ): Pair<Double, Double> = (camera.centerX + (x - widthPx / 2) / scale) to (camera.centerY + (y - heightPx / 2) / scale)
+    ): Pair<Double, Double> {
+        val dx = (x - widthPx / 2) / scale
+        val dy = (y - heightPx / 2) / scale
+        val (wx, wy) = if (camera.mode == ViewMode.Isometric) INVERSE_ISOMETRIC.apply(dx, dy) else dx to dy
+        return (camera.centerX + wx) to (camera.centerY + wy)
+    }
 }
 
 /**
@@ -193,12 +219,19 @@ public data class ViewTransform(
  * in order, roots by slot). Build one per frame with [Graphics2D.renderList].
  */
 public class RenderList internal constructor(
-    /** Items in draw order. */
-    public val items: List<DrawItem>,
+    private val sceneItems: List<DrawItem>,
     /** The active camera, or `null` when no active camera exists. */
     public val camera: CameraView?,
     private val worldTransforms: Map<EntityHandle, Affine2D>,
+    private val depths: Map<EntityHandle, Double>,
 ) {
+    /** Items in draw order, with transforms ready for this camera's [ViewTransform]. */
+    public val items: List<DrawItem> = present(sceneItems, camera ?: CameraView(), depths)
+
+    /** Prepares the same scene for a different camera, such as the editor's viewport. */
+    public fun forCamera(view: CameraView): RenderList =
+        if (view == (camera ?: CameraView())) this else RenderList(sceneItems, view, worldTransforms, depths)
+
     /** World transform of [entity] as resolved for this frame (identity when it has no placement). */
     public fun worldTransform(entity: EntityHandle): Affine2D = worldTransforms[entity] ?: Affine2D.IDENTITY
 
@@ -225,9 +258,50 @@ public class RenderList internal constructor(
     }
 }
 
+private fun present(
+    items: List<DrawItem>,
+    camera: CameraView,
+    depths: Map<EntityHandle, Double>,
+): List<DrawItem> {
+    val ordered =
+        when (camera.mode) {
+            ViewMode.Flat -> items.sortedBy { it.layer }
+            ViewMode.Depth -> items.sortedWith(compareBy({ it.layer }, DrawItem::bottom))
+            ViewMode.Isometric -> items.sortedWith(compareBy({ it.layer }, { it.foot().let { (x, y) -> x + y } }))
+        }
+    return ordered.map { item ->
+        val parallax = 1.0 - (depths[item.entity] ?: 1.0)
+        val at = item.transform
+        val drawn = if (parallax == 0.0) at else at.copy(tx = at.tx + camera.centerX * parallax, ty = at.ty + camera.centerY * parallax)
+        val upright = camera.mode == ViewMode.Isometric && (item is DrawItem.Text || (item is DrawItem.Sprite && !item.repeat))
+        val transform =
+            if (upright) {
+                val (footX, footY) = drawn.apply(0.0, item.height / 2)
+                val (projectedX, projectedY) = ISOMETRIC.apply(footX, footY)
+                INVERSE_ISOMETRIC * drawn.copy(tx = drawn.tx + projectedX - footX, ty = drawn.ty + projectedY - footY)
+            } else {
+                drawn
+            }
+        if (transform === at) {
+            item
+        } else {
+            when (item) {
+                is DrawItem.Shape -> item.copy(transform = transform)
+                is DrawItem.Sprite -> item.copy(transform = transform)
+                is DrawItem.Text -> item.copy(transform = transform)
+            }
+        }
+    }
+}
+
+private fun DrawItem.foot(): Pair<Double, Double> = transform.apply(0.0, height / 2)
+
+private fun DrawItem.bottom(): Double = transform.ty + (abs(transform.b) * width + abs(transform.d) * height) / 2
+
 /** Builds the frame's [RenderList] from [world]. Reads only; never changes simulation state. */
 public fun Graphics2D.renderList(world: World): RenderList {
     val transforms = LinkedHashMap<EntityHandle, Affine2D>()
+    val depths = mutableMapOf<EntityHandle, Double>()
     val order = ArrayList<EntityHandle>()
 
     // Pre-order traversal with an explicit stack, so deep hierarchies cannot overflow the call stack.
@@ -235,9 +309,12 @@ public fun Graphics2D.renderList(world: World): RenderList {
     for (root in world.entities().asReversed()) if (world.parent(root) == null) pending.addLast(root to Affine2D.IDENTITY)
     while (pending.isNotEmpty()) {
         val (entity, parent) = pending.removeLast()
-        val local = world.get(entity, transform)?.let(Affine2D::of) ?: Affine2D.IDENTITY
+        val placement = world.get(entity, transform)
+        val local = placement?.let(Affine2D::of) ?: Affine2D.IDENTITY
         val combined = parent * local
         transforms[entity] = combined
+        val depth = (depths[world.parent(entity)] ?: 1.0) * (placement?.depth ?: 1.0)
+        if (depth != 1.0) depths[entity] = depth
         order += entity
         for (child in world.children(entity).asReversed()) pending.addLast(child to combined)
     }
@@ -278,12 +355,17 @@ public fun Graphics2D.renderList(world: World): RenderList {
         if (activeCamera == null) {
             world.get(entity, camera)?.takeIf { it.active && it.zoom.isFinite() && it.zoom > 0.0 }?.let {
                 // Values set natively bypass descriptor ranges; clamp so a bad zoom cannot break rendering.
-                activeCamera = CameraView(placed.tx, placed.ty, it.zoom.coerceIn(MIN_ZOOM, MAX_ZOOM))
+                val mode =
+                    when (it.view) {
+                        "depth" -> ViewMode.Depth
+                        "isometric" -> ViewMode.Isometric
+                        else -> ViewMode.Flat
+                    }
+                activeCamera = CameraView(placed.tx, placed.ty, it.zoom.coerceIn(MIN_ZOOM, MAX_ZOOM), mode)
             }
         }
     }
-    // A stable sort keeps scene order within each layer.
-    return RenderList(items.sortedBy { it.layer }, activeCamera, transforms)
+    return RenderList(items, activeCamera, transforms, depths)
 }
 
 private const val MIN_ZOOM = 0.01

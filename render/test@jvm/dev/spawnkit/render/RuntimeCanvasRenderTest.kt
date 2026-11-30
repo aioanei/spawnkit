@@ -23,6 +23,33 @@ import kotlin.test.assertTrue
 /** Renders a general-runtime scene offscreen with Skia and checks actual pixels. */
 class RuntimeCanvasRenderTest {
     @Test
+    fun isometricGroundIsADiamondAndSpritesStayUpright() {
+        val builder = RuntimeBuilder()
+        val graphics = Graphics2D(builder)
+        val world = builder.build().createWorld()
+        val camera = world.spawn()
+        world.set(camera, graphics.camera, Camera2D(view = "isometric"))
+        val ground = world.spawn()
+        world.set(ground, graphics.shape, Shape2D(width = 4.0, height = 4.0, color = 0xFF3B8A64, layer = -1))
+        val person = world.spawn()
+        world.set(person, graphics.sprite, Sprite2D("img-1", pixelated = true))
+        val scene =
+            ImageComposeScene(width = 320, height = 240, density = Density(1f)) {
+                RuntimeCanvas(graphics.renderList(world), Modifier.fillMaxSize(), pixelsPerUnit = 30f, images = mapOf("img-1" to redBlue()))
+            }
+        val image = scene.render()
+        scene.close()
+        val bitmap = Bitmap.makeFromImage(image)
+
+        assertEquals(0xFF3B8A64.toInt(), bitmap.getColor(240, 120))
+        assertEquals(0xFF1B1D23.toInt(), bitmap.getColor(240, 145))
+        assertEquals(0xFFFF0000.toInt(), bitmap.getColor(135, 105))
+        assertEquals(0xFF0000FF.toInt(), bitmap.getColor(151, 105))
+        val out = File("build/screenshots").apply { mkdirs() }.resolve("isometric-canvas.png")
+        out.writeBytes(checkNotNull(image.encodeToData(EncodedImageFormat.PNG)).bytes)
+    }
+
+    @Test
     fun runtimeSceneRendersShapesInLayerOrderThroughTheCamera() {
         val builder = RuntimeBuilder()
         val graphics = Graphics2D(builder)

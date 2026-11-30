@@ -27,6 +27,8 @@ public data class Transform2D(
     public val scaleX: Double = 1.0,
     /** Vertical scale factor. */
     public val scaleY: Double = 1.0,
+    /** Parallax distance. At 1 it moves with the scene, at 0 it stays in place as the camera pans. */
+    public val depth: Double = 1.0,
 )
 
 /** A filled rectangle or ellipse centred on the object's origin. */
@@ -116,6 +118,8 @@ public data class Camera2D(
     public val zoom: Double = 1.0,
     /** Whether this camera may be selected. */
     public val active: Boolean = true,
+    /** Projection and draw order: `flat`, `depth` or `isometric`. */
+    public val view: String = "flat",
 )
 
 /**
@@ -171,6 +175,17 @@ public class Graphics2D(
             property("scaleY", ValueKind.Decimal(-1_000.0, 1_000.0), AuthoringInfo("Height scale"), 1.0, {
                 it.scaleY
             }, { t, v -> t.copy(scaleY = v) }, Visibility.Advanced)
+            property(
+                "depth",
+                ValueKind.Decimal(0.0, 1.0),
+                AuthoringInfo(
+                    "Distance",
+                    "1 moves with the scene, 0 stays fixed as the camera pans. Use a smaller value for distant scenery.",
+                ),
+                1.0,
+                { it.depth },
+                { t, v -> t.copy(depth = v) },
+            )
         }
 
     /** Descriptor of [shape]. */
@@ -327,6 +342,20 @@ public class Graphics2D(
             create { Camera2D() }
             property("zoom", ValueKind.Decimal(0.01, 100.0), AuthoringInfo("Zoom"), 1.0, { it.zoom }, { c, v -> c.copy(zoom = v) })
             property("active", ValueKind.YesNo, AuthoringInfo("Active"), true, { it.active }, { c, v -> c.copy(active = v) })
+            property(
+                "view",
+                ValueKind.Choice(
+                    listOf(
+                        ChoiceOption("flat", "As drawn"),
+                        ChoiceOption("depth", "Top-down: lower objects in front"),
+                        ChoiceOption("isometric", "Isometric 2.5D"),
+                    ),
+                ),
+                AuthoringInfo("View", "Changes how Play draws the scene. The objects and their rules still use the same positions."),
+                "flat",
+                { it.view },
+                { c, v -> c.copy(view = v) },
+            )
         }
 
     private companion object {
@@ -343,14 +372,21 @@ private object TransformCodec : StateCodec<Transform2D> {
     override fun capture(
         value: Transform2D,
         context: StateCaptureContext,
-    ): StateValue = StateValue.Sequence(listOf(value.x, value.y, value.rotation, value.scaleX, value.scaleY).map(StateValue::Decimal))
+    ): StateValue =
+        StateValue.Sequence(
+            buildList {
+                addAll(listOf(value.x, value.y, value.rotation, value.scaleX, value.scaleY).map(StateValue::Decimal))
+                if (value.depth != 1.0) add(StateValue.Decimal(value.depth))
+            },
+        )
 
     override fun restore(
         state: StateValue,
         context: StateRestoreContext,
     ): Transform2D {
-        val (x, y, rotation, scaleX, scaleY) = decimals(state)
-        return Transform2D(x, y, rotation, scaleX, scaleY)
+        val values = decimals(state)
+        val (x, y, rotation, scaleX, scaleY) = values
+        return Transform2D(x, y, rotation, scaleX, scaleY, values.getOrElse(5) { 1.0 })
     }
 }
 
@@ -463,14 +499,21 @@ private object CameraCodec : StateCodec<Camera2D> {
     override fun capture(
         value: Camera2D,
         context: StateCaptureContext,
-    ): StateValue = StateValue.Record(mapOf("zoom" to StateValue.Decimal(value.zoom), "active" to StateValue.Flag(value.active)))
+    ): StateValue =
+        StateValue.Record(
+            buildMap {
+                put("zoom", StateValue.Decimal(value.zoom))
+                put("active", StateValue.Flag(value.active))
+                if (value.view != "flat") put("view", StateValue.Text(value.view))
+            },
+        )
 
     override fun restore(
         state: StateValue,
         context: StateRestoreContext,
     ): Camera2D {
         val f = (state as StateValue.Record).fields
-        return Camera2D(decimal(f, "zoom"), flag(f, "active"))
+        return Camera2D(decimal(f, "zoom"), flag(f, "active"), (f["view"] as? StateValue.Text)?.value ?: "flat")
     }
 }
 

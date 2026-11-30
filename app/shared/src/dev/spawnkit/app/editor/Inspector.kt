@@ -252,8 +252,21 @@ private fun PropertyControl(
             ).rejection()
     when (val kind = property.kind) {
         is ValueKind.WholeNumber -> {
-            NumberRow(name, (value as Long).toString(), key, kind.unit, onStep = { delta ->
-                set((value + delta * kind.step).coerceIn(kind.min, kind.max))
+            val number = value as Long
+            val label =
+                if (property.id == "layer" && componentId.startsWith("graphics:")) {
+                    val layer =
+                        when {
+                            number < 0 -> "Background"
+                            number > 0 -> "Front"
+                            else -> "Play"
+                        }
+                    "$name · $layer"
+                } else {
+                    name
+                }
+            NumberRow(label, number.toString(), key, kind.unit, onStep = { delta ->
+                set((number + delta * kind.step).coerceIn(kind.min, kind.max))
             }) { text ->
                 text.trim().toLongOrNull()?.let(::set) ?: "Enter a whole number, for example 3."
             }
