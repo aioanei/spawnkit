@@ -319,16 +319,16 @@ tile or a background that is pixel art and already plays, without drawing or wir
 
 | Test | Count | Covers |
 |---|---|---|
-| `PixelPngTest` (`core/editing`) | 4 | deterministic PNG bytes, indexed when 256 colours or fewer, stored deflate |
-| `PixelPngDecodeTest` | 3 | the PNG decodes back to the same pixels |
-| `SpriteSheetTest` (`core/graphics`) | 3 | columns, rows, frame and row wrap, codec writes them only when non-default |
-| `SpriteSheetRulesTest` (`core/gameplay`) | 1 | rules read and write `sprite_frame` and the other sheet properties |
-| `RuntimeCanvasRenderTest` (`render`) | 6 (new cases for frames, mirror, tiles) | cell source rectangle, flip, tiling at pixel size |
-| `PixelSheetTest` | 7 | every sheet is a valid, palette-only grid |
+| `PixelPngTest` (`core/editing`) | 4 | the PNG is accepted by `ProjectImages.check`, the same pixels give the same bytes, the CRC-32 check value is right, a wrong pixel count is rejected |
+| `PixelPngDecodeTest` | 3 | the PNG decodes back to the same pixels: indexed with transparent, opaque and half-transparent pixels, more than 256 colours, and an image larger than one stored deflate block |
+| `SpriteSheetTest` (`core/graphics`) | 3 | a sprite without sheet fields keeps its old state hash, the sheet fields round-trip through the codec, and a frame or row outside the sheet wraps |
+| `SpriteSheetRulesTest` (`core/gameplay`) | 1 | a rule can write `sprite_frame` |
+| `RuntimeCanvasRenderTest` (`render`) | 6 (3 new) | only the chosen cell is drawn, mirroring flips the cell, and Repeat tiles at the cell's pixel size with the last tile clipped |
+| `PixelSheetTest` | 7 | every sheet is a well-formed grid, sheet IDs are unique, every sheet is a small valid PNG, character sheets follow the row conventions, recolouring changes only the swapped colours, animated frames are distinct, and pixels are laid out row-major with transparent dots |
 | `KitContactSheetTest` | 1 | writes the contact sheet (`build/kit/contact-sheet.png`, copied to `docs/media`) |
-| `PixelKitTest` | 12 | every piece builds and plays, image reuse, labels, camera, stale counter, one undo |
-| `KitUiTest` (`app/shared`) | 3 | the shelf on a phone (412x915) and a desktop (1440x900), and the filter |
-| `OperationParityTest` | `add_kit_piece` case | the shelf and the agent tool give the same game |
+| `PixelKitTest` | 12 | every piece has a unique ID, applies as one undo step and plays without rule problems; a second coin reuses the image; a coin brings a Score label, labels stack and sit inside the camera; one undo removes everything; the side hero lands, walks and jumps; the top-down hero walks four ways and stops at walls; a coin adds to Score; spikes restart the scene; an unknown piece and a stale ID counter are refused plainly |
+| `KitUiTest` (`app/shared`) | 3 | on a phone (412x915) and a desktop (1440x900): build a level from the shelf (ground, hero, coin, camera, Score label), play it and check the hero rests on the ground; and the view filter hides top-down pieces |
+| `OperationParityTest` | `add_kit_piece` case, sprite sheet case | `add_kit_piece` and the sheet properties (Columns, Mirror, Repeat as tiles) give the same result by hand and by the agent tool |
 
 Android: [`tools/android-kit-smoke.py`](../tools/android-kit-smoke.py) adds grass, the Side-view hero and a coin from
 the shelf with real taps, then plays ([screenshots](media/android-kit-play.png)).

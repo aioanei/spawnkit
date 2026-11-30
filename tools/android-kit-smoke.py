@@ -3,9 +3,10 @@
 Install the current debug APK on an emulator, then run:
     python tools/android-kit-smoke.py docs/media
 Needs Pillow. Starts a new blank project, leaving any existing saved project file alone.
-Adds Grass ground (Tiles), the Side-view hero (Characters) and a Coin (Items) from the Kit shelf, plays, and checks
-that the screen shows the grass, the hero and the coin and that Jump moves the hero. Game text is drawn on the canvas,
-so the checks read screenshots, not the accessibility tree.
+Adds Grass ground (Tiles), the Side-view hero (Characters) and a Coin (Items) from the Kit shelf, plays, and asserts
+that the canvas shows several colors and that Jump changes the screen. That "Score: 1" appears and the hero lands on
+the grass are confirmed by viewing the saved screenshots. Game text is drawn on the canvas, so the script cannot read
+it from the accessibility tree.
 """
 import io
 import os
@@ -71,6 +72,7 @@ def capture(name):
     return Image.open(io.BytesIO(data)).convert("RGB")
 
 
+# The swipe and crop numbers here and in tap() assume a 1080x2400 screen (Medium_Phone_API_36).
 def distinct_colors(image):
     """Number of distinct colors in the play canvas, excluding the top bar and the bottom controls."""
     area = image.crop((0, 180, image.width, image.height - 450))
