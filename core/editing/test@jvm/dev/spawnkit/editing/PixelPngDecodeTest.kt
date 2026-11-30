@@ -20,7 +20,20 @@ class PixelPngDecodeTest {
 
     @Test
     fun decodesAnIndexedImageWithTransparentOpaqueAndHalfTransparentPixels() =
-        assertDecodesTo(4, 2, intArrayOf(0, 0xFFD63C3C.toInt(), 0x80102030.toInt(), 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0, 0x80102030.toInt(), 0x01020304))
+        assertDecodesTo(
+            4,
+            2,
+            intArrayOf(
+                0,
+                0xFFD63C3C.toInt(),
+                0x80102030.toInt(),
+                0xFF000000.toInt(),
+                0xFFFFFFFF.toInt(),
+                0,
+                0x80102030.toInt(),
+                0x01020304,
+            ),
+        )
 
     @Test
     fun decodesAnImageWithMoreThan256Colours() =

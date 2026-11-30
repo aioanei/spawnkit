@@ -102,6 +102,51 @@ class RuntimeCanvasRenderTest {
         assertTrue(spriteColorLeftOfCentre(pixelated = false) != 0xFFFF0000.toInt(), "smoothed images blend near the edge")
     }
 
+    /** Renders [sprite] (a 2 × 1 red/blue image) at the centre of a 640 × 360 view, 40 pixels per unit. */
+    private fun renderSprite(sprite: Sprite2D): Bitmap {
+        val builder = RuntimeBuilder()
+        val graphics = Graphics2D(builder)
+        val world = builder.build().createWorld()
+        val picture = world.spawn()
+        world.set(picture, graphics.transform, Transform2D())
+        world.set(picture, graphics.sprite, sprite)
+        val frame = graphics.renderList(world)
+        val scene =
+            ImageComposeScene(width = 640, height = 360, density = Density(1f)) {
+                RuntimeCanvas(frame, Modifier.fillMaxSize(), pixelsPerUnit = 40f, images = mapOf("img-1" to redBlue()))
+            }
+        val bitmap = Bitmap.makeFromImage(scene.render())
+        scene.close()
+        return bitmap
+    }
+
+    private val red = 0xFFFF0000.toInt()
+    private val blue = 0xFF0000FF.toInt()
+
+    @Test
+    fun drawsOnlyTheChosenCell() {
+        val bitmap = renderSprite(Sprite2D("img-1", width = 4.0, height = 2.0, pixelated = true, columns = 2, frame = 1))
+        assertEquals(blue, bitmap.getColor(250, 180), "the whole sprite shows the right-hand cell")
+        assertEquals(blue, bitmap.getColor(390, 180))
+    }
+
+    @Test
+    fun mirroringFlipsTheCell() {
+        val bitmap = renderSprite(Sprite2D("img-1", width = 4.0, height = 2.0, pixelated = true, flipX = true))
+        assertEquals(blue, bitmap.getColor(300, 180), "the left half is now blue")
+        assertEquals(red, bitmap.getColor(340, 180), "the right half is now red")
+    }
+
+    @Test
+    fun repeatTilesOncePerUnit() {
+        val bitmap = renderSprite(Sprite2D("img-1", width = 3.0, height = 1.0, pixelated = true, repeat = true))
+        // Three units span pixels 260..380; every 40-pixel tile is red then blue, unstretched.
+        for (tile in 0 until 3) {
+            assertEquals(red, bitmap.getColor(260 + tile * 40 + 10, 180), "tile $tile left half")
+            assertEquals(blue, bitmap.getColor(260 + tile * 40 + 30, 180), "tile $tile right half")
+        }
+    }
+
     @Test
     fun textRendersCentredOnItsObjectInLayerOrder() {
         val builder = RuntimeBuilder()

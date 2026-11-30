@@ -552,6 +552,30 @@ class OperationParityTest {
     }
 
     @Test
+    fun theSpriteSheetPropertiesGiveTheSameResultByHandAndByAgentTool() {
+        fun sheetCase(
+            property: String,
+            value: Any,
+            tapTag: String,
+            advanced: Boolean = false,
+        ) = Case(
+            {
+                showAdvanced = advanced
+                apply(EditOperation.AddObject(sceneId, "Picture", components = listOf(ComponentDoc("graphics:sprite"))))
+                select("Picture")
+            },
+            { tap("$tapTag:${it.id("Picture")}/graphics:sprite/$property") },
+            { target("Picture") + mapOf("component" to "graphics:sprite", "property" to property, "value" to value) },
+        )
+        checkParity("set_property", "Columns", sheetCase("columns", 2L, "inc", advanced = true))
+        checkParity("set_property", "Rows", sheetCase("rows", 2L, "inc", advanced = true))
+        checkParity("set_property", "Frame", sheetCase("frame", 1L, "inc"))
+        checkParity("set_property", "Row", sheetCase("row", 1L, "inc"))
+        checkParity("set_property", "Mirror", sheetCase("flipX", true, "field"))
+        checkParity("set_property", "Repeat as tiles", sheetCase("repeat", true, "field"))
+    }
+
+    @Test
     fun thePhysicsComponentsGiveTheSameResultByHandAndByAgentTool() {
         checkParity(
             "add_component",

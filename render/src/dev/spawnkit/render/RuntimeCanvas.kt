@@ -29,7 +29,10 @@ import dev.spawnkit.graphics.Shape2D
 import dev.spawnkit.graphics.ViewTransform
 import dev.spawnkit.runtime.EntityHandle
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Visual options for drawing a [RenderList]; editors enable the grid and selection outlines, players do not. */
@@ -149,20 +152,41 @@ private fun DrawScope.drawSprite(
         drawLine(Color.White.copy(alpha = 0.6f), topLeft, topLeft + Offset(box.width, box.height), strokeWidth = box.minDimension / 20)
         return
     }
-    val toImage =
+    val cellWidth = (image.width / item.columns.coerceAtMost(image.width.toLong()).toInt()).coerceAtLeast(1)
+    val cellHeight = (image.height / item.rows.coerceAtMost(image.height.toLong()).toInt()).coerceAtLeast(1)
+    val cellX = (item.frame.toInt() * cellWidth).coerceAtMost(image.width - cellWidth)
+    val cellY = (item.row.toInt() * cellHeight).coerceAtMost(image.height - cellHeight)
+    val filter = if (item.tint == 0xFFFFFFFFL) null else ColorFilter.tint(argb(item.tint), BlendMode.Modulate)
+    val quality = if (item.pixelated) FilterQuality.None else FilterQuality.Low
+    // Box space is world units from the top-left corner; mirroring flips the whole box about its centre.
+    val toBox =
         Affine2D(1.0, 0.0, 0.0, 1.0, topLeft.x.toDouble(), topLeft.y.toDouble()) *
-            Affine2D(item.width / image.width, 0.0, 0.0, item.height / image.height)
-    withTransform({ transform(toImage.toMatrix()) }) {
-        val filter = if (item.tint == 0xFFFFFFFFL) null else ColorFilter.tint(argb(item.tint), BlendMode.Modulate)
-        drawImage(
-            image,
-            IntOffset.Zero,
-            IntSize(image.width, image.height),
-            IntOffset.Zero,
-            IntSize(image.width, image.height),
-            colorFilter = filter,
-            filterQuality = if (item.pixelated) FilterQuality.None else FilterQuality.Low,
-        )
+            if (item.flipX) Affine2D(-1.0, 0.0, 0.0, 1.0, item.width, 0.0) else Affine2D.IDENTITY
+    val tilesAcross = if (item.repeat) ceil(item.width).toInt().coerceIn(1, MAX_TILES_PER_AXIS) else 1
+    val tilesDown = if (item.repeat) ceil(item.height).toInt().coerceIn(1, MAX_TILES_PER_AXIS) else 1
+    for (down in 0 until tilesDown) {
+        for (across in 0 until tilesAcross) {
+            // A tile is one world unit; the last one in a row or column is cut short and shows only part of the cell.
+            val tileWidth = if (item.repeat) min(1.0, item.width - across) else item.width
+            val tileHeight = if (item.repeat) min(1.0, item.height - down) else item.height
+            val sourceWidth = if (item.repeat) (cellWidth * tileWidth).roundToInt().coerceIn(1, cellWidth) else cellWidth
+            val sourceHeight = if (item.repeat) (cellHeight * tileHeight).roundToInt().coerceIn(1, cellHeight) else cellHeight
+            val tile =
+                toBox *
+                    Affine2D(1.0, 0.0, 0.0, 1.0, if (item.repeat) across.toDouble() else 0.0, if (item.repeat) down.toDouble() else 0.0) *
+                    Affine2D(tileWidth / sourceWidth, 0.0, 0.0, tileHeight / sourceHeight)
+            withTransform({ transform(tile.toMatrix()) }) {
+                drawImage(
+                    image,
+                    IntOffset(cellX, cellY),
+                    IntSize(sourceWidth, sourceHeight),
+                    IntOffset.Zero,
+                    IntSize(sourceWidth, sourceHeight),
+                    colorFilter = filter,
+                    filterQuality = quality,
+                )
+            }
+        }
     }
 }
 
@@ -200,6 +224,9 @@ private fun DrawScope.drawGrid(
 
 private const val MIN_GRID_PX = 32.0
 private const val MAX_GRID_LINES = 1_000L
+
+/** Bounds the tiles drawn per axis, so a huge repeating sprite cannot stall a frame. */
+private const val MAX_TILES_PER_AXIS = 256
 
 /** A camera safe to render: an invalid zoom (non-finite or not positive) falls back to 1. */
 private fun safeCamera(camera: CameraView): CameraView =
