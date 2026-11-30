@@ -1,0 +1,107 @@
+package dev.spawnkit.app
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import dev.spawnkit.app.editor.EditorScreen
+import dev.spawnkit.app.editor.EditorState
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The Kit shelf (C20): a creator builds a small level from ready-made pieces, on a phone and on a desktop. */
+@OptIn(ExperimentalTestApi::class)
+class KitUiTest {
+    private fun ComposeUiTest.tap(tag: String) {
+        val node = onNodeWithTag(tag)
+        runCatching { node.performScrollTo() }
+        node.performClick()
+        waitForIdle()
+    }
+
+    @Test fun aPhoneCreatorBuildsALevelFromTheKit() = check(compact = true)
+
+    @Test fun aDesktopCreatorBuildsALevelFromTheKit() = check(compact = false)
+
+    @Test
+    fun theViewFilterHidesTopDownPieces() =
+        runDesktopComposeUiTest(width = 1440, height = 900) {
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(EditorState()) } }
+            tap("kit-cat:Characters")
+            assertEquals(1, onAllNodesWithTag("kit:hero-top").fetchSemanticsNodes().size, "All shows top-down pieces")
+            tap("kit-view:Side")
+            assertEquals(0, onAllNodesWithTag("kit:hero-top").fetchSemanticsNodes().size)
+            assertEquals(1, onAllNodesWithTag("kit:hero-side").fetchSemanticsNodes().size)
+            tap("kit-view:TopDown")
+            assertEquals(1, onAllNodesWithTag("kit:hero-top").fetchSemanticsNodes().size)
+            assertEquals(0, onAllNodesWithTag("kit:hero-side").fetchSemanticsNodes().size)
+        }
+
+    private fun check(compact: Boolean) =
+        runDesktopComposeUiTest(width = if (compact) 412 else 1440, height = if (compact) 915 else 900) {
+            val state = EditorState()
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
+            showPalette()
+            tap("kit-view:Side")
+            tap("kit-cat:Tiles")
+            tap("kit:grass-ground")
+            tap("kit-cat:Characters")
+            tap("kit:hero-side")
+            val hero = assertNotNull(state.selection, "the new piece is selected")
+            assertEquals(
+                "Side-view hero",
+                state.scene
+                    .find(hero)
+                    ?.name
+                    ?.substringBefore(" 1"),
+            )
+            tap("kit-cat:Items")
+            tap("kit:coin")
+            screenshot(if (compact) "kit-phone-shelf.png" else "kit-desktop-shelf.png")
+
+            val objects = state.scene.objects
+            assertEquals(1, objects.count { it.name.startsWith("Grass") }, "the ground")
+            assertEquals(1, objects.count { it.component("graphics:camera") != null }, "one camera")
+            assertEquals(1, objects.count { it.name == "Score" }, "a Score label")
+            assertEquals(3, objects.count { it.component("graphics:sprite") != null }, "ground, hero and coin")
+            assertEquals(3, state.project.images.size)
+
+            mainClock.autoAdvance = false
+            onNodeWithTag("play").performClick()
+            mainClock.advanceTimeBy(1_000)
+            val session = assertNotNull(state.play)
+            val world = session.scene.world
+            val entity = assertNotNull(session.scene.entity(hero))
+
+            fun y() = assertNotNull(world.get(entity, state.engine.graphics.transform)).y
+            val before = y()
+            mainClock.advanceTimeBy(500)
+            assertTrue(abs(y() - before) < 1e-6, "the hero rests on the ground: $before vs ${y()}")
+            assertNull(state.playProblem())
+            screenshot(if (compact) "kit-phone.png" else "kit-desktop.png")
+            onNodeWithTag("stop").performClick()
+            mainClock.advanceTimeBy(100)
+            mainClock.autoAdvance = true
+        }
+
+    private fun ComposeUiTest.screenshot(name: String) {
+        val file =
+            java.io
+                .File("build/screenshots")
+                .apply { mkdirs() }
+                .resolve(name)
+        javax.imageio.ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
+    }
+}

@@ -264,6 +264,22 @@ class EditorState(
         if (apply(EditOperation.Batch(batch.operations, "Add $name")) is OperationResult.Applied) selection = id
     }
 
+    /** Adds kit piece [pieceId] at the centre of the view (`add_kit_piece`, C20) and selects the piece itself. */
+    fun addKitPiece(pieceId: String) {
+        val result =
+            applyCatalog(
+                "add_kit_piece",
+                mapOf(
+                    "scene" to sceneId,
+                    "piece" to pieceId,
+                    "x" to round(camera.centerX),
+                    "y" to round(camera.centerY),
+                ),
+            )
+        // The piece's own object is the first object created (its picture may come first); its camera and labels follow.
+        if (result is OperationResult.Applied) selection = result.createdIds.firstOrNull { it.startsWith("obj-") }
+    }
+
     /**
      * Imports a PNG picture as a project image (the `add_image` operation, ADR-0012) and returns its ID, or `null` with
      * the reason in [message]. With [place], an object showing it is added at the centre of the view and selected, in

@@ -1,0 +1,138 @@
+package dev.spawnkit.app.editor
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import dev.spawnkit.gameplay.kit.KitCategory
+import dev.spawnkit.gameplay.kit.KitPiece
+import dev.spawnkit.gameplay.kit.KitView
+import dev.spawnkit.gameplay.kit.PixelKit
+import org.jetbrains.compose.resources.decodeToImageBitmap
+
+/** Pieces per row: the Add panel is 260 dp wide on desktops, where more columns would cut the names, and ~412 dp on phones. */
+private const val KIT_COLUMNS = 4
+
+/** Which pieces the Kit shelf lists: all of them, or those that suit one way of seeing the game. */
+private enum class KitFilter(
+    val label: String,
+    val views: Set<KitView>?,
+) {
+    All("All", null),
+    Side("Side", setOf(KitView.Side, KitView.Any)),
+    TopDown("Top-down", setOf(KitView.TopDown, KitView.Any)),
+}
+
+/**
+ * The Kit shelf of the Add panel (C20): ready-to-play pixel-art pieces, filtered by view and category. Tapping one adds
+ * it, with its picture, rules and (when needed) camera and labels, as one undo step.
+ */
+@Composable
+internal fun KitShelf(
+    state: EditorState,
+    enabled: Boolean,
+) {
+    var filter by remember { mutableStateOf(KitFilter.All) }
+    var category by remember { mutableStateOf(KitCategory.Characters) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Kit", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (option in KitFilter.entries) {
+                FilterChip(filter == option, { filter = option }, { Text(option.label) }, Modifier.testTag("kit-view:${option.name}"))
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (option in KitCategory.entries) {
+                FilterChip(category == option, { category = option }, { Text(option.name) }, Modifier.testTag("kit-cat:${option.name}"))
+            }
+        }
+        val shown = PixelKit.pieces.filter { it.category == category && (filter.views?.contains(it.view) ?: true) }
+        if (shown.isEmpty()) Text("Nothing here for this view.", style = MaterialTheme.typography.bodySmall)
+        for (row in shown.chunked(KIT_COLUMNS)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (piece in row) KitTile(piece, enabled, Modifier.weight(1f)) { state.addKitPiece(piece.id) }
+                repeat(KIT_COLUMNS - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KitTile(
+    piece: KitPiece,
+    enabled: Boolean,
+    modifier: Modifier,
+    onAdd: () -> Unit,
+) {
+    // Decoded once per piece, for as long as the shelf stays on screen.
+    val bitmap = remember(piece.id) { runCatching { piece.sheet.png().decodeToImageBitmap() }.getOrNull() }
+    OutlinedButton(
+        onAdd,
+        modifier.testTag("kit:${piece.id}").semantics { contentDescription = piece.help }.heightIn(min = 48.dp),
+        enabled = enabled,
+        contentPadding =
+            androidx.compose.foundation.layout
+                .PaddingValues(4.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Thumbnail(bitmap, piece)
+            Text(
+                piece.name,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Cell (0, 0) of the piece's sheet, scaled up without smoothing so the pixels stay square. */
+@Composable
+private fun Thumbnail(
+    bitmap: ImageBitmap?,
+    piece: KitPiece,
+) {
+    val sheet = piece.sheet
+    Box(Modifier.size(40.dp).clipToBounds(), contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Canvas(Modifier.fillMaxWidth().aspectRatio(sheet.cellWidth.toFloat() / sheet.cellHeight)) {
+                drawImage(
+                    bitmap,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(sheet.cellWidth, sheet.cellHeight),
+                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                    filterQuality = FilterQuality.None,
+                )
+            }
+        }
+    }
+}

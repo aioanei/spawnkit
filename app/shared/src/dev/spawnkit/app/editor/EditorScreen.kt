@@ -402,7 +402,12 @@ private fun Palette(state: EditorState) {
     var renaming by remember { mutableStateOf<ImageAsset?>(null) }
     val accounts = LocalAccounts.current
     var forging by remember { mutableStateOf(false) }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Bounded, so the Kit shelf scrolls inside the panel instead of pushing the scene list out of the side column.
+    Column(
+        Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        KitShelf(state, enabled = editing)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (preset in DefaultPresets) {
                 OutlinedButton({ state.add(preset) }, Modifier.testTag("add:${preset.name}"), enabled = editing) {

@@ -100,7 +100,9 @@ class ProjectUiTest {
         }
 
     private fun ComposeUiTest.tap(tag: String) {
-        onNodeWithTag(tag).performClick()
+        val node = onNodeWithTag(tag)
+        runCatching { node.performScrollTo() }
+        node.performClick()
         waitForIdle()
     }
 
