@@ -42,8 +42,9 @@ import dev.spawnkit.ai.WholeGameReplay
 import dev.spawnkit.editing.buildSceneWorld
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.graphics.CameraView
-import dev.spawnkit.graphics.RenderList
+import dev.spawnkit.graphics.ViewMode
 import dev.spawnkit.graphics.renderList
+import dev.spawnkit.player.rememberProjectImages
 import dev.spawnkit.presets.GamePreset
 import dev.spawnkit.presets.GamePresets
 import dev.spawnkit.render.RuntimeCanvas
@@ -240,22 +241,30 @@ private fun Picture(
     engine: StandardEngine,
     modifier: Modifier,
 ) {
-    val frame: RenderList? =
-        remember(preset) {
+    val preview =
+        remember(preset, engine) {
             preset?.let {
                 runCatching {
                     val project = it.project()
-                    engine.graphics.renderList(buildSceneWorld(engine.runtime, project, project.scenes[1].id).world)
+                    val frame = engine.graphics.renderList(buildSceneWorld(engine.runtime, project, project.scenes[1].id).world)
+                    frame to project.images
                 }.getOrNull()
             }
         }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        if (frame == null) {
+        if (preview == null) {
             Text("+", style = MaterialTheme.typography.headlineMedium, color = Color(0x99FFFFFF))
         } else {
+            val (frame, images) = preview
             // Fit the 9 × 8 unit play area of the presets into the picture.
             val unit = with(LocalDensity.current) { minOf(maxWidth / 9f, maxHeight / 8f).toPx() }
-            RuntimeCanvas(frame, Modifier.fillMaxSize(), camera = CameraView(zoom = 1.0), pixelsPerUnit = unit)
+            RuntimeCanvas(
+                frame,
+                Modifier.fillMaxSize(),
+                camera = CameraView(mode = frame.camera?.mode ?: ViewMode.Flat),
+                pixelsPerUnit = unit,
+                images = rememberProjectImages(images),
+            )
         }
     }
 }

@@ -52,6 +52,8 @@ class PixelKitTest {
 
     private fun SceneWorld.y(tag: String): Double = world.get(the(tag), engine.graphics.transform)!!.y
 
+    private fun SceneWorld.row(tag: String): Long = world.get(the(tag), engine.graphics.sprite)!!.row
+
     private fun SceneWorld.hold(
         action: String?,
         ticks: Int,
@@ -67,6 +69,46 @@ class PixelKitTest {
         actual: Double,
         message: String,
     ) = assertTrue(abs(expected - actual) < 1e-6, "$message: expected $expected, was $actual")
+
+    @Test
+    fun theSideHeroAnimatesWhileWalking() {
+        put("hero-side", 0.0, 0.0)
+        put("grass-ground", 0.0, 1.0)
+        val play = play().hold(StandardActions.RIGHT, 15)
+
+        assertEquals(SheetRows.SIDE_WALK.toLong(), play.row("player"))
+        assertTrue(play.x("player") > 0.0)
+    }
+
+    @Test
+    fun theTopDownHeroFacesWhereItWalks() {
+        put("hero-top")
+        val play = play().hold(StandardActions.UP, 15)
+
+        assertEquals(SheetRows.TOP_UP.toLong(), play.row("player"))
+    }
+
+    @Test
+    fun aSlimePatrolsWithoutFallingOffItsPlatform() {
+        put("grass-ground", 0.0, 1.0)
+        put("slime")
+        val play = play().hold(null, 85)
+
+        assertNear(0.0, play.y("enemy"), "the slime stays on the grass")
+        assertTrue(play.world.get(play.the("enemy"), engine.gameplay.body)!!.vx < 0.0)
+    }
+
+    @Test
+    fun theHeroPushesACrate() {
+        put("grass-ground", 0.0, 1.0)
+        put("hero-side", -1.0, 0.0)
+        put("crate")
+        val play = play().hold(StandardActions.RIGHT, 20)
+        val crate = objects().single { it.name == "Crate" }
+        val entity = checkNotNull(play.entity(crate.id))
+
+        assertTrue(play.world.get(entity, engine.graphics.transform)!!.x > 1.0)
+    }
 
     @Test
     fun everyPieceApplies() {
