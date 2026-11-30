@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Make and play 2D games with a visual editor and optional AI. Try a playable example before signing in.">
     <meta name="spawnkit-server" content="">
-    <meta name="theme-color" content="#f4f5ef">
+    <meta name="theme-color" content="#f5f5f5">
     <title>noslopify — Make a game. Make it yours.</title>
     <link rel="icon" href="mark.png" type="image/png">
     <link rel="stylesheet" href="styles.css">
@@ -18,6 +18,7 @@
             <a class="wordmark" href="./"><img src="mark.png" width="34" height="34" alt="">noslopify</a>
             <nav class="discover" aria-label="Explore">
                 <a href="#templates">Templates</a>
+                <a href="#ai">AI</a>
                 <a href="#objects">Object library</a>
                 <a href="#arcade" data-arcade>Arcade</a>
             </nav>
@@ -29,7 +30,6 @@
         <main id="main" class="wrap" tabindex="-1">
             <section class="hero" aria-labelledby="hero-title">
                 <div class="hero-copy">
-                    <p class="label"><span></span> The 2D game studio</p>
                     <h1 id="hero-title">Make a game.<br><em>Make it yours.</em></h1>
                     <p>Build real 2D games without writing code. Start with an AI prompt or shape each scene by hand, then publish for players on phones and computers.</p>
                     <div class="actions">
@@ -49,9 +49,37 @@
                     </div>
                     <figcaption class="showcase-caption">
                         <span><strong>A playable template</strong><small>Move a platform. Try the jump.</small></span>
-                        <a class="action gold" href="?studio&amp;template=sky-hopper">Edit this level</a>
+                        <a class="action light" href="?studio&amp;template=sky-hopper">Edit this level</a>
                     </figcaption>
                 </figure>
+            </section>
+            <section id="ai" class="ai-feature" aria-labelledby="ai-title">
+                <div class="ai-intro">
+                    <h2 id="ai-title">See what AI changes.</h2>
+                    <p>Ask for a game change in plain language. The assistant edits the same rules you can edit by hand. In Studio, you can review its steps or revert an applied edit.</p>
+                </div>
+                <div class="ai-example">
+                    <h3>Example AI edit</h3>
+                    <blockquote>“Make this coin worth 5.”</blockquote>
+                    <div class="ai-thread">
+                        <div class="ai-change">
+                            <p class="affected-rule">Coin 1 · Level 1</p>
+                            <div class="ai-diff">
+                                <dl><dt>Before</dt><dd>+1 coin</dd></dl>
+                                <span aria-hidden="true">→</span>
+                                <dl><dt>After</dt><dd>+5 coins</dd></dl>
+                            </div>
+                            <details>
+                                <summary>See the rule</summary>
+                                <dl class="ai-rule">
+                                    <div><dt>When</dt><dd>Touching Player</dd></div>
+                                    <div><dt>Do</dt><dd>Add 5 to Coins</dd></div>
+                                    <div><dt>Then</dt><dd>Remove this coin</dd></div>
+                                </dl>
+                            </details>
+                        </div>
+                    </div>
+                </div>
             </section>
             <section id="templates" class="templates" aria-labelledby="templates-title">
                 <header class="section-header">
