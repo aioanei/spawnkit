@@ -556,6 +556,8 @@ internal object PresetRecipes {
      */
     fun skyHopper(): Project =
         Recipe("Sky Hopper").run {
+            val art = presetRepositoryRoot().resolve("presets/sky-hopper/cloud-forest.png").readBytes()
+            val forest = checkNotNull(state.importImage("Cloud forest", art))
             renameScene("Level 1")
             val levels = mutableListOf(sceneId)
             levels += addScene("Level 2")
@@ -584,7 +586,13 @@ internal object PresetRecipes {
             levels.forEachIndexed { index, level ->
                 open(level)
                 val next = levels.getOrNull(index + 1) ?: win
-                box("Background", 12.0, 0.0, 40.0, 12.0, 0xFF81D4FA, layer = -1)
+                val backdrop = place("Box", "Cloud forest", 12.0, 0.0)
+                takeAway(backdrop, "graphics:shape")
+                give(backdrop, "graphics:sprite")
+                set(backdrop, "graphics:sprite", "asset", forest)
+                set(backdrop, "graphics:sprite", "width", 50.0)
+                set(backdrop, "graphics:sprite", "height", 16.0)
+                set(backdrop, "graphics:sprite", "layer", -1L)
                 val camera = place("Camera", "Camera", 0.0, 0.0)
                 give(camera, "gameplay:follow")
                 set(camera, "gameplay:follow", "down", false)
@@ -593,7 +601,7 @@ internal object PresetRecipes {
 
                 for (segment in 0 until SKY_SEGMENTS) {
                     val ground = place("Platform", "Ground ${segment + 1}", segment * SKY_STEP, SKY_GROUND)
-                    set(ground, "graphics:shape", "color", 0xFF558B2F)
+                    set(ground, "graphics:shape", "color", 0xFFB4D978)
                     if (segment < SKY_SEGMENTS - 1) {
                         val coin = place("Coin", "Coin ${segment + 1}", segment * SKY_STEP + 1.5, SKY_GROUND - 1.5)
                         rule(

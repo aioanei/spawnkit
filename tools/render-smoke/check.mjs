@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const url = new URL(process.argv[2] ?? 'http://127.0.0.1:8081/');
 assert(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'Use a local test server.');
+url.searchParams.set('studio', '');
 const output = resolve('build/render-smoke/results');
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(join(output, 'profile-'));

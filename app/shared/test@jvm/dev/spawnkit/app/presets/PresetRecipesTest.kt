@@ -20,7 +20,7 @@ class PresetRecipesTest {
         PresetRecipes.all.forEach { (id, recipe) ->
             val project = recipe()
             if (write) {
-                val file = repositoryRoot().resolve("presets/$id/project.json")
+                val file = presetRepositoryRoot().resolve("presets/$id/project.json")
                 file.parentFile.mkdirs()
                 file.writeText(ProjectCodec.encode(project))
             } else {
@@ -30,12 +30,12 @@ class PresetRecipesTest {
         }
     }
 
-    private fun repositoryRoot(): File =
-        generateSequence(File("").absoluteFile) { it.parentFile }
-            .firstOrNull { File(it, "project.yaml").isFile && File(it, "presets").isDirectory }
-            ?: error("Run from inside the SpawnKit repository")
-
     private companion object {
         const val REWRITE = "Rewrite the presets with SPAWNKIT_WRITE_PRESETS=1 (see presets/README.md)."
     }
 }
+
+internal fun presetRepositoryRoot(): File =
+    generateSequence(File("").absoluteFile) { it.parentFile }
+        .firstOrNull { File(it, "project.yaml").isFile && File(it, "presets").isDirectory }
+        ?: error("Run from inside the SpawnKit repository")
