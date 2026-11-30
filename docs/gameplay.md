@@ -23,9 +23,10 @@ are no genre-specific opcodes: every mechanic is an ordinary rule built from the
 
 **Properties** come from the component descriptors, so rules obey the same limits as the inspector:
 
-- `x`, `y`, `rotation`, `scaleX`, `scaleY`;
+- `x`, `y`, `rotation`, `scaleX`, `scaleY`, `depth`;
 - `shape_…`, `sprite_…`, `text_…` and `camera_…` (for example `shape_width`, `text_text`);
-- `tag` and `number`.
+- `tag` and `number`;
+- `body_…`, `solid_…`, `controls_…`, `climbable_…`, `mover_…` and `animate_…`.
 
 Colors are not yet available to rules.
 
@@ -277,11 +278,10 @@ The rest of [#88](https://github.com/aioanei/spawnkit/issues/88), for platformer
   down, or both. On a camera, the view follows the player; Leaves the play area then uses the moving camera. It runs
   after physics, so the camera never lags a moment behind.
 
-Limits: bodies collide with solids, not with each other (a body can also be solid, like a crate to stand on); rotation
-does not turn boxes; "on the ground" means blocked while falling, so it assumes gravity pulls down, and a body with no
-gravity rides platforms only once it has been pushed onto one. A body on a platform at the very start rides from the
-second moment, once its footing is known. Leaves the play area removes objects already outside the camera's area at
-the start, so in wide levels use it for shots, not for enemies placed further along.
+Bodies collide with objects that have Solid, including other bodies with Solid. Collision boxes stay axis-aligned.
+**On the ground** applies to bodies with downward gravity. A body on a platform at the very start rides from the
+second moment, once its footing is known. **Leaves the play area** also fires for objects outside the camera's area
+at the start. In wide levels, use it for shots and place enemies with other rules.
 
 Common tests: `PhysicsTest` 14, `PhysicsBlocksTest` 4 and `FollowTest` 5; `OperationParityTest` adds the three blocks
 and the Body, Solid and Follow properties; `PhysicsUiTest` builds a platform, a player with a body and a Jump rule, and a
@@ -367,3 +367,42 @@ on schedule.
 - Blocks for sounds; rules with their own state. Copies start from the authored template, not its current state.
 - Colors in rules and multiple tags per object. Solid objects and gravity come with C14b.
 - A per-game random seed setting.
+## Movement, physics and views (C21)
+
+Add **Controls** to an object to move it with the keyboard or the on-screen arrows. Choose **Side view** for walking
+and jumping, **Top-down** for four or eight directions, or **Isometric** to map the arrows to the diamond grid.
+Set **Acceleration** to ease into movement and slow down when the input is released. Add a **Body** so walls can
+stop it, and set **Gravity** to 0 for movement from above. Side-view bodies can **Wall jump** and climb objects
+with **Climbable** by holding Up or Down.
+
+**Friction** slows a body that has neither Controls nor Mover. **Only from above** lets the player jump through a
+platform from below and land on top. Turn on **Can be pushed** on a Solid to let a body slide it until it meets
+another solid. Give a side-view crate a Body so it falls after being pushed off the edge. Two bodies with Solid
+stop each other.
+
+Add **Mover** for **Patrol**, **Chase**, **Flee** or **Wander**. Patrols turn at their start and end points, at walls,
+and optionally at the edge of a platform. Chase and Flee look for the first object with the chosen tag within range.
+Wander chooses a direction from the world's seeded random stream. **Animate** chooses the sprite sheet's row,
+frame and facing from its actual movement.
+
+Controls and Mover drive velocity before physics. Use the Move and Set speed blocks on objects whose movement
+you want to drive from rules. When an object has both Controls and Mover, Controls drives it.
+
+The Kit shelf ships these behaviors on its heroes, enemies, villager, ladder, plank and crate. Open **Forest Quest**
+from **New game** to try top-down movement, movable crates, enemy patrols and a camera whose **View** puts lower
+objects in front. You can change the camera to **Isometric 2.5D** and play again with the same level. Use isometric
+Controls when you want the arrows to follow the screen axes. See [2D graphics](graphics-2d.md#camera-views-and-parallax-c21).
+
+Collision boxes stay axis-aligned. The current model handles flat surfaces and pushes one crate at a time.
+
+### Evidence (C21)
+
+- Common gameplay tests cover Controls (10), physics upgrades (9), Mover (9), Animate (6) and the same simulated
+  run in three views. The graphics tests cover projection, draw order, parallax and earlier checkpoint fingerprints.
+- **ForestQuestTest** wins by collecting all three coins and pushing the crate. A separate 30-second idle run
+  stays in the forest with a score of zero. **MovementUiTest** builds and plays a room on phone and desktop.
+  **OperationParityTest** exercises the new components and settings through the inspector and the derived agent tools.
+- On the API 36 emulator, `tools/android-movement-smoke.py` opens Forest Quest from the picker, plays it with touch
+  controls, changes the camera view in the inspector, and builds a scene with the parallax Sky kit piece.
+  [Depth view](media/android-forest-depth.png) · [Isometric view](media/android-forest-isometric.png) ·
+  [Sky parallax](media/android-sky-parallax.png).

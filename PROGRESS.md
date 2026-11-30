@@ -1,6 +1,25 @@
 # SpawnKit progress
 
-## Current checkpoint — C20 the pixel kit (2026-11-30)
+## Current checkpoint — C21 movement, physics and views (2026-12-01)
+
+- **Branch.** `feat/121-movement-views`, stacked on [C20 PR #122](https://github.com/aioanei/spawnkit/pull/122).
+  [Plan](docs/plans/2026-11-30-c20-c21-pixel-kit-movement.md), [#121](https://github.com/aioanei/spawnkit/issues/121)
+  and [#92](https://github.com/aioanei/spawnkit/issues/92).
+- **Added.** Controls for side, top-down and isometric movement, with acceleration, ladders and wall jumps.
+  Bodies can use friction, one-way platforms and pushable crates. Mover handles patrol, chase, flee and seeded
+  wander. Animate chooses sprite cells from movement. Cameras support depth sorting, parallax and isometric views.
+  The Kit shelf uses the new components, and Forest Quest is available from New game.
+  [Gameplay](docs/gameplay.md#movement-physics-and-views-c21) · [Graphics](docs/graphics-2d.md#camera-views-and-parallax-c21).
+- **Compatibility.** Old presets keep their original project files. Golden checkpoint tests record the old
+  body, solid, transform and camera fingerprints.
+- **Evidence.** The scripted Forest Quest run collects three coins, moves the crate and reaches Win. The phone
+  and desktop builder tests create a room and stop the hero at its wall. The Android API 36 smoke run collected
+  three coins in both views and played a scene with the Sky piece.
+  [Depth](docs/media/android-forest-depth.png) · [Isometric](docs/media/android-forest-isometric.png) ·
+  [Parallax](docs/media/android-sky-parallax.png).
+- **Next.** Review the two PRs. C8 remains the contest submission checkpoint.
+
+## Previous checkpoint — C20 the pixel kit (2026-11-30)
 
 - **Branch.** `feat/120-pixel-kit`, stacked on `chore/apache-mit-only`
   ([plan](docs/plans/2026-11-30-c20-c21-pixel-kit-movement.md), issue [#120](https://github.com/aioanei/spawnkit/issues/120),
