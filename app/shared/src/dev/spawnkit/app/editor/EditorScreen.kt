@@ -156,11 +156,13 @@ private fun ExpandedLayout(
             Panel(Modifier.width(260.dp).fillMaxHeight()) {
                 Column {
                     SectionTitle("Add objects")
-                    Palette(state)
-                    SectionTitle("Scenes")
-                    SceneList(state)
-                    SectionTitle("In this scene")
-                    Hierarchy(state, Modifier.weight(1f))
+                    Palette(state, Modifier.weight(0.5f))
+                    Column(Modifier.weight(0.5f)) {
+                        SectionTitle("Scenes")
+                        SceneList(state)
+                        SectionTitle("In this scene")
+                        Hierarchy(state, Modifier.weight(1f))
+                    }
                 }
             }
             Viewport(state, Modifier.weight(1f).fillMaxHeight())
@@ -396,15 +398,17 @@ private fun CompactObjectMenu(state: EditorState) {
 }
 
 @Composable
-private fun Palette(state: EditorState) {
+private fun Palette(
+    state: EditorState,
+    modifier: Modifier = Modifier,
+) {
     val picker = rememberImagePicker()
     val editing = state.play == null
     var renaming by remember { mutableStateOf<ImageAsset?>(null) }
     val accounts = LocalAccounts.current
     var forging by remember { mutableStateOf(false) }
-    // Bounded, so the Kit shelf scrolls inside the panel instead of pushing the scene list out of the side column.
     Column(
-        Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(8.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         KitShelf(state, enabled = editing)

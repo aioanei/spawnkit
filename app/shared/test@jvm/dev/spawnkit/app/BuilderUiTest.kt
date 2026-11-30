@@ -49,8 +49,8 @@ class BuilderUiTest {
             setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
             // Add tab is open by default on phones.
             showPalette()
-            onNodeWithTag("add:Platform").performScrollTo().performClick()
-            onNodeWithTag("add:Player").performScrollTo().performClick()
+            onNodeWithTag("add:Platform").performClick()
+            onNodeWithTag("add:Player").performClick()
             waitForIdle()
             val scene = state.scene
             assertEquals(listOf("Platform", "Player"), scene.objects.map { it.name })
@@ -114,8 +114,8 @@ class BuilderUiTest {
         runDesktopComposeUiTest(width = 1440, height = 900) {
             val state = EditorState()
             setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
-            onNodeWithTag("add:Platform").performScrollTo().performClick()
-            onNodeWithTag("add:Box").performScrollTo().performClick()
+            onNodeWithTag("add:Platform").performClick()
+            onNodeWithTag("add:Box").performClick()
             waitForIdle()
             val box = checkNotNull(state.selection)
             // Clicking empty space clears the selection; clicking the box (at the view centre) selects it again.
@@ -166,7 +166,7 @@ class BuilderUiTest {
         runDesktopComposeUiTest(width = 1440, height = 900) {
             val state = EditorState()
             setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
-            onNodeWithTag("add:Box").performScrollTo().performClick()
+            onNodeWithTag("add:Box").performClick()
             waitForIdle()
             val box = checkNotNull(state.selection)
             val width = "field:$box/graphics:shape/width"
@@ -199,7 +199,7 @@ class BuilderUiTest {
         runDesktopComposeUiTest(width = 1440, height = 900) {
             val state = EditorState()
             setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
-            onNodeWithTag("add:Box").performScrollTo().performClick()
+            onNodeWithTag("add:Box").performClick()
             waitForIdle()
             val box = checkNotNull(state.selection)
             val viewport = onNodeWithTag("viewport")

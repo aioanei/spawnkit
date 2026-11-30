@@ -75,7 +75,7 @@ class ReleaseUiTest {
             }
         }
         showPalette()
-        onNodeWithTag("add:Score").performScrollTo().performClick()
+        onNodeWithTag("add:Score").performClick()
         onNodeWithTag("project-menu").performClick()
         onNodeWithTag("project-release").performClick()
         return session.state

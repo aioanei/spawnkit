@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 class KitUiTest {
     private fun ComposeUiTest.tap(tag: String) {
         val node = onNodeWithTag(tag)
-        runCatching { node.performScrollTo() }
+        node.performScrollTo()
         node.performClick()
         waitForIdle()
     }

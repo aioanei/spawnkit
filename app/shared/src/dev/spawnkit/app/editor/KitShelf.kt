@@ -1,6 +1,7 @@
 package dev.spawnkit.app.editor
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -60,6 +62,8 @@ internal fun KitShelf(
     state: EditorState,
     enabled: Boolean,
 ) {
+    // Decoded once per piece for as long as the shelf is on screen, whatever category or filter is showing.
+    val thumbnails = remember { mutableMapOf<String, ImageBitmap?>() }
     var filter by remember { mutableStateOf(KitFilter.All) }
     var category by remember { mutableStateOf(KitCategory.Characters) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -69,7 +73,7 @@ internal fun KitShelf(
                 FilterChip(filter == option, { filter = option }, { Text(option.label) }, Modifier.testTag("kit-view:${option.name}"))
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (option in KitCategory.entries) {
                 FilterChip(category == option, { category = option }, { Text(option.name) }, Modifier.testTag("kit-cat:${option.name}"))
             }
@@ -78,7 +82,7 @@ internal fun KitShelf(
         if (shown.isEmpty()) Text("Nothing here for this view.", style = MaterialTheme.typography.bodySmall)
         for (row in shown.chunked(KIT_COLUMNS)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (piece in row) KitTile(piece, enabled, Modifier.weight(1f)) { state.addKitPiece(piece.id) }
+                for (piece in row) KitTile(piece, thumbnails, enabled, Modifier.weight(1f)) { state.addKitPiece(piece.id) }
                 repeat(KIT_COLUMNS - row.size) { Box(Modifier.weight(1f)) }
             }
         }
@@ -88,12 +92,12 @@ internal fun KitShelf(
 @Composable
 private fun KitTile(
     piece: KitPiece,
+    thumbnails: MutableMap<String, ImageBitmap?>,
     enabled: Boolean,
     modifier: Modifier,
     onAdd: () -> Unit,
 ) {
-    // Decoded once per piece, for as long as the shelf stays on screen.
-    val bitmap = remember(piece.id) { runCatching { piece.sheet.png().decodeToImageBitmap() }.getOrNull() }
+    val bitmap = thumbnails.getOrPut(piece.id) { runCatching { piece.sheet.png().decodeToImageBitmap() }.getOrNull() }
     OutlinedButton(
         onAdd,
         modifier.testTag("kit:${piece.id}").semantics { contentDescription = piece.help }.heightIn(min = 48.dp),
