@@ -4,6 +4,7 @@ import dev.spawnkit.editing.EditingOperations
 import dev.spawnkit.editing.OperationCatalog
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.instantiateObject
+import dev.spawnkit.gameplay.kit.PixelKit
 import dev.spawnkit.graphics.Graphics2D
 import dev.spawnkit.graphics.Transform2D
 import dev.spawnkit.program.ProgramFeature
@@ -70,11 +71,12 @@ public class StandardEngine(
     public val runtime: Runtime = builder.build()
 
     /**
-     * Everything creators and agents can do to a project of this engine: the general editor operations, grouping and rule
-     * edits.
+     * Everything creators and agents can do to a project of this engine: the general editor operations, grouping, rule
+     * edits and the pixel kit.
      * The builder's controls and the agent tools both use these entries (ADR-0009).
      */
-    public val operations: OperationCatalog = EditingOperations.catalog + ObjectOperations.catalog + RuleOperations.catalog
+    public val operations: OperationCatalog =
+        EditingOperations.catalog + ObjectOperations.catalog + RuleOperations.catalog + PixelKit.catalog
 
     /**
      * The scene a "Go to scene" block asked for during the last ticks of [world], or `null`; see [takeRequests]. Spawn
