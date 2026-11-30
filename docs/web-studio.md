@@ -95,17 +95,15 @@ frontend, restore the previous release symlink, or restore the original Caddyfil
 
 ## Visual direction
 
-The landing uses an instruction-sheet palette with a dark green studio frame and a yellow edit action. The
-headline and one featured scene establish the first fold, and the template shelf is a short, quieter second
-section. System sans-serif keeps navigation and copy legible across platforms. A monospace label identifies the
-active scene. The shared studio uses the dark mat palette and drawn toolbar symbols so the same icons work across
-platforms and in Wasm. The game examples and template thumbnails use engine renders. The Sky Hopper
+The landing uses a light grayscale palette with a charcoal frame around the featured game. On narrow screens the
+actions wrap and the demo's edit button can use the full caption width. The AI section connects an example prompt
+to the affected object and shows the before and after values. **See the rule** expands the example with a native
+disclosure. The shared studio uses its own theme and drawn toolbar symbols so the same icons work across platforms
+and in Wasm. The game examples and template thumbnails use full-color engine renders. The Sky Hopper
 [cloud forest](../presets/sky-hopper/cloud-forest.png) is a sprite in the editable preset. The built-in ImageGen
 tool created it from a prompt for a 16-bit platformer backdrop with petrol-blue sky, mint cloudbanks, distant
 floating cliffs and a forest silhouette, leaving a quiet area behind the HUD.
 
-SuperDesign explored the instruction sheet and a dark arcade-cabinet layout, the guest workspace and compact
-entry, and a reusable featured-template frame. The implementation uses the sheet layout and borrows the dark
-game bezel from the arcade direction. AntiSlop's contrast checker measured 6.60:1 for the landing's secondary
-text, 9.59:1 for the primary button, 9.62:1 for studio secondary text, and 9.63:1 for yellow action text.
+Superdesign explored the landing, guest workspace, compact entry, and featured-template frame. The grayscale
+direction carries the workspace's high-contrast controls and the AI rule comparison onto the landing.
 [SuperDesign canvas](https://superdesign.dev/teams/c93df62f-579b-416f-a0d5-8221765f50dc/projects/4614ad94-26b0-44e8-b9f9-e61eba77d6b5)
