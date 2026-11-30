@@ -46,18 +46,21 @@ class CloudProjects(
     fun save() {
         if (busy || !accounts.signedIn) return
         val (snapshot, document) = session.accountCopy() ?: return
+        val generation = session.state.projectGeneration
         val copy = session.cloud
         busy = true
         notice = null
         scope.launch {
             try {
                 val saved = if (copy == null) accounts.createProject(document) else accounts.saveProject(copy.id, copy.revision, document)
-                session.keptInAccount(snapshot, saved, "Saved to your account (version ${saved.revision})")
+                session.keptInAccount(generation, snapshot, saved, "Saved to your account (version ${saved.revision})")
             } catch (conflict: ProjectConflict) {
-                keepBoth(snapshot, document, conflict)
+                keepBoth(generation, snapshot, document, conflict)
             } catch (problem: AccountException) {
-                notice = problem.message
-                session.state.message = problem.message
+                if (generation == session.state.projectGeneration) {
+                    notice = problem.message
+                    session.state.message = problem.message
+                }
             } finally {
                 busy = false
             }
@@ -65,6 +68,7 @@ class CloudProjects(
     }
 
     private suspend fun keepBoth(
+        generation: Int,
         snapshot: dev.spawnkit.editing.Project,
         document: String,
         conflict: ProjectConflict,
@@ -72,13 +76,16 @@ class CloudProjects(
         try {
             val kept = accounts.createProject(document)
             val message = "${conflict.message} Your version was kept as a separate copy in your account."
-            session.keptInAccount(snapshot, kept, message)
-            notice = message
-            session.state.message = message
+            if (session.keptInAccount(generation, snapshot, kept, message)) {
+                notice = message
+                session.state.message = message
+            }
         } catch (problem: AccountException) {
             val message = "${conflict.message} Your version could not be kept as a copy: ${problem.message}"
-            notice = message
-            session.state.message = message
+            if (generation == session.state.projectGeneration) {
+                notice = message
+                session.state.message = message
+            }
         }
     }
 

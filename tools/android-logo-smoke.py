@@ -129,7 +129,7 @@ while time.time() < deadline and not (find("spawnkit-logo") or find("Picture")):
     time.sleep(1)
 assert find("spawnkit-logo") or find("Picture"), f"The logo was not imported: {nodes()}"
 capture("android-logo-edit.png")
-tap("▶ Play")
+tap("Play")
 time.sleep(1.5)
 shot = capture("android-logo-play.png")
 yellow = count(shot, (0xFF, 0xC1, 0x07))

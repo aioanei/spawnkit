@@ -49,6 +49,7 @@ class ProjectSession(
 
     /** What [ProjectAction.New] starts from: a preset, or `null` for a blank game. */
     private var newFrom: GamePreset? = null
+    private var openExampleLevel = false
 
     /** What to build on the new blank game, once it is open. */
     private var newRequest: BuildRequest? = null
@@ -66,6 +67,7 @@ class ProjectSession(
     /** The game from the account that [ProjectAction.OpenFromAccount] opens, already decoded. */
     private var fromAccount: Pair<Project, CloudProject>? = null
     val dirty: Boolean get() = state.project != saved
+    private val saveAdvice = if (files.picker == null) "save to your account to sync it" else "save a file to keep a portable copy"
 
     /** Called after a short idle period, on lifecycle stop and on disposal. Recovery is never silently overwritten. */
     fun autosave() {
@@ -73,9 +75,9 @@ class ProjectSession(
         try {
             journal.save(state.editor.saveSnapshot())
             autosaved = state.project
-            status = if (dirty) "Autosaved on this device · save a file to keep a portable copy" else "Autosaved on this device"
+            status = if (dirty) "Autosaved on this device · $saveAdvice" else "Autosaved on this device"
         } catch (_: Exception) {
-            status = "Autosave failed · save a project file to keep your work"
+            status = "Autosave failed · $saveAdvice"
         }
     }
 
@@ -90,7 +92,7 @@ class ProjectSession(
             if (found.fromPrevious) {
                 "Restored the previous valid draft; the damaged draft is kept"
             } else {
-                "Restored your draft · save a file to keep a portable copy"
+                "Restored your draft · $saveAdvice"
             }
         autosave()
     }
@@ -122,9 +124,13 @@ class ProjectSession(
      * as a fresh copy with no file, so Save asks where to keep it. Choosing a preset is a project-file action like New and
      * Open, outside the editing catalog (C10).
      */
-    fun startNew(preset: GamePreset?) {
+    fun startNew(
+        preset: GamePreset?,
+        openLevel: Boolean = false,
+    ) {
         choosing = false
         newFrom = preset
+        openExampleLevel = openLevel
         newRequest = null
         request(ProjectAction.New)
     }
@@ -137,6 +143,7 @@ class ProjectSession(
         if (request.prompt.isBlank()) return
         choosing = false
         newFrom = null
+        openExampleLevel = false
         newRequest = request
         request(ProjectAction.New)
     }
@@ -152,6 +159,7 @@ class ProjectSession(
     fun cancelNavigation() {
         pending = null
         newFrom = null
+        openExampleLevel = false
         newRequest = null
         fromAccount = null
     }
@@ -171,15 +179,18 @@ class ProjectSession(
         }
     }
 
-    /** [snapshot] is now kept in the account as [copy]: it counts as saved, like a project file. */
+    /** Records a completed account save if its workspace is still open. */
     fun keptInAccount(
+        generation: Int,
         snapshot: Project,
         copy: CloudProject,
         message: String,
-    ) {
+    ): Boolean {
+        if (generation != state.projectGeneration) return false
         cloud = copy
         if (state.project == snapshot) saved = snapshot
         status = message
+        return true
     }
 
     /** Forgets the kept copy, for example after it was deleted from the account. */
@@ -264,7 +275,9 @@ class ProjectSession(
         when (action) {
             ProjectAction.New -> {
                 val preset = newFrom
+                val openLevel = openExampleLevel
                 newFrom = null
+                openExampleLevel = false
                 val project =
                     try {
                         preset?.project() ?: Project.blank()
@@ -273,12 +286,13 @@ class ProjectSession(
                         return
                     }
                 state.loadProject(project)
+                if (openLevel) project.scenes.getOrNull(1)?.let { state.selectScene(it.id) }
                 saved = state.project
                 target = null
                 cloud = null
                 autosaved = null
                 autosave()
-                if (preset != null) status = "Started from ${preset.name} · save a file to keep your own copy"
+                if (preset != null) status = "Started from ${preset.name} · $saveAdvice"
                 buildRequest = newRequest.takeIf { preset == null }
                 newRequest = null
             }

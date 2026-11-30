@@ -111,7 +111,7 @@ tap("Move into…")
 tap("Play button", scroll=True)
 assert find("Inside Play button"), "The text was not moved into the Play button"
 capture("android-home-edit.png")
-tap("▶ Play")
+tap("Play")
 time.sleep(1.5)
 runs = green_runs(capture("android-home-play.png"))
 assert len(runs) == 4, f"Expected four buttons on the home screen, found {runs}"

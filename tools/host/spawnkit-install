@@ -1,36 +1,105 @@
 #!/bin/sh
-# Installs a SpawnKit server build into /opt/spawnkit and restarts the service; the previous build is kept in
-# /opt/spawnkit.old. "spawnkit-install --rollback" puts the previous build back. Run as root (sudo).
-# The archive is server/build/install/server as a .tar.gz, uploaded to /tmp/spawnkit-server.tar.gz.
+# Install a SpawnKit distribution ZIP from stdin, or roll back using --rollback.
+# Install this version as /usr/local/bin/spawnkit-install-v2. Run through sudo.
 set -eu
+umask 022
+
 wait_for_health() {
   for i in $(seq 1 30); do
-    if curl -fs http://127.0.0.1:8080/health >/dev/null; then echo "SpawnKit answers on /health"; return 0; fi
+    if curl --max-time 2 -fs http://127.0.0.1:8080/health >/dev/null; then
+      echo "SpawnKit answers on /health"
+      return 0
+    fi
     sleep 2
   done
-  echo "SpawnKit did not answer within a minute:" >&2
-  journalctl -u spawnkit -n 30 --no-pager >&2
+  echo "SpawnKit did not answer on /health. Check the service log on the host." >&2
   return 1
 }
-if [ "${1:-}" = "--rollback" ]; then
+
+case "$#:${1:-}" in
+  0:|1:--rollback) ;;
+  *) echo "Usage: spawnkit-install-v2 [--rollback]" >&2; exit 2 ;;
+esac
+
+exec 9>/opt/.spawnkit-install.lock
+flock -n 9 || { echo "Another SpawnKit install is running." >&2; exit 1; }
+
+if [ "$#" -eq 1 ]; then
   [ -d /opt/spawnkit.old ] || { echo "There is no previous build to go back to." >&2; exit 1; }
   rm -rf /opt/spawnkit.failed
   mv /opt/spawnkit /opt/spawnkit.failed
   mv /opt/spawnkit.old /opt/spawnkit
+  if systemctl restart spawnkit && wait_for_health; then exit 0; fi
+  mv /opt/spawnkit /opt/spawnkit.old
+  mv /opt/spawnkit.failed /opt/spawnkit
   systemctl restart spawnkit
-  wait_for_health
-  exit
+  exit 1
 fi
-archive=/tmp/spawnkit-server.tar.gz
-[ -f "$archive" ] && [ ! -L "$archive" ] || { echo "Upload the build to $archive first." >&2; exit 2; }
-rm -rf /opt/spawnkit.new
-mkdir -p /opt/spawnkit.new
-tar -C /opt/spawnkit.new --no-same-owner --no-same-permissions -xzf "$archive"
-rm -f "$archive"
-[ -d /opt/spawnkit.new/lib ] || { echo "That archive is not a SpawnKit server build." >&2; rm -rf /opt/spawnkit.new; exit 1; }
-chown -R root:root /opt/spawnkit.new
+
+stage="$(mktemp -d /opt/.spawnkit-stage.XXXXXXXX)"
+trap 'rm -rf -- "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+# Bound the compressed upload, keep it private and never reopen an uploader-owned path.
+timeout 180 head -c 268435457 > "$stage/server.zip"
+[ "$(wc -c < "$stage/server.zip")" -le 268435456 ] || { echo "The distribution is too large." >&2; exit 2; }
+
+python3 -I - "$stage" <<'PY_INSTALL'
+from pathlib import Path
+import re
+import resource
+import shutil
+import sys
+import zipfile
+
+stage = Path(sys.argv[1])
+launchers = {"bin/server", "bin/server.bat"}
+directories = {"bin/", "lib/"}
+jar = re.compile(r"lib/[A-Za-z0-9_.+-]+[.]jar")
+limit = 256 * 1024 * 1024
+resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+
+try:
+    with zipfile.ZipFile(stage / "server.zip") as archive:
+        entries = archive.infolist()
+        names = {entry.filename for entry in entries}
+        if (
+            not 1 <= len(entries) <= 2048
+            or len(entries) != len(names)
+            or not launchers <= names
+            or not any(jar.fullmatch(name) for name in names)
+            or sum(entry.file_size for entry in entries) > limit
+            or any(
+                name not in launchers and name not in directories and not jar.fullmatch(name)
+                for name in names
+            )
+        ):
+            raise ValueError("Unexpected entries in the server distribution")
+
+        release = stage / "release"
+        (release / "bin").mkdir(parents=True)
+        (release / "lib").mkdir()
+        for entry in entries:
+            if entry.filename in directories:
+                continue
+            # Write regular files with local permissions. ZIP paths and attributes never control extraction.
+            target = release / entry.filename
+            with archive.open(entry) as source, target.open("xb") as output:
+                shutil.copyfileobj(source, output)
+            if entry.filename == "bin/server":
+                target.chmod(0o755)
+except (OSError, ValueError, RuntimeError, zipfile.BadZipFile):
+    sys.exit("Invalid SpawnKit server distribution.")
+PY_INSTALL
+
+# Save the last good build. If this one fails, immediately restore it.
 rm -rf /opt/spawnkit.old
 [ ! -d /opt/spawnkit ] || mv /opt/spawnkit /opt/spawnkit.old
-mv /opt/spawnkit.new /opt/spawnkit
-systemctl restart spawnkit
-wait_for_health
+mv "$stage/release" /opt/spawnkit
+if systemctl restart spawnkit && wait_for_health; then exit 0; fi
+if [ -d /opt/spawnkit.old ]; then
+  rm -rf /opt/spawnkit.failed
+  mv /opt/spawnkit /opt/spawnkit.failed
+  mv /opt/spawnkit.old /opt/spawnkit
+  systemctl restart spawnkit
+fi
+exit 1

@@ -26,6 +26,9 @@ internal class Passwords(
         return "\$$SCHEME\$i=$iterations\$${b64.encodeToString(salt)}\$${b64.encodeToString(hash)}"
     }
 
+    /** Whether [encoded] uses the password scheme this build can verify. */
+    fun supports(encoded: String): Boolean = encoded.startsWith("\$$SCHEME\$")
+
     /** Whether [password] matches [encoded]; malformed hashes never match. */
     fun verify(
         password: String,

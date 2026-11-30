@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpawnKit player, phone (C19 mockup)</title><link rel="stylesheet" href="kit.css">
+<style>
+  body { display: flex; flex-direction: column; width: 412px; height: 915px; }
+  .stage { flex: 1; }
+  .game { width: 396px; height: 520px; }
+  .ad { margin: 10px; padding: 10px 14px; background: var(--sheet); border: 1.5px dashed var(--ink-2); font-size: 14px; color: var(--ink-2); }
+  .ad b { color: var(--ink); font-family: var(--display); }
+  .hint { color: #cfe3da; font-size: 14px; text-align: center; padding: 0 14px 10px; }
+</style></head>
+<body class="mat">
+  <div class="bar">
+    <div class="name">Star Portal</div>
+    <div class="spacer"></div>
+    <button class="btn stop"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>Stop</button>
+  </div>
+  <div class="ad"><b>Test ad.</b> It earns nothing and is shown only to try ad spots.</div>
+  <div class="stage">
+    <div class="game">
+      <div class="t" style="left:16px;top:16px;color:#ffd54f">Stars: 2</div>
+      <div class="t" style="right:16px;top:16px;color:#4fc3f7">Shield: 1</div>
+      <div class="dot star" style="left:250px;top:150px"></div>
+      <div class="dot star" style="left:320px;top:330px"></div>
+      <div class="dot" style="left:180px;top:240px;width:40px;height:40px;background:#8d6e63"></div>
+      <div class="dot" style="left:300px;top:60px;width:30px;height:30px;background:#8d6e63"></div>
+      <div class="rocket" style="left:90px;top:300px"></div>
+      <div class="dot portal" style="left:340px;top:200px"></div>
+    </div>
+  </div>
+  <div class="controls">
+    <div style="display:flex;gap:10px">
+      <div class="ctl"><svg viewBox="0 0 24 24"><path d="M16 4v16L4 12z"/></svg></div>
+      <div class="ctl"><svg viewBox="0 0 24 24"><path d="M8 4v16l12-8z"/></svg></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:flex-end">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="ctl"><svg viewBox="0 0 24 24"><path d="M4 16h16L12 4z"/></svg></div>
+        <div class="ctl"><svg viewBox="0 0 24 24"><path d="M4 8h16l-8 12z"/></svg></div>
+      </div>
+      <div class="ctl jump"><svg viewBox="0 0 24 24"><path d="M5 4h14v2.5H5zM12 8l6 7h-4v5h-4v-5H6z"/></svg></div>
+    </div>
+  </div>
+  <div class="hint">Playing. Stop returns to editing; changes made while playing are not kept.</div>
+</body></html>

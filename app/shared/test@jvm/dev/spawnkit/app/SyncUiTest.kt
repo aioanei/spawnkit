@@ -11,6 +11,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import dev.spawnkit.app.account.AccountState
 import dev.spawnkit.app.account.FakeAccountService
@@ -104,5 +106,36 @@ class SyncUiTest {
             tap("project-save-account")
             onNodeWithTag("account-screen").assertIsDisplayed()
             assertEquals(emptyList(), server.kept)
+        }
+
+    @Test
+    fun aGuestKeepsSceneEditsWhileSigningInAndCanSaveThem() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+            val session = open(signedIn = false)
+            tap("add:Player")
+            val edited = session.state.project
+            tap("project-menu")
+            tap("project-save-account")
+            onNodeWithText("Sign in to save this game", substring = true).assertIsDisplayed()
+
+            onNodeWithTag("account-address").performTextReplacement("https://arcade.example.org")
+            onNodeWithTag("account-email").performTextReplacement("ada@example.com")
+            onNodeWithTag("account-password").performTextReplacement("correct horse")
+            tap("account-sign-in")
+            assertEquals(edited, session.state.project)
+            assertEquals(emptyList(), server.kept)
+
+            onNodeWithTag("account-continue").performScrollTo().performClick()
+            waitForIdle()
+            assertEquals(edited, session.state.project)
+            assertEquals(
+                listOf("Player"),
+                ProjectCodec
+                    .decode(server.kept.single().second)
+                    .scenes
+                    .single()
+                    .objects
+                    .map { it.name },
+            )
         }
 }

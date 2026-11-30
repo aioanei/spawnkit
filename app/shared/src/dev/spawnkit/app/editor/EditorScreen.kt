@@ -63,6 +63,7 @@ import dev.spawnkit.ai.AccountClient
 import dev.spawnkit.ai.AccountService
 import dev.spawnkit.ai.AgentModel
 import dev.spawnkit.ai.KoogModel
+import dev.spawnkit.app.account.AccountIntent
 import dev.spawnkit.app.account.AccountScreen
 import dev.spawnkit.app.account.AccountState
 import dev.spawnkit.app.account.sharedHttpClient
@@ -75,6 +76,7 @@ import dev.spawnkit.app.persistence.AccountProjectsDialog
 import dev.spawnkit.app.persistence.CloudProjects
 import dev.spawnkit.app.persistence.LocalCloudProjects
 import dev.spawnkit.app.persistence.NewGameAi
+import dev.spawnkit.app.persistence.ProjectAction
 import dev.spawnkit.app.persistence.ProjectDialogs
 import dev.spawnkit.app.persistence.ProjectMenu
 import dev.spawnkit.app.persistence.ProjectSession
@@ -83,6 +85,7 @@ import dev.spawnkit.app.release.ReleasePlatform
 import dev.spawnkit.app.release.rememberReleasePlatform
 import dev.spawnkit.editing.ImageAsset
 import dev.spawnkit.editing.ObjectDoc
+import dev.spawnkit.presets.GamePresets
 
 /** Tabs of the expanded layout's right panel; the assistant comes first (C13b). */
 private enum class SidePanel { Assistant, Properties, Rules }
@@ -91,7 +94,7 @@ private enum class SidePanel { Assistant, Properties, Rules }
 private val CompactTabs = listOf("AI", "Add", "Scene", "Object", "Rules")
 
 /** Below this width the builder uses the compact (phone) layout. */
-private val CompactWidth = 720.dp
+private val CompactWidth = 880.dp
 
 /** The SpawnKit builder. One composable, two layouts: compact for phones and expanded for tablets and desktops. */
 @Composable
@@ -103,16 +106,39 @@ fun EditorScreen(
     secrets: SecretStore = rememberSecretStore(),
     liveModel: (String) -> AgentModel = { KoogModel.anthropic(it) },
     accountService: (String) -> AccountService = { AccountClient(it, sharedHttpClient) },
+    launch: String = "",
+    initialTemplate: String? = null,
+    initialAccount: AccountIntent? = null,
+    browser: Boolean = false,
+    defaultServer: String = "",
 ) {
     var releasing by remember { mutableStateOf(false) }
-    var accountOpen by remember { mutableStateOf(false) }
+    var accountIntent by remember { mutableStateOf(initialAccount) }
     val scope = rememberCoroutineScope()
-    val accounts = remember(secrets) { AccountState(secrets, scope, accountService) }
+    val accounts = remember(secrets) { AccountState(secrets, scope, accountService, defaultServer = defaultServer) }
     LaunchedEffect(accounts) { accounts.start() }
     val assistant =
         remember(state, secrets) { AssistantState(state, secrets, scope, liveModel, accounts::hostedChoice, accounts::photoForge) }
-    val openAccount = { accountOpen = true }
+    val openAccount: (AccountIntent) -> Unit = { accountIntent = it }
+    val signInForAi: (() -> Unit)? = if (browser && !accounts.signedIn) ({ openAccount(AccountIntent.Generate) }) else null
     val cloud = remember(accounts, projectSession) { projectSession?.let { CloudProjects(accounts, it, scope) } }
+    val openRelease = {
+        if (browser && !accounts.signedIn) accountIntent = AccountIntent.Release else releasing = true
+    }
+    val ready = projectSession?.recovery == null
+    LaunchedEffect(ready, projectSession) {
+        if (!ready || projectSession == null) return@LaunchedEffect
+        val preset = GamePresets.all.firstOrNull { it.id == initialTemplate }
+        when {
+            preset != null -> projectSession.startNew(preset, openLevel = true)
+
+            initialTemplate != null ||
+                launch == "templates" ||
+                launch == "ai" -> projectSession.chooseNew()
+
+            launch == "open" -> projectSession.request(ProjectAction.Open)
+        }
+    }
     // Bumped to bring the assistant forward, for example when New game hands it a description (C13b).
     var assistantFocus by remember { mutableIntStateOf(0) }
     val buildRequest = projectSession?.buildRequest
@@ -129,16 +155,48 @@ fun EditorScreen(
     CompositionLocalProvider(LocalAccounts provides accounts, LocalCloudProjects provides cloud) {
         BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
             if (maxWidth < CompactWidth) {
-                CompactLayout(state, projectSession, assistant, assistantFocus, openAccount) { releasing = true }
+                CompactLayout(
+                    state,
+                    projectSession,
+                    assistant,
+                    assistantFocus,
+                    openAccount,
+                    openRelease,
+                    signInForAi,
+                    assets = launch == "assets",
+                    startWithTools = initialTemplate == null,
+                )
             } else {
-                ExpandedLayout(state, projectSession, assistant, assistantFocus, openAccount) { releasing = true }
+                ExpandedLayout(state, projectSession, assistant, assistantFocus, openAccount, openRelease, signInForAi)
             }
         }
     }
-    if (projectSession != null) ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = openAccount))
+    if (projectSession != null) {
+        ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = { openAccount(AccountIntent.Generate) }))
+    }
     cloud?.let { AccountProjectsDialog(it) }
     if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
-    if (accountOpen) AccountScreen(accounts, secrets.where) { accountOpen = false }
+    accountIntent?.let { intent ->
+        val next: (() -> Unit)? =
+            when (intent) {
+                AccountIntent.SaveProject -> cloud?.let { { it.save() } }
+                AccountIntent.OpenProject -> cloud?.let { { it.choose() } }
+                AccountIntent.Release -> ({ releasing = true })
+                else -> null
+            }
+        AccountScreen(
+            accounts,
+            if (secrets.persistent) secrets.where else "memory until you close Studio",
+            intent,
+            onContinue =
+                next?.let { action ->
+                    {
+                        accountIntent = null
+                        action()
+                    }
+                },
+        ) { accountIntent = null }
+    }
 }
 
 @Composable
@@ -147,26 +205,36 @@ private fun ExpandedLayout(
     session: ProjectSession?,
     assistant: AssistantState,
     assistantFocus: Int,
-    onAccount: () -> Unit,
+    onAccount: (AccountIntent) -> Unit,
     onRelease: () -> Unit,
+    signInForAi: (() -> Unit)?,
 ) {
+    var scenePanelOpen by remember { mutableStateOf(true) }
     Column(Modifier.fillMaxSize()) {
         Toolbar(state, compact = false, session, onAccount, onRelease)
         Row(Modifier.weight(1f)) {
-            Panel(Modifier.width(260.dp).fillMaxHeight()) {
-                Column {
-                    SectionTitle("Add objects")
-                    Palette(state, Modifier.weight(0.5f))
-                    Column(Modifier.weight(0.5f)) {
-                        SectionTitle("Scenes")
-                        SceneList(state)
-                        SectionTitle("In this scene")
-                        Hierarchy(state, Modifier.weight(1f))
+            if (scenePanelOpen) {
+                Panel(Modifier.width(260.dp).fillMaxHeight()) {
+                    BoxWithConstraints {
+                        val listHeight = (maxHeight * 0.34f).coerceAtMost(280.dp)
+                        Column {
+                            TextButton({ scenePanelOpen = false }, Modifier.heightIn(min = 48.dp)) { Text("Hide scene tools") }
+                            SectionTitle("Add objects")
+                            Palette(state, Modifier.weight(0.5f))
+                            Column(Modifier.weight(0.5f)) {
+                                SectionTitle("Scenes")
+                                SceneList(state, Modifier.heightIn(max = listHeight).verticalScroll(rememberScrollState()))
+                                SectionTitle("In this scene")
+                                Hierarchy(state, Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
+            } else {
+                TextButton({ scenePanelOpen = true }, Modifier.heightIn(min = 48.dp)) { Text("Scene tools") }
             }
             Viewport(state, Modifier.weight(1f).fillMaxHeight())
-            Panel(Modifier.width(360.dp).fillMaxHeight()) {
+            Panel(Modifier.width(312.dp).fillMaxHeight()) {
                 var panel by remember { mutableStateOf(SidePanel.Assistant) }
                 // Selecting an object opens its properties, so manual editing works as before (C13b).
                 LaunchedEffect(state.selection) { if (state.selection != null) panel = SidePanel.Properties }
@@ -189,7 +257,7 @@ private fun ExpandedLayout(
                     when (panel) {
                         SidePanel.Properties -> Inspector(state, Modifier.weight(1f), onAskAi = askAi)
                         SidePanel.Rules -> RulesPanel(state, Modifier.weight(1f), onAskAi = askAi)
-                        SidePanel.Assistant -> AssistantPanel(assistant, Modifier.weight(1f))
+                        SidePanel.Assistant -> AssistantPanel(assistant, Modifier.weight(1f), signInForAi)
                     }
                 }
             }
@@ -204,11 +272,14 @@ private fun CompactLayout(
     session: ProjectSession?,
     assistant: AssistantState,
     assistantFocus: Int,
-    onAccount: () -> Unit,
+    onAccount: (AccountIntent) -> Unit,
     onRelease: () -> Unit,
+    signInForAi: (() -> Unit)?,
+    assets: Boolean,
+    startWithTools: Boolean,
 ) {
-    var tab by remember { mutableIntStateOf(0) }
-    var expanded by remember { mutableStateOf(true) }
+    var tab by remember { mutableIntStateOf(if (assets) 1 else 0) }
+    var expanded by remember { mutableStateOf(startWithTools) }
     LaunchedEffect(assistantFocus) {
         if (assistantFocus == 0) return@LaunchedEffect
         tab = 0
@@ -219,60 +290,65 @@ private fun CompactLayout(
         tab = 0
         expanded = true
     }
-    Column(Modifier.fillMaxSize()) {
-        Toolbar(state, compact = true, session, onAccount, onRelease)
-        Viewport(state, Modifier.weight(1f).fillMaxWidth(), touchControls = true)
-        StatusBar(state, session)
-        if (state.play == null) {
-            Panel(Modifier.fillMaxWidth()) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TabRow(tab, Modifier.weight(1f)) {
-                            CompactTabs.forEachIndexed { index, title ->
-                                Tab(
-                                    tab == index,
-                                    {
-                                        tab = index
-                                        expanded = true
-                                    },
-                                    Modifier.testTag("tab:$title"),
-                                ) {
-                                    Text(title, Modifier.padding(horizontal = 4.dp, vertical = 12.dp), maxLines = 1, softWrap = false)
-                                }
-                            }
-                        }
-                        TextButton(
-                            { expanded = !expanded },
-                            Modifier.size(48.dp).testTag("panel-toggle"),
-                            contentPadding = PaddingValues(0.dp),
-                        ) { Text(if (expanded) "▾" else "▴") }
-                    }
-                    if (expanded) {
-                        // The conversation needs more room than the other tabs (C13b).
-                        Box(Modifier.height(if (tab == 0) 360.dp else 280.dp).fillMaxWidth()) {
-                            when (tab) {
-                                0 -> {
-                                    AssistantPanel(assistant, Modifier.fillMaxSize())
-                                }
-
-                                1 -> {
-                                    Palette(state)
-                                }
-
-                                2 -> {
-                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                        SceneList(state)
-                                        SectionTitle("In this scene")
-                                        Hierarchy(state, Modifier.heightIn(max = 400.dp))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val panelHeight = (maxHeight * 0.40f).coerceAtMost(if (tab == 0) 360.dp else 280.dp)
+        Column(Modifier.fillMaxSize()) {
+            Toolbar(state, compact = true, session, onAccount, onRelease)
+            Viewport(state, Modifier.weight(1f).fillMaxWidth(), touchControls = true)
+            StatusBar(state, session)
+            if (state.play == null) {
+                Panel(Modifier.fillMaxWidth()) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TabRow(tab, Modifier.weight(1f)) {
+                                CompactTabs.forEachIndexed { index, title ->
+                                    Tab(
+                                        tab == index,
+                                        {
+                                            tab = index
+                                            expanded = true
+                                        },
+                                        Modifier.testTag("tab:$title"),
+                                    ) {
+                                        Text(title, Modifier.padding(horizontal = 4.dp, vertical = 12.dp), maxLines = 1, softWrap = false)
                                     }
                                 }
+                            }
+                            TextButton(
+                                { expanded = !expanded },
+                                Modifier.size(48.dp).testTag("panel-toggle").semantics {
+                                    contentDescription = if (expanded) "Collapse tools" else "Expand tools"
+                                },
+                                contentPadding = PaddingValues(0.dp),
+                            ) { StudioIcon(if (expanded) ToolIcon.Down else ToolIcon.Up) }
+                        }
+                        if (expanded) {
+                            // The conversation needs more room than the other tabs (C13b).
+                            Box(Modifier.height(panelHeight).fillMaxWidth()) {
+                                when (tab) {
+                                    0 -> {
+                                        AssistantPanel(assistant, Modifier.fillMaxSize(), signInForAi)
+                                    }
 
-                                3 -> {
-                                    Inspector(state, Modifier.fillMaxSize(), onAskAi = askAi)
-                                }
+                                    1 -> {
+                                        Palette(state)
+                                    }
 
-                                else -> {
-                                    RulesPanel(state, Modifier.fillMaxSize(), onAskAi = askAi)
+                                    2 -> {
+                                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                            SceneList(state)
+                                            SectionTitle("In this scene")
+                                            Hierarchy(state, Modifier.heightIn(max = 400.dp))
+                                        }
+                                    }
+
+                                    3 -> {
+                                        Inspector(state, Modifier.fillMaxSize(), onAskAi = askAi)
+                                    }
+
+                                    else -> {
+                                        RulesPanel(state, Modifier.fillMaxSize(), onAskAi = askAi)
+                                    }
                                 }
                             }
                         }
@@ -288,7 +364,7 @@ private fun Toolbar(
     state: EditorState,
     compact: Boolean,
     session: ProjectSession?,
-    onAccount: () -> Unit,
+    onAccount: (AccountIntent) -> Unit,
     onRelease: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
@@ -302,9 +378,9 @@ private fun Toolbar(
                 if (compact && session != null) {
                     ""
                 } else if (compact) {
-                    "SpawnKit"
+                    "Studio"
                 } else {
-                    "SpawnKit — ${state.project.name}"
+                    "Studio · ${state.project.name}"
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
@@ -315,29 +391,45 @@ private fun Toolbar(
             val editing = state.play == null
             // Undo/redo availability lives in the editor, so subscribe to every revision explicitly.
             state.revision
-            ToolButton("↶", "Undo", enabled = editing && state.editor.undoLabel != null, tag = "undo", compact = compact) { state.undo() }
-            ToolButton("↷", "Redo", enabled = editing && state.editor.redoLabel != null, tag = "redo", compact = compact) { state.redo() }
+            ToolButton(ToolIcon.Undo, "Undo", enabled = editing && state.editor.undoLabel != null, tag = "undo") { state.undo() }
+            ToolButton(ToolIcon.Redo, "Redo", enabled = editing && state.editor.redoLabel != null, tag = "redo") { state.redo() }
             if (compact && session != null) {
                 CompactObjectMenu(state)
             } else {
-                ToolButton("⧉", "Duplicate", enabled = editing && state.selection != null, tag = "duplicate", compact = compact) {
+                ToolButton(ToolIcon.Copy, "Duplicate", enabled = editing && state.selection != null, tag = "duplicate") {
                     state.duplicateSelection()
                 }
-                ToolButton("🗑", "Delete", enabled = editing && state.selection != null, tag = "delete", compact = compact) {
+                ToolButton(ToolIcon.Delete, "Delete", enabled = editing && state.selection != null, tag = "delete") {
                     state.deleteSelection()
                 }
             }
             if (editing) {
-                Button({
-                    state.startPlay()
-                }, Modifier.testTag("play"), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)) {
-                    Text("▶ Play", maxLines = 1, softWrap = false)
+                Button(
+                    {
+                        state.startPlay()
+                    },
+                    Modifier
+                        .heightIn(
+                            min = 48.dp,
+                        ).testTag("play"),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
+                ) {
+                    StudioIcon(ToolIcon.Play)
+                    Text("Play", maxLines = 1, softWrap = false)
                 }
             } else {
-                Button({
-                    state.stopPlay()
-                }, Modifier.testTag("stop"), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                    Text("■ Stop", maxLines = 1, softWrap = false)
+                Button(
+                    {
+                        state.stopPlay()
+                    },
+                    Modifier
+                        .heightIn(
+                            min = 48.dp,
+                        ).testTag("stop"),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) {
+                    StudioIcon(ToolIcon.Stop)
+                    Text("Stop", maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -346,26 +438,23 @@ private fun Toolbar(
 
 @Composable
 private fun ToolButton(
-    symbol: String,
+    icon: ToolIcon,
     description: String,
     enabled: Boolean,
     tag: String,
-    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
-    // Compact symbols on screen; screen readers announce the full description.
     TextButton(
         onClick,
         enabled = enabled,
         modifier =
             Modifier
-                .then(
-                    if (compact) Modifier.size(48.dp) else Modifier,
-                ).testTag(tag)
+                .size(48.dp)
+                .testTag(tag)
                 .semantics { contentDescription = description },
-        contentPadding = if (compact) PaddingValues(0.dp) else ButtonDefaults.TextButtonContentPadding,
+        contentPadding = PaddingValues(0.dp),
     ) {
-        Text(symbol, style = MaterialTheme.typography.titleLarge)
+        StudioIcon(icon)
     }
 }
 
@@ -373,7 +462,7 @@ private fun ToolButton(
 private fun CompactObjectMenu(state: EditorState) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        ToolButton("⋯", "Object actions", enabled = state.play == null, tag = "object-menu", compact = true) { expanded = true }
+        ToolButton(ToolIcon.More, "Object actions", enabled = state.play == null, tag = "object-menu") { expanded = true }
         DropdownMenu(expanded, { expanded = false }) {
             DropdownMenuItem(
                 text = { Text("Duplicate object") },
@@ -407,10 +496,7 @@ private fun Palette(
     var renaming by remember { mutableStateOf<ImageAsset?>(null) }
     val accounts = LocalAccounts.current
     var forging by remember { mutableStateOf(false) }
-    Column(
-        modifier.verticalScroll(rememberScrollState()).padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KitShelf(state, enabled = editing)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (preset in DefaultPresets) {

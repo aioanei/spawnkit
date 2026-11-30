@@ -13,7 +13,10 @@ implemented slice is described below.
 > Contest is a showcase opportunity rather than an architectural constraint.
 > This README will grow a "try it in 2 minutes" section as features land.
 
-The creator app now opens a [responsive builder](docs/builder.md): add and move objects, edit generated properties,
+The public web app opens the [noslopify landing page](docs/web-studio.md). Try a game, edit a template, or open
+Studio as a guest. Android and iOS open the creator directly.
+
+In the [responsive builder](docs/builder.md), add and move objects, edit generated properties,
 assemble visual When / If / Do rules, and play with keyboard or touch input. Android and desktop provide
 [project files, autosave and recovery](docs/project-persistence.md). General runtime, program, graphics and gameplay
 modules power this builder. The legacy three-level Platformer Adventure and deterministic renderer remain a tested

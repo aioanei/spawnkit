@@ -61,9 +61,10 @@ class AccountState(
         address: String,
         token: String,
     ) -> AgentModel = { address, token -> HostedModel(address, token, sharedHttpClient) },
+    defaultServer: String = "",
 ) {
     /** The server address being typed or used. */
-    var address by mutableStateOf(secrets.read(SERVER_NAME).orEmpty())
+    var address by mutableStateOf(secrets.read(SERVER_NAME) ?: defaultServer)
 
     /** What the server offers, once checked. */
     var status by mutableStateOf<ServerStatus?>(null)

@@ -6,6 +6,7 @@ import dev.spawnkit.data.Sessions
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -103,6 +104,26 @@ class AccountsTest {
         accounts.signOut(token)
 
         assertNull(accounts.account(token))
+    }
+
+    @Test
+    fun aLegacyAccountKeepsItsIdentityAndCanResetItsPassword() {
+        val original = signedUp()
+        db.tx {
+            Identities.update({ Identities.account eq original.account.id }) {
+                it[passwordHash] = "\$argon2id\$legacy"
+            }
+        }
+
+        val refused = accounts.signIn("ada@example.com", "correct horse", "10.0.0.1")
+        assertEquals(accounts.signIn("nobody@example.com", "correct horse", "10.0.0.2"), refused)
+        assertNotNull(accounts.account(original.token))
+
+        accounts.requestReset("ada@example.com")
+        val reset = assertIs<AuthResult.SignedIn>(accounts.reset("ada@example.com", mail.lastCode("ada@example.com"), "brand new pass"))
+        assertEquals(original.account, reset.account)
+        assertNull(accounts.account(original.token))
+        assertIs<AuthResult.SignedIn>(accounts.signIn("ada@example.com", "brand new pass", "10.0.0.1"))
     }
 
     @Test
