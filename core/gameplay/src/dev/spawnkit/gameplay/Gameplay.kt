@@ -17,9 +17,11 @@ import dev.spawnkit.program.TextType
 import dev.spawnkit.program.TextValue
 import dev.spawnkit.runtime.AuthoringInfo
 import dev.spawnkit.runtime.CheckpointSystem
+import dev.spawnkit.runtime.ChoiceOption
 import dev.spawnkit.runtime.ComponentDescriptor
 import dev.spawnkit.runtime.ComponentType
 import dev.spawnkit.runtime.EntityHandle
+import dev.spawnkit.runtime.InputAction
 import dev.spawnkit.runtime.InputView
 import dev.spawnkit.runtime.ResourceType
 import dev.spawnkit.runtime.RuntimeBuilder
@@ -94,11 +96,15 @@ public data class Bounds(
  * bounds are the object's shape (or sprite, or text) box, moved and scaled by the object and its parents. Rotation
  * does not turn the box.
  */
-public class Gameplay(
+public class Gameplay internal constructor(
     builder: RuntimeBuilder,
     private val graphics: Graphics2D,
     seed: Long,
+    actions: Map<String, InputAction>,
 ) {
+    /** Installs gameplay in a runtime without the standard movement actions. */
+    public constructor(builder: RuntimeBuilder, graphics: Graphics2D, seed: Long) : this(builder, graphics, seed, emptyMap())
+
     /** Tags. */
     public val tag: ComponentType<Tag> =
         builder.component("gameplay:tag", AuthoringInfo("Tag", "A group name rules can look for", "Gameplay"), TagCodec)
@@ -246,6 +252,14 @@ public class Gameplay(
                 { it.maxFall },
                 { b, v -> b.copy(maxFall = v) },
             )
+            property(
+                "friction",
+                ValueKind.Decimal(0.0, MAX_SPEED),
+                AuthoringInfo("Friction", "Slows an undriven body by this much per second on the ground or with zero gravity."),
+                0.0,
+                { it.friction },
+                { b, v -> b.copy(friction = v) },
+            )
         }
 
     /** Solid objects. */
@@ -267,6 +281,22 @@ public class Gameplay(
                 true,
                 { it.enabled },
                 { s, v -> s.copy(enabled = v) },
+            )
+            property(
+                "oneWay",
+                ValueKind.YesNo,
+                AuthoringInfo("Only from above", "A body can pass through this platform from below and land on its top."),
+                false,
+                { it.oneWay },
+                { s, v -> s.copy(oneWay = v) },
+            )
+            property(
+                "pushable",
+                ValueKind.YesNo,
+                AuthoringInfo("Can be pushed", "Bodies can push this solid until another solid blocks it."),
+                false,
+                { it.pushable },
+                { s, v -> s.copy(pushable = v) },
             )
         }
 
@@ -311,20 +341,227 @@ public class Gameplay(
             )
         }
 
+    /** Player-controlled movement. */
+    public val controls: ComponentType<Controls> =
+        builder.component(
+            "gameplay:controls",
+            AuthoringInfo("Controls", "Moves with the arrows or on-screen controls. Add a Body to collide with solids.", "Movement"),
+            ControlsCodec,
+            hashWhenEmpty = false,
+        )
+
+    /** Descriptor of [controls]. */
+    public val controlsDescriptor: ComponentDescriptor<Controls> =
+        builder.describe(controls) {
+            create { Controls() }
+            property(
+                "style",
+                ValueKind.Choice(
+                    listOf(
+                        ChoiceOption("side", "Side view: walk and jump"),
+                        ChoiceOption("four", "Top-down, 4 directions"),
+                        ChoiceOption("eight", "Top-down, 8 directions"),
+                        ChoiceOption("isometric", "Isometric: up moves up the screen"),
+                    ),
+                ),
+                AuthoringInfo("Movement style", "For top-down or isometric movement, give its Body zero gravity."),
+                "side",
+                { it.style },
+                { c, v -> c.copy(style = v) },
+            )
+            property(
+                "speed",
+                ValueKind.Decimal(0.0, MAX_SPEED),
+                AuthoringInfo("Move speed", "How far the object moves per second while you hold a direction."),
+                5.0,
+                { it.speed },
+                { c, v -> c.copy(speed = v) },
+            )
+            property(
+                "acceleration",
+                ValueKind.Decimal(0.0, MAX_SPEED),
+                AuthoringInfo("Acceleration", "How quickly speed builds up and slows down. Use 0 for an immediate response."),
+                0.0,
+                { it.acceleration },
+                { c, v -> c.copy(acceleration = v) },
+            )
+            property(
+                "jump",
+                ValueKind.Decimal(0.0, MAX_SPEED),
+                AuthoringInfo("Jump speed", "Upward speed when a side-view Body jumps."),
+                15.0,
+                { it.jump },
+                { c, v -> c.copy(jump = v) },
+            )
+            property(
+                "wallJump",
+                ValueKind.YesNo,
+                AuthoringInfo("Wall jump", "Lets a side-view Body jump away from a wall it is pressing against."),
+                false,
+                { it.wallJump },
+                { c, v -> c.copy(wallJump = v) },
+            )
+        }
+
+    /** Ladders for side-view controls. */
+    public val climbable: ComponentType<Climbable> =
+        builder.component(
+            "gameplay:climbable",
+            AuthoringInfo("Climbable", "Lets a side-view Body with Controls climb with Up and Down", "Movement"),
+            ClimbableCodec,
+            hashWhenEmpty = false,
+        )
+
+    /** Descriptor of [climbable]. */
+    public val climbableDescriptor: ComponentDescriptor<Climbable> =
+        builder.describe(climbable) {
+            create { Climbable() }
+            property(
+                "enabled",
+                ValueKind.YesNo,
+                AuthoringInfo("Climbable", "When on, the object works as a ladder."),
+                true,
+                { it.enabled },
+                { c, v -> c.copy(enabled = v) },
+            )
+        }
+
+    /** Autonomous movement. */
+    public val mover: ComponentType<Mover> =
+        builder.component(
+            "gameplay:mover",
+            AuthoringInfo("Mover", "Moves by itself: patrol, chase, flee or wander", "Movement"),
+            MoverCodec,
+            hashWhenEmpty = false,
+        )
+
+    /** Descriptor of [mover]. */
+    public val moverDescriptor: ComponentDescriptor<Mover> =
+        builder.describe(mover) {
+            create { Mover() }
+            property(
+                "pattern",
+                ValueKind.Choice(
+                    listOf(
+                        ChoiceOption("patrol", "Patrol"),
+                        ChoiceOption("chase", "Chase"),
+                        ChoiceOption("flee", "Flee"),
+                        ChoiceOption("wander", "Wander"),
+                    ),
+                ),
+                AuthoringInfo("Pattern", "Patrols between points, chases or flees a tagged object, or wanders."),
+                "patrol",
+                { it.pattern },
+                { m, v -> m.copy(pattern = v) },
+            )
+            property(
+                "speed",
+                ValueKind.Decimal(0.0, MAX_SPEED),
+                AuthoringInfo("Move speed", "World units travelled per second."),
+                2.0,
+                { it.speed },
+                { m, v -> m.copy(speed = v) },
+            )
+            property(
+                "distance",
+                ValueKind.Decimal(0.0, MAX_SPEED),
+                AuthoringInfo("Patrol distance", "How far a patrol can go from its starting point."),
+                3.0,
+                { it.distance },
+                { m, v -> m.copy(distance = v) },
+            )
+            property(
+                "axis",
+                ValueKind.Choice(listOf(ChoiceOption("across", "Across"), ChoiceOption("updown", "Up and down"))),
+                AuthoringInfo("Patrol direction", "A body with gravity always patrols across."),
+                "across",
+                { it.axis },
+                { m, v -> m.copy(axis = v) },
+            )
+            property(
+                "target",
+                ValueKind.Text(maxLength = 100),
+                AuthoringInfo("Target tag", "Chase or flee the first object with this tag."),
+                "player",
+                { it.target },
+                { m, v -> m.copy(target = v) },
+            )
+            property(
+                "range",
+                ValueKind.Decimal(0.0, MAX_SPEED),
+                AuthoringInfo("Range", "How close the target must be for chase or flee to start."),
+                6.0,
+                { it.range },
+                { m, v -> m.copy(range = v) },
+            )
+            property(
+                "every",
+                ValueKind.Decimal(0.1, 60.0),
+                AuthoringInfo("Choose direction every", "How many seconds a wanderer keeps each direction."),
+                2.0,
+                { it.every },
+                { m, v -> m.copy(every = v) },
+            )
+            property(
+                "turnAtEdges",
+                ValueKind.YesNo,
+                AuthoringInfo("Turn at ledges", "A patrol with gravity turns around when the ground runs out."),
+                true,
+                { it.turnAtEdges },
+                { m, v -> m.copy(turnAtEdges = v) },
+            )
+        }
+
+    /** Movement-driven sprite animation. */
+    public val animate: ComponentType<Animate> =
+        builder.component(
+            "gameplay:animate",
+            AuthoringInfo("Animate", "Animates a sprite sheet as the object moves", "Movement"),
+            AnimateCodec,
+            hashWhenEmpty = false,
+        )
+
+    /** Descriptor of [animate]. */
+    public val animateDescriptor: ComponentDescriptor<Animate> =
+        builder.describe(animate) {
+            create { Animate() }
+            property(
+                "style",
+                ValueKind.Choice(listOf(ChoiceOption("side", "Side view"), ChoiceOption("topdown", "Top-down"))),
+                AuthoringInfo("Animation style", "Side view uses idle, walk, jump and fall rows. Top-down uses down, left, right and up."),
+                "side",
+                { it.style },
+                { a, v -> a.copy(style = v) },
+            )
+            property(
+                "fps",
+                ValueKind.Decimal(0.0, 60.0),
+                AuthoringInfo("Frames per second", "How quickly the sprite advances through the cells in a row."),
+                8.0,
+                { it.fps },
+                { a, v -> a.copy(fps = v) },
+            )
+        }
+
     init {
         // After rules, so a rule that changes the speed takes effect in the same moment.
         builder.system("gameplay:motion", after = setOf("program:execute")) { MotionSystem() }
         // After everything that moves objects, so bodies ride platforms and stop at walls wherever they were moved.
-        builder.system("gameplay:physics", after = setOf("program:execute", "gameplay:motion")) { PhysicsSystem(this, graphics) }
-        builder.system("gameplay:follow", after = setOf("gameplay:physics")) { FollowSystem(this, graphics) }
+        builder.system("gameplay:physics", after = setOf("program:execute", "gameplay:motion")) {
+            PhysicsSystem(this, graphics, ControlsSystem(this, graphics, actions), MoverSystem(this, graphics))
+        }
+        builder.system("gameplay:follow", after = setOf("gameplay:physics")) { FollowSystem(this, graphics, AnimateSystem(this, graphics)) }
     }
 
     /** Moves objects with [motion] every tick. It keeps no state of its own, so checkpoints capture nothing. */
     private inner class MotionSystem : CheckpointSystem {
+        private val animation = AnimateSystem(this@Gameplay, graphics)
+
         override fun update(
             world: World,
             commands: WorldCommands,
         ) {
+            animation.trackNew(world)
             for (entity in world.entities(motion, graphics.transform)) {
                 val move = world.get(entity, motion) ?: continue
                 if (move.vx == 0.0 && move.vy == 0.0) continue
@@ -503,7 +740,12 @@ public class Gameplay(
             .properties(numberDescriptor)
             .properties(motionDescriptor, "motion_")
             .properties(bodyDescriptor, "body_")
+            .properties(solidDescriptor, "solid_")
             .properties(followDescriptor, "follow_")
+            .properties(controlsDescriptor, "controls_")
+            .properties(climbableDescriptor, "climbable_")
+            .properties(moverDescriptor, "mover_")
+            .properties(animateDescriptor, "animate_")
             .function(
                 "onGround",
                 emptyList(),

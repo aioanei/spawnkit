@@ -28,6 +28,7 @@ public class ComponentType<T : Any> internal constructor(
     private val checkpoint: StateCodec<T>?,
     /** Registration order within [registry]; indexes the world's component columns. */
     internal val ordinal: Int,
+    internal val hashWhenEmpty: Boolean,
 ) {
     internal val supportsCheckpoint: Boolean get() = checkpoint != null
 
