@@ -6,7 +6,7 @@ const server = configuredServer();
 
 if (server) {
     document.getElementById("studio-mount").dataset.server = server.origin;
-    for (const link of document.querySelectorAll("[data-arcade]")) link.href = server.origin;
+    for (const link of document.querySelectorAll("[data-arcade]")) link.href = server.href;
     document.getElementById("arcade-public").hidden = false;
     document.getElementById("arcade-local").hidden = true;
 }

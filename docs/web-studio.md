@@ -43,6 +43,56 @@ and use `content="/"`. Keep the Arcade at `/` and pass the rest of its existing 
 origin with the API and avoids browser cross-origin requirements. With an empty value the page links to a bundled
 Coin Dash demo, and account sign-in lets the creator enter an address. See the existing [Arcade host setup](arcade-hosting.md).
 
+
+### Production on noslopify.com
+
+Build the web app with the release command above. Put the complete output in a versioned directory under
+`/srv/spawnkit-web/releases/`, and set the built `index.html` meta tag to
+`<meta name="spawnkit-server" content="/arcade">`. The Arcade links use that path, and the builder uses the
+same HTTPS origin for its API requests. Point `/srv/spawnkit-web/current` at the selected release.
+
+Caddy serves the landing and Studio at the root and maps `/arcade` to the Ktor listing. It also keeps published
+game URLs and the account and Arcade actions on the existing server. The response header rewrite sends visitors
+back to the Arcade after signing in, signing out or liking a game.
+
+```caddyfile
+noslopify.com {
+    encode gzip
+
+    @server path /api /api/* /health /play /play/*
+    handle @server {
+        reverse_proxy 127.0.0.1:8080
+    }
+
+    @arcade path /arcade /arcade/
+    handle @arcade {
+        rewrite * /
+        reverse_proxy 127.0.0.1:8080
+    }
+
+    @arcadeActions path /sign-in /sign-in/ /sign-out /sign-out/ /games /games/*
+    handle @arcadeActions {
+        reverse_proxy 127.0.0.1:8080 {
+            header_down Location ^/$ /arcade
+        }
+    }
+
+    handle {
+        root * /srv/spawnkit-web/current
+        header Cache-Control "no-cache"
+        file_server
+    }
+}
+
+www.noslopify.com {
+    redir https://noslopify.com{uri} permanent
+}
+```
+
+Validate the Caddyfile before reloading Caddy. Verify that the landing opens at `/`, the editor opens with
+`?studio`, the Arcade lists games at `/arcade`, and `/health` and `/api/server` still respond. To roll back the
+frontend, restore the previous release symlink, or restore the original Caddyfile if this was the first launch.
+
 ## Visual direction
 
 The landing uses an instruction-sheet palette with a dark green studio frame and a yellow edit action. The
