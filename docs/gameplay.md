@@ -292,6 +292,47 @@ On the Android API 36 emulator, `tools/android-physics-smoke.py` builds the same
 player stands on the platform and jumps. Screenshots: [rules](media/android-physics-rules.png),
 [playing](media/android-physics-play.png), [jumping](media/android-physics-jump.png).
 
+## Pixel kit (C20)
+
+Tracked by [issue #120](https://github.com/aioanei/spawnkit/issues/120). A creator can add a character, an item, a
+tile or a background that is pixel art and already plays, without drawing or wiring anything.
+
+- **Art.** 34 original pixel-art sheets on one 16-colour palette, "SpawnKit 16" (`KitPalette`), drawn as text rows
+  (`SheetRows`, `PixelSheet`, `KitArt`) in `core/gameplay/src/dev/spawnkit/gameplay/kit/`. `.` is transparent. 16 px
+  is 1 world unit and kit sprites are always `pixelated`. All art is original to SpawnKit (Apache-2.0,
+  [THIRD_PARTY](THIRD_PARTY.md)). Contact sheet: ![the kit](media/kit-contact-sheet.png)
+- **Pieces.** `PixelKit` lists 35 ready-to-play pieces in categories (Tiles, Characters, Items, and more), each for
+  the Side view or the Top-down view. A piece is a bundle of components and rules; the hero walks and jumps, a Coin
+  adds to Score, and so on.
+- **Operation `add_kit_piece`** (scene, piece, x, y): one undo step. It reuses an image already in the game (matched
+  by SHA-256) rather than adding a copy. It adds the Score, Lives and Keys labels a piece needs (stacked at y -4.0,
+  -3.2 and -2.4, inside the first camera when there is one), and a following camera for a hero when the scene has
+  none. If the object ID counter is stale it refuses plainly instead of reusing an ID.
+- **Fixed on the way.** `Editor.catalogContext()` and `StagedChanges.catalogContext()` now take the ID counter from
+  `saveSnapshot()`, so place, undo, place no longer reuses an ID (regression tests in `EditorTest` and
+  `StagedChangesTest`).
+- **Kit shelf.** In the Add panel (`app/shared/.../editor/KitShelf.kt`): a view filter (All, Side, Top-down), one
+  scrolling row of category chips, and a 4-column grid of thumbnails. Tapping one calls `EditorState.addKitPiece`.
+  On desktop the side column splits the palette and the scene list 50/50.
+
+### Evidence (C20)
+
+| Test | Count | Covers |
+|---|---|---|
+| `PixelPngTest` (`core/editing`) | 4 | deterministic PNG bytes, indexed when 256 colours or fewer, stored deflate |
+| `PixelPngDecodeTest` | 3 | the PNG decodes back to the same pixels |
+| `SpriteSheetTest` (`core/graphics`) | 3 | columns, rows, frame and row wrap, codec writes them only when non-default |
+| `SpriteSheetRulesTest` (`core/gameplay`) | 1 | rules read and write `sprite_frame` and the other sheet properties |
+| `RuntimeCanvasRenderTest` (`render`) | 6 (new cases for frames, mirror, tiles) | cell source rectangle, flip, tiling at pixel size |
+| `PixelSheetTest` | 7 | every sheet is a valid, palette-only grid |
+| `KitContactSheetTest` | 1 | writes the contact sheet (`build/kit/contact-sheet.png`, copied to `docs/media`) |
+| `PixelKitTest` | 12 | every piece builds and plays, image reuse, labels, camera, stale counter, one undo |
+| `KitUiTest` (`app/shared`) | 3 | the shelf on a phone (412x915) and a desktop (1440x900), and the filter |
+| `OperationParityTest` | `add_kit_piece` case | the shelf and the agent tool give the same game |
+
+Android: [`tools/android-kit-smoke.py`](../tools/android-kit-smoke.py) adds grass, the Side-view hero and a coin from
+the shelf with real taps, then plays ([screenshots](media/android-kit-play.png)).
+
 ## Catalog and rule operations (C7a)
 
 [`RuleBlockCatalog`](operation-catalog.md#rule-block-catalog-coregameplay-ruleblockcatalog) describes every block:

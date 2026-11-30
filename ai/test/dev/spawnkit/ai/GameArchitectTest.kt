@@ -177,5 +177,6 @@ class GameArchitectTest {
         assertTrue(AgentSession.DEFAULT_MAX_STEPS >= 60)
         assertTrue(KoogModel.DEFAULT_MAX_OUTPUT_TOKENS >= 8192, "replies have room for a batch of building steps")
         assertTrue("15 tool calls" in system)
+        assertTrue("add_kit_piece" in system, "instructions prefer the pixel kit")
     }
 }

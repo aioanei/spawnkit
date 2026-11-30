@@ -173,7 +173,7 @@ If behind, drop in this order:
   | `frame: Long` | 0 | 0..1000, Basic | "Frame", the column shown |
   | `row: Long` | 0 | 0..1000, Basic | "Row", the row shown |
   | `flipX: Boolean` | false | Basic | "Mirror", faces the other way |
-  | `repeat: Boolean` | false | Basic | "Repeat as tiles", draws the cell once per world unit to fill the size |
+  | `repeat: Boolean` | false | Basic | "Repeat as tiles", draws the cell at its pixel size (16 px = 1 world unit) to fill the size |
 
 - Produces: `DrawItem.Sprite` gains the same six fields, defaulted, with `frame` and `row` already wrapped
   (`frame % columns`, `row % rows`).
@@ -200,7 +200,7 @@ If behind, drop in this order:
 - [ ] **Step 4: Update `drawSprite`.**
   - Source rectangle: the cell `(frame·w/columns, row·h/rows, w/columns, h/rows)`.
   - Mirroring: mirror the destination around the box centre when `flipX`.
-  - Tiling: when `repeat`, draw one cell per world unit across the box, clipping the last partial cell's source
+  - Tiling: when `repeat`, draw one cell at its pixel size ÷ 16 world units across the box, clipping the last partial cell's source
     rectangle.
   - Keep `FilterQuality.None` for pixelated sprites, and keep the missing-image placeholder.
 - [ ] **Step 5:** Run Step 2's command. Expected: PASS. Then run `./gradlew :app:shared:jvmTest --tests "*OperationParityTest"`.

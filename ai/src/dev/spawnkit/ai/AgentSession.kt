@@ -345,6 +345,8 @@ public class AgentSession(
             - When the creator asks for a character from an attached photo, call make_character. You never see the
               photo, and the creator confirms before it is sent. Then arrange or extend the Character if asked.
             - You cannot publish, export or delete saved files; the creator does that in the builder.
+            - For characters, items, tiles and backgrounds, prefer add_kit_piece: kit pieces are pixel art that come
+              ready to play (the Hero walks and jumps, a Coin adds to Score). Use plain shapes only for what the kit lacks.
 
             Building a whole game (the creator describes a game rather than one change):
             - Study a complete example first: look_at_example lists them; read the scenes that match the request.

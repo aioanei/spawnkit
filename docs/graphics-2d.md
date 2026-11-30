@@ -57,6 +57,24 @@ text only when given a `TextMeasurer`; `RuntimeCanvas` always supplies one.
 Invalid camera zoom values set natively are ignored or clamped, and the grid spacing
 adapts in powers of ten with a bounded line count.
 
+## Sprite sheets, mirroring and tiles (C20)
+
+`Sprite2D` gained five properties, each written by its codec only when it differs from its default, so earlier saves
+and state hashes are unchanged:
+
+| Property | Default | Meaning |
+|---|---|---|
+| `columns`, `rows` | 1, 1 | the image is a grid of equal cells; one cell is drawn |
+| `frame` | 0 | the cell in the row, counting from the left; wraps past the last column |
+| `row` | 0 | the row of cells; wraps past the last row |
+| `flipX` ("Mirror") | false | draws the cell mirrored left to right |
+| `repeat` ("Repeat as tiles") | false | fills the width and height with tiles |
+
+Tiles are drawn at the cell's pixel size divided by 16 world units (16 px = 1 unit), so a 16 px tile covers 1 unit.
+The last tile is clipped, and at most 256 tiles are drawn per axis. Rules read and write `sprite_frame`
+and the other sheet fields like any property. `PixelPng` (`core/editing`) writes the PNG for generated kit art. See
+[Pixel kit (C20)](gameplay.md#pixel-kit-c20).
+
 ## Evidence
 
 - `Graphics2DTest` (common, all core targets) covers:
