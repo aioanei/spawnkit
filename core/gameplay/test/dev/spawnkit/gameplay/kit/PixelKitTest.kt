@@ -142,6 +142,7 @@ class PixelKitTest {
         put("coin")
         val score = tagged("score").single()
         assertEquals("Score: 0", score.component("graphics:text")!!.values["text"])
+        assertEquals(100L, score.component("graphics:text")!!.values["layer"])
         assertNotNull(score.component("gameplay:number"))
         assertEquals(mapOf("x" to -3.0, "y" to -4.0), score.component("graphics:transform")!!.values)
 

@@ -539,7 +539,7 @@ public object PixelKit {
             val components =
                 listOf(
                     at(LABEL_X, counter.labelY),
-                    ComponentDoc(TEXT, mapOf("text" to "${counter.label}: 0")),
+                    ComponentDoc(TEXT, mapOf("text" to "${counter.label}: 0", "layer" to LABEL_LAYER)),
                     ComponentDoc(NUMBER),
                     tagged(counter.tag),
                 )
@@ -619,4 +619,5 @@ public object PixelKit {
     private const val BACKDROP_WIDTH = 40.0
     private const val BACKDROP_HEIGHT = 24.0
     private const val LABEL_X = -3.0
+    private const val LABEL_LAYER = 100L
 }
