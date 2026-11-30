@@ -387,14 +387,15 @@ public object PixelKit {
     /** Touching the player goes to scene [Placing.sceneId] again: the scene starts over. */
     private fun Placing.restart(): List<Rule> = listOf(Rule(Condition.Touching(PLAYER), actions = listOf(Action.GoToScene(sceneId))))
 
-    /** A number shown on screen that collectibles add to. */
+    /** A number shown on screen that collectibles add to; its label sits at [labelY], below the ones before it. */
     private enum class Counter(
         val tag: String,
         val label: String,
+        val labelY: Double,
     ) {
-        Score("score", "Score"),
-        Lives("lives", "Lives"),
-        Keys("keys", "Keys"),
+        Score("score", "Score", -4.0),
+        Lives("lives", "Lives", -3.2),
+        Keys("keys", "Keys", -2.4),
     }
 
     /**
@@ -409,6 +410,8 @@ public object PixelKit {
         val y: Double,
     ) {
         private var next = project.nextId
+        private val taken: Set<String> =
+            (project.scenes.map { it.id } + project.scenes.flatMap { s -> s.objects.map { it.id } } + project.images.map { it.id }).toSet()
         val operations = mutableListOf<EditOperation>()
 
         val sceneId: String get() = scene.id
@@ -455,7 +458,7 @@ public object PixelKit {
             name: String,
             components: List<ComponentDoc>,
             parent: String? = null,
-        ): String = "obj-${next++}".also { operations += EditOperation.AddObject(sceneId, name, parent, components) }
+        ): String = fresh("obj").also { operations += EditOperation.AddObject(sceneId, name, parent, components) }
 
         fun rules(
             objectId: String,
@@ -493,12 +496,15 @@ public object PixelKit {
             )
         }
 
-        /** When no object of the scene has [counter]'s tag, its label: inside the first camera, else at the top left. */
+        /**
+         * When no object of the scene has [counter]'s tag, its label at the top left: inside the first camera (in its
+         * coordinates) when the scene has one, else in the scene. Labels stack, so Score, Lives and Keys never overlap.
+         */
         fun label(counter: Counter) {
             if (scene.objects.any { it.tagName() == counter.tag }) return
             val components =
                 listOf(
-                    at(LABEL_X, LABEL_Y),
+                    at(LABEL_X, counter.labelY),
                     ComponentDoc(TEXT, mapOf("text" to "${counter.label}: 0")),
                     ComponentDoc(NUMBER),
                     tagged(counter.tag),
@@ -521,7 +527,17 @@ public object PixelKit {
             val hash = ProjectImages.check(png).hash
             project.images.firstOrNull { it.hash == hash }?.let { return it.id }
             operations += EditOperation.AddImage(sheet.name, ProjectImages.encode(png), "Import image ${sheet.name}", PROVENANCE)
-            return "img-${next++}"
+            return fresh("img")
+        }
+
+        /**
+         * The ID the editor gives the next new [kind] (`obj` or `img`). A stale counter fails loudly here rather than
+         * letting the batch change an object that already exists.
+         */
+        private fun fresh(kind: String): String {
+            val id = "$kind-${next++}"
+            require(id !in taken) { "The game's ID counter is out of date ($id is already used), so the piece was not added" }
+            return id
         }
 
         /** [name], numbered when the scene already has objects called that. */
@@ -560,5 +576,4 @@ public object PixelKit {
     private const val BACKDROP_WIDTH = 40.0
     private const val BACKDROP_HEIGHT = 24.0
     private const val LABEL_X = -3.0
-    private const val LABEL_Y = -4.0
 }

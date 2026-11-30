@@ -80,7 +80,7 @@ public data class Sprite2D(
     public val row: Long = 0,
     /** Whether the picture is mirrored left to right, so it faces the other way. */
     public val flipX: Boolean = false,
-    /** Whether the cell is drawn once per world unit to fill the size, instead of stretched. */
+    /** Whether the cell is tiled at its own size (16 pixels to a world unit) to fill the size, instead of stretched. */
     public val repeat: Boolean = false,
 )
 
@@ -279,7 +279,10 @@ public class Graphics2D(
             property(
                 "repeat",
                 ValueKind.YesNo,
-                AuthoringInfo("Repeat as tiles", "Draws the picture once per world unit to fill the size."),
+                AuthoringInfo(
+                    "Repeat as tiles",
+                    "Draws the picture again and again at its own size, 16 pixels to a unit, to fill the size.",
+                ),
                 false,
                 { it.repeat },
                 { s, v -> s.copy(repeat = v) },

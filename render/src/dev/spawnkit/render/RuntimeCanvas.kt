@@ -162,18 +162,21 @@ private fun DrawScope.drawSprite(
     val toBox =
         Affine2D(1.0, 0.0, 0.0, 1.0, topLeft.x.toDouble(), topLeft.y.toDouble()) *
             if (item.flipX) Affine2D(-1.0, 0.0, 0.0, 1.0, item.width, 0.0) else Affine2D.IDENTITY
-    val tilesAcross = if (item.repeat) ceil(item.width).toInt().coerceIn(1, MAX_TILES_PER_AXIS) else 1
-    val tilesDown = if (item.repeat) ceil(item.height).toInt().coerceIn(1, MAX_TILES_PER_AXIS) else 1
+    // A repeating sprite tiles its cell at the cell's own size, 16 pixels to a world unit, so pixel art is never stretched.
+    val unitWidth = if (item.repeat) cellWidth / PIXELS_PER_UNIT else item.width
+    val unitHeight = if (item.repeat) cellHeight / PIXELS_PER_UNIT else item.height
+    val tilesAcross = if (item.repeat) tileCount(item.width, unitWidth) else 1
+    val tilesDown = if (item.repeat) tileCount(item.height, unitHeight) else 1
     for (down in 0 until tilesDown) {
         for (across in 0 until tilesAcross) {
-            // A tile is one world unit; the last one in a row or column is cut short and shows only part of the cell.
-            val tileWidth = if (item.repeat) min(1.0, item.width - across) else item.width
-            val tileHeight = if (item.repeat) min(1.0, item.height - down) else item.height
-            val sourceWidth = if (item.repeat) (cellWidth * tileWidth).roundToInt().coerceIn(1, cellWidth) else cellWidth
-            val sourceHeight = if (item.repeat) (cellHeight * tileHeight).roundToInt().coerceIn(1, cellHeight) else cellHeight
+            // The last tile in a row or column is cut short and shows only part of the cell.
+            val tileWidth = min(unitWidth, item.width - across * unitWidth)
+            val tileHeight = min(unitHeight, item.height - down * unitHeight)
+            val sourceWidth = if (item.repeat) (cellWidth * tileWidth / unitWidth).roundToInt().coerceIn(1, cellWidth) else cellWidth
+            val sourceHeight = if (item.repeat) (cellHeight * tileHeight / unitHeight).roundToInt().coerceIn(1, cellHeight) else cellHeight
             val tile =
                 toBox *
-                    Affine2D(1.0, 0.0, 0.0, 1.0, if (item.repeat) across.toDouble() else 0.0, if (item.repeat) down.toDouble() else 0.0) *
+                    Affine2D(1.0, 0.0, 0.0, 1.0, across * unitWidth, down * unitHeight) *
                     Affine2D(tileWidth / sourceWidth, 0.0, 0.0, tileHeight / sourceHeight)
             withTransform({ transform(tile.toMatrix()) }) {
                 drawImage(
@@ -227,6 +230,18 @@ private const val MAX_GRID_LINES = 1_000L
 
 /** Bounds the tiles drawn per axis, so a huge repeating sprite cannot stall a frame. */
 private const val MAX_TILES_PER_AXIS = 256
+
+/** Pixel art scale: 16 image pixels make one world unit. */
+private const val PIXELS_PER_UNIT = 16.0
+
+/** Tiles of [unit] world units needed to cover [size], at least one and at most [MAX_TILES_PER_AXIS]. */
+private fun tileCount(
+    size: Double,
+    unit: Double,
+): Int = ceil(size / unit - TILE_EPSILON).toInt().coerceIn(1, MAX_TILES_PER_AXIS)
+
+/** Ignores a sliver of a tile left over by rounding. */
+private const val TILE_EPSILON = 1e-9
 
 /** A camera safe to render: an invalid zoom (non-finite or not positive) falls back to 1. */
 private fun safeCamera(camera: CameraView): CameraView =

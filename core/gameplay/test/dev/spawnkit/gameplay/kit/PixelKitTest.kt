@@ -108,6 +108,18 @@ class PixelKitTest {
     }
 
     @Test
+    fun labelsOfDifferentNumbersStack() {
+        put("coin")
+        put("heart", 2.0, 0.0)
+
+        val score = tagged("score").single().component("graphics:transform")!!.values
+        val lives = tagged("lives").single().component("graphics:transform")!!.values
+        assertEquals(mapOf("x" to -3.0, "y" to -4.0), score)
+        assertEquals(mapOf("x" to -3.0, "y" to -3.2), lives, "Lives sits below Score")
+        assertEquals("Lives: 0", tagged("lives").single().component("graphics:text")!!.values["text"])
+    }
+
+    @Test
     fun theScoreLabelGoesInsideTheCamera() {
         put("hero-side")
         put("coin", 2.0, 0.0)
@@ -120,6 +132,12 @@ class PixelKitTest {
 
     @Test
     fun oneUndoRemovesEverythingAPiecePlaced() {
+        val blank = editor.project
+        assertIs<OperationResult.Applied>(put("coin", 3.0, 0.0))
+        assertEquals(2, objects().size, "the coin and its Score label")
+        assertTrue(editor.undo())
+        assertEquals(blank, editor.project, "image, coin, Score label and rules are all gone")
+
         put("coin", 3.0, 0.0)
         val before = editor.project
 
@@ -197,5 +215,13 @@ class PixelKitTest {
     fun unknownPieceIsRefusedPlainly() {
         val problem = assertFailsWith<IllegalArgumentException> { PixelKit.place(editor.project, scene, "dragon", 0.0, 0.0) }
         assertTrue("dragon" in problem.message.orEmpty(), problem.message)
+    }
+
+    @Test
+    fun aStaleIdCounterIsRefusedPlainly() {
+        put("coin")
+        val stale = editor.project.copy(nextId = 2)
+        val problem = assertFailsWith<IllegalArgumentException> { PixelKit.place(stale, scene, "gem", 0.0, 0.0) }
+        assertTrue("already used" in problem.message.orEmpty(), problem.message)
     }
 }

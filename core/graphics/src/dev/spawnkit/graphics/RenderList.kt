@@ -128,7 +128,7 @@ public sealed interface DrawItem {
         public val row: Long = 0,
         /** Whether the picture is mirrored left to right. */
         public val flipX: Boolean = false,
-        /** Whether the cell is tiled once per world unit across the size. */
+        /** Whether the cell is tiled at its own size, 16 pixels to a world unit, across the size. */
         public val repeat: Boolean = false,
     ) : DrawItem
 
