@@ -153,13 +153,17 @@ private fun ruleCards(
     val title = "${new.name} · ${scene.name}"
     val was = RuleBlocks.decompile(old.rules)
     val now = RuleBlocks.decompile(new.rules)
-    val removed = was.filter { it !in now }
-    val added = now.filter { it !in was }
+    // Counted, not as sets: a second copy of a rule is an added rule.
+    val removed = was.minusEach(now)
+    val added = now.minusEach(was)
+    if (removed.isEmpty() && added.isEmpty()) {
+        return if (was == now) emptyList() else listOf(ChangeCard(title, "Rules reordered", null, null, emptyList()))
+    }
     if (removed.size == 1 && added.size == 1) {
         val oldRule = (removed.single() as? RuleItem.Blocks)?.rule
         val newRule = (added.single() as? RuleItem.Blocks)?.rule
         if (oldRule != null && newRule != null) {
-            val change = singleBlockChange(oldRule, newRule, after.scenes)
+            val change = singleBlockChange(oldRule, newRule, before.scenes, after.scenes)
             return listOf(ChangeCard(title, "Rule changed", change?.first, change?.second, lines(newRule, after.scenes)))
         }
     }
@@ -167,11 +171,21 @@ private fun ruleCards(
         removed.map { ChangeCard(title, "Rule removed", null, null, lines(it, before.scenes)) }
 }
 
-/** The one block that differs between two rules of the same shape, described before and after; otherwise `null`. */
+/** Each item of this list that [other] does not match one for one. */
+private fun <T> List<T>.minusEach(other: List<T>): List<T> {
+    val left = other.toMutableList()
+    return filter { !left.remove(it) }
+}
+
+/**
+ * The one block that differs between two rules of the same shape, described before (with the scenes [was]) and after
+ * (with [now]); otherwise `null`.
+ */
 private fun singleBlockChange(
     old: Rule,
     new: Rule,
-    scenes: List<SceneDoc>,
+    was: List<SceneDoc>,
+    now: List<SceneDoc>,
 ): Pair<String, String>? {
     if (old.alsoIf.size != new.alsoIf.size || old.actions.size != new.actions.size) return null
     val differences =
@@ -179,7 +193,7 @@ private fun singleBlockChange(
             if (old.condition != new.condition) add(RuleBlocks.describe(old.condition) to RuleBlocks.describe(new.condition))
             old.alsoIf.zip(new.alsoIf).forEach { (a, b) -> if (a != b) add(RuleBlocks.describe(a) to RuleBlocks.describe(b)) }
             old.actions.zip(new.actions).forEach { (a, b) ->
-                if (a != b) add(RuleBlocks.describe(a, scenes) to RuleBlocks.describe(b, scenes))
+                if (a != b) add(RuleBlocks.describe(a, was) to RuleBlocks.describe(b, now))
             }
         }
     return differences.singleOrNull()

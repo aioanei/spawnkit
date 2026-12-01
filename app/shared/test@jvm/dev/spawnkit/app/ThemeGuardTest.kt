@@ -43,7 +43,7 @@ class ThemeGuardTest {
             setOf(
                 "src/dev/spawnkit/app/StudioTheme.kt",
                 // Game content colours the creator picks from (Swatches), not chrome.
-                "src/dev/spawnkit/app/editor/Inspector.kt",
+                "src/dev/spawnkit/app/editor/Swatches.kt",
             )
         val found = offenders { "Color(0x" in it || Regex("""Color\.(White|Black|Red|Green|Blue|Yellow|Gray)""").containsMatchIn(it) }
         assertEquals(emptySet(), found - allowed, "use MaterialTheme.colorScheme or Grayscale tokens")

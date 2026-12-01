@@ -230,7 +230,7 @@ private fun Applied(
                     color = if (reverted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 )
                 Text(entry.text, Modifier.padding(horizontal = 11.dp), style = MaterialTheme.typography.bodyMedium)
-                ChangeCards(entry.changes, index)
+                ChangeCards(entry.changes, "$index")
                 val count = entry.steps.size
                 TextButton({ open = !open }, Modifier.padding(horizontal = 3.dp).testTag("chat-steps-$index")) {
                     Text(if (open) "Hide changes" else "Show $count ${if (count == 1) "change" else "changes"}")
@@ -274,11 +274,11 @@ private fun Applied(
 @Composable
 private fun ChangeCards(
     cards: List<ChangeCard>,
-    index: Int,
+    id: String,
 ) {
     cards.take(MAX_CARDS).forEachIndexed { k, card ->
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ChangeCardView(card, "chat-change-$index-$k", "chat-rule-$index-$k")
+        ChangeCardView(card, "chat-change-$id-$k", "chat-rule-$id-$k")
     }
     if (cards.size > MAX_CARDS) {
         Text(
@@ -354,7 +354,9 @@ private fun Proposal(
     ChangeFrame {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(proposal.summary, fontWeight = FontWeight.SemiBold)
-            ChangeCards(assistant.cards(proposal), -1)
+            // Worked out once per proposal, not on every recomposition while it waits for review.
+            val cards = remember(proposal) { assistant.cards(proposal) }
+            ChangeCards(cards, "proposal")
             Text("Changes to review:", style = MaterialTheme.typography.bodySmall)
             proposal.steps.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
             Text(

@@ -107,4 +107,17 @@ class ChangeCardsTest {
         assertEquals("Touching player" to "Touching enemy", card.before to card.after)
         assertEquals("When" to "Touching enemy", card.rule.first().let { it.part to it.text })
     }
+
+    @Test
+    fun aDuplicatedRuleAndAReorderStillGetACard() {
+        val first = Rule(Condition.Touching("player"), actions = listOf(Action.RemoveSelf))
+        val second = Rule(Condition.Touching("enemy"), actions = listOf(Action.RemoveSelf))
+        editor.apply(EditOperation.SetRules(scene.id, coin.id, RuleBlocks.compile(listOf(first, second))))
+
+        val doubled = cards(staged(EditOperation.SetRules(scene.id, coin.id, RuleBlocks.compile(listOf(first, second, first))))).single()
+        assertEquals("Rule added", doubled.property)
+
+        val reordered = cards(staged(EditOperation.SetRules(scene.id, coin.id, RuleBlocks.compile(listOf(second, first))))).single()
+        assertEquals("Rules reordered", reordered.property)
+    }
 }
