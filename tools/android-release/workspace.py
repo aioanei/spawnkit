@@ -99,7 +99,7 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
     source = subprocess.check_output(
         [
             "git", "archive", "--format=tar", commit, "--", *MODULES, PLAYER_TEMPLATE,
-            "kotlin", "kotlin.bat", "toolchain", "templates", "gradle/libs.versions.toml",
+            "kotlin", "kotlin.bat", "toolchain", "templates", "libs.versions.toml",
             ".editorconfig", "LICENSE", "docs/THIRD_PARTY.md",
         ],
         cwd=ROOT,

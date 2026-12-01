@@ -15,8 +15,16 @@ foreach ($line in Get-Content $envFile) {
     [Environment]::SetEnvironmentVariable($name, $value, 'Process')
     Write-Host "Loaded $name"
 }
-& (Join-Path $root 'gradlew.bat') ':server:installDist'
-if ($LASTEXITCODE -ne 0) { throw 'The server did not build.' }
-# The generated server.bat has a classpath too long for Windows' command line, so start Java with a wildcard classpath.
-$lib = Join-Path $root 'server\build\install\server\lib\*'
-& java '-Dio.ktor.development=false' -cp $lib dev.spawnkit.ApplicationKt
+Push-Location $root
+try {
+    # The server ships the optimized universal player, built first.
+    & (Join-Path $root 'kotlin.bat') build -m webPlayer -v release
+    if ($LASTEXITCODE -ne 0) { throw 'The web player did not build.' }
+    & (Join-Path $root 'kotlin.bat') package -m server
+    if ($LASTEXITCODE -ne 0) { throw 'The server did not build.' }
+} finally {
+    Pop-Location
+}
+# The executable JAR carries the server and every library it needs.
+$jar = Get-ChildItem (Join-Path $root 'build\tasks\_server_executableJarJvm\*.jar') | Select-Object -First 1
+& java '-Dio.ktor.development=false' -jar $jar.FullName

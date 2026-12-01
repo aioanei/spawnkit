@@ -14,7 +14,9 @@ fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
 cd "$root"
-./gradlew :server:installDist
-archive="$root/server/build/spawnkit-server.zip"
-(cd server/build/install/server && python3 -m zipfile -c "$archive" bin lib)
+./kotlin build -m webPlayer -v release
+./kotlin test -m server
+./kotlin package -m server
+archive="$root/build/spawnkit-server.zip"
+python3 tools/server-distribution.py "$archive"
 ssh -- "$target" sudo -n /usr/local/bin/spawnkit-install-v2 < "$archive"
