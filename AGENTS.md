@@ -158,6 +158,9 @@ unavailable on most machines. Use the aggregates above.
 
 ## Conventions
 
+- Builder UI uses `StudioTheme` tokens and the `dev.spawnkit.app.ui` controls (`Button`, `OutlinedButton`,
+  `TextButton`, `FilterChip`, `StudioTabs`, `listRow`, `WarningText`), never Material's controls, colour literals,
+  tonal elevation or colour emoji; `ThemeGuardTest` enforces it ([C19](docs/design/2026-12-01-c19-grayscale.md)).
 - Root package `dev.spawnkit`; Kotlin official code style enforced by ktlint (`.editorconfig`) through the
   Toolchain `ktlint` plugin and Spotless.
 - Both builds use the Kotlin Toolchain source layout: `src/`, `src@jvm/`, `src@android/`, `src@ios/`,

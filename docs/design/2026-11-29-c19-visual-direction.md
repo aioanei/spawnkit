@@ -1,7 +1,8 @@
 # C19 visual direction: a model kit on a cutting mat
 
-**Status: proposed, waiting for the owner's approval.** Nothing in the app changes until the owner approves a
-direction ([#98](https://github.com/aioanei/spawnkit/issues/98)). The mockups below are HTML drawings of the real
+**Status: superseded (2026-12-01).** The owner chose their own grayscale direction instead; see
+[C19 grayscale](2026-12-01-c19-grayscale.md). This proposal was not built and stays for reference
+([#98](https://github.com/aioanei/spawnkit/issues/98)). The mockups below are HTML drawings of the real
 screens, rendered with Chrome (`docs/design/c19-mockups/`); they are not app screenshots.
 
 ## Why a direction
