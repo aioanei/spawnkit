@@ -1,12 +1,16 @@
 package dev.spawnkit.player
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -17,16 +21,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.spawnkit.editing.GamePackage
 import dev.spawnkit.editing.capabilityProblems
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.graphics.CameraView
+import dev.spawnkit.render.Grayscale
 
 /** World units are drawn this many density-independent pixels wide, the same scale the builder uses. */
 const val PLAYER_UNIT_DP: Float = 48f
@@ -82,17 +94,39 @@ private fun RuleProblemBanner(
     // Re-checked after every presented frame: faults happen while playing.
     session.frame
     val problem = ruleProblem(session, engine, pkg) ?: return
-    Text(
-        problem,
-        color = Color.White,
-        fontSize = 15.sp,
-        modifier =
-            modifier
-                .padding(12.dp)
-                .background(Color(0xCC8E2B2B), RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .testTag("player-problem"),
-    )
+    // A warning shape and text on a panel, as in the builder: no red needed to tell it is a problem (C19).
+    val shape = RoundedCornerShape(6.dp)
+    Row(
+        modifier
+            .padding(12.dp)
+            .background(Grayscale.Panel, shape)
+            .border(1.dp, Grayscale.Outline, shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WarningShape()
+        Text(problem, color = Grayscale.Ink, fontSize = 15.sp, modifier = Modifier.testTag("player-problem"))
+    }
+}
+
+/** The drawn warning triangle, announced as "Warning". */
+@Composable
+private fun WarningShape() {
+    Canvas(Modifier.size(18.dp).semantics { contentDescription = "Warning" }) {
+        val w = size.width
+        val stroke = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val triangle =
+            Path().apply {
+                moveTo(w * 0.5f, w * 0.12f)
+                lineTo(w * 0.92f, w * 0.86f)
+                lineTo(w * 0.08f, w * 0.86f)
+                close()
+            }
+        drawPath(triangle, Grayscale.Ink, style = stroke)
+        drawLine(Grayscale.Ink, Offset(w * 0.5f, w * 0.4f), Offset(w * 0.5f, w * 0.6f), stroke.width, StrokeCap.Round)
+        drawCircle(Grayscale.Ink, stroke.width * 0.7f, Offset(w * 0.5f, w * 0.73f))
+    }
 }
 
 /** The builder's play-status wording without technical details: runtime faults first, then rules that could not run. */
@@ -129,12 +163,20 @@ fun PlayerMessage(
     details: List<String> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxSize().background(PlayerBackground).padding(24.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(PlayerBackground)
+            .testTag("player-message-screen")
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, color = Color.White, fontSize = 22.sp, modifier = Modifier.testTag("player-message"))
-            details.forEach { Text(it, color = Color(0xFFCFD8DC), fontSize = 16.sp) }
+            Text(title, color = Grayscale.Ink, fontSize = 22.sp, modifier = Modifier.testTag("player-message"))
+            details.forEach { Text(it, color = Grayscale.Muted, fontSize = 16.sp) }
         }
     }
 }
 
-private val PlayerBackground = Color(0xFF1B1D23)
+/** The player's chrome background: the grayscale workspace base, the same as the empty canvas (C19). */
+private val PlayerBackground = Grayscale.Base

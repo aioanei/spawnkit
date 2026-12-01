@@ -1,12 +1,16 @@
 package dev.spawnkit.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,6 +22,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.editor.EditorState
+import dev.spawnkit.app.editor.StudioIcon
+import dev.spawnkit.app.editor.ToolIcon
 import dev.spawnkit.app.editor.Viewport
 import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.presets.GamePresets
@@ -47,12 +53,16 @@ fun BrowserExample(
                 Text("This example couldn't be opened. Return to Templates to choose another game.", Modifier.padding(24.dp))
             } else {
                 Column(Modifier.fillMaxSize()) {
+                    // The player mockup's top bar: the panel colour over a divider (C19).
                     FlowRow(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = 14.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Column(Modifier.padding(vertical = 8.dp)) {
-                            Text(preset.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                            Text(preset.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                             Text(preset.pitch, style = MaterialTheme.typography.bodyMedium)
                             if (!touch && templateId == "sky-hopper") {
                                 Text(
@@ -69,8 +79,13 @@ fun BrowserExample(
                                 state.startPlay()
                             },
                             Modifier.heightIn(min = 48.dp).testTag("example-restart"),
-                        ) { Text("Restart") }
+                        ) {
+                            StudioIcon(ToolIcon.Restart)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Restart")
+                        }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (state.play != null) {
                         Viewport(state, Modifier.weight(1f), touchControls = touch)
                     } else {
