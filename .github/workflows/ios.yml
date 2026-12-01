@@ -55,6 +55,14 @@ jobs:
       - name: iOS simulator tests
         run: ./gradlew --console=plain iosSimulatorArm64Test
 
+      - name: Upload Gradle simulator results for Toolchain comparison
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: gradle-ios-test-results
+          path: "**/build/test-results/iosSimulatorArm64Test/TEST-*.xml"
+          retention-days: 7
+
       - name: Link iOS frameworks
         run: ./gradlew --console=plain :app:shared:linkDebugFrameworkIosSimulatorArm64
 
