@@ -1,8 +1,109 @@
+@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+
 package dev.spawnkit.app.assistant
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.value
+import platform.CoreFoundation.CFDictionaryAddValue
+import platform.CoreFoundation.CFDictionaryCreateMutable
+import platform.CoreFoundation.CFMutableDictionaryRef
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFTypeRef
+import platform.CoreFoundation.CFTypeRefVar
+import platform.CoreFoundation.kCFBooleanTrue
+import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
+import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
+import platform.Foundation.CFBridgingRelease
+import platform.Foundation.CFBridgingRetain
+import platform.Foundation.NSData
+import platform.Foundation.NSString
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
+import platform.Foundation.dataUsingEncoding
+import platform.Security.SecItemAdd
+import platform.Security.SecItemCopyMatching
+import platform.Security.SecItemDelete
+import platform.Security.errSecSuccess
+import platform.Security.kSecAttrAccessible
+import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+import platform.Security.kSecAttrAccount
+import platform.Security.kSecAttrService
+import platform.Security.kSecClass
+import platform.Security.kSecClassGenericPassword
+import platform.Security.kSecMatchLimit
+import platform.Security.kSecMatchLimitOne
+import platform.Security.kSecReturnData
+import platform.Security.kSecValueData
 
-/** No secure storage on this platform yet: keys are kept only while SpawnKit runs, and the assistant says so. */
 @Composable
-actual fun rememberSecretStore(): SecretStore = remember { MemorySecretStore() }
+actual fun rememberSecretStore(): SecretStore = remember { KeychainSecretStore() }
+
+/**
+ * Values in the iOS Keychain as generic passwords of [service], readable after the device's first unlock and never
+ * copied to another device or into backups restored elsewhere.
+ */
+class KeychainSecretStore(
+    private val service: String = "dev.spawnkit.secrets",
+) : SecretStore {
+    override val persistent = true
+    override val where = "the iOS Keychain"
+
+    override fun read(name: String): String? =
+        memScoped {
+            val query = query(checkedName(name))
+            CFDictionaryAddValue(query, kSecReturnData, kCFBooleanTrue)
+            CFDictionaryAddValue(query, kSecMatchLimit, kSecMatchLimitOne)
+            val result = alloc<CFTypeRefVar>()
+            val status = SecItemCopyMatching(query, result.ptr)
+            CFRelease(query)
+            if (status != errSecSuccess) return@memScoped null
+            val data = CFBridgingRelease(result.value) as? NSData ?: return@memScoped null
+            NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString()
+        }
+
+    override fun write(
+        name: String,
+        value: String,
+    ) {
+        delete(name)
+        val query = query(checkedName(name))
+        val data = CFBridgingRetain(NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding))
+        CFDictionaryAddValue(query, kSecValueData, data)
+        CFDictionaryAddValue(query, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+        val status = SecItemAdd(query, null)
+        data?.let { CFRelease(it) }
+        CFRelease(query)
+        check(status == errSecSuccess) { "The iOS Keychain refused to keep the value (status $status)." }
+    }
+
+    override fun delete(name: String) {
+        val query = query(checkedName(name))
+        SecItemDelete(query)
+        CFRelease(query)
+    }
+
+    /** A generic-password query for [name]; the caller releases it. */
+    private fun query(name: String): CFMutableDictionaryRef? {
+        val query = CFDictionaryCreateMutable(null, 0, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+        CFDictionaryAddValue(query, kSecClass, kSecClassGenericPassword)
+        addString(query, kSecAttrService, service)
+        addString(query, kSecAttrAccount, name)
+        return query
+    }
+
+    private fun addString(
+        query: CFMutableDictionaryRef?,
+        key: CFTypeRef?,
+        text: String,
+    ) {
+        val value = CFBridgingRetain(NSString.create(string = text))
+        CFDictionaryAddValue(query, key, value)
+        value?.let { CFRelease(it) }
+    }
+}
