@@ -143,7 +143,7 @@ public object PixelKit {
                 KitCategory.Items,
                 KitView.Any,
             ) {
-                val flag = pieceObject(1.0)
+                val flag = pieceObject(1.0, tag = "goal")
                 nextScene()?.let { rules(flag, listOf(Rule(Condition.Touching(PLAYER), actions = listOf(Action.GoToScene(it))))) }
             },
             recipe("chest", "Chest", "A treasure chest the player cannot walk through.", KitCategory.Items, KitView.Any) {
@@ -176,7 +176,7 @@ public object PixelKit {
                 rules(spikes, restart())
             },
             recipe("water", "Water", "Deep water: falling in starts the scene again.", KitCategory.Tiles, KitView.Side) {
-                val water = pieceObject(4.0, 1.0, repeat = true)
+                val water = pieceObject(4.0, 1.0, repeat = true, tag = "hazard")
                 rules(water, restart())
             },
             recipe("crate", "Crate", "A solid wooden crate.", KitCategory.Tiles, KitView.Any) {

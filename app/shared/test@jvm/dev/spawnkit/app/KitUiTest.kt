@@ -50,6 +50,89 @@ class KitUiTest {
             assertEquals(0, onAllNodesWithTag("kit:hero-side").fetchSemanticsNodes().size)
         }
 
+    /** The world box of the first object named [name]: x, y, width and height of its sprite. */
+    private fun EditorState.box(name: String): List<Double> =
+        scene.objects.first { it.name.startsWith(name) }.let {
+            val at = it.component("graphics:transform")!!.values
+            val sprite = it.component("graphics:sprite")!!.values
+            listOf(at["x"] as Double, at["y"] as Double, sprite["width"] as Double, sprite["height"] as Double)
+        }
+
+    @Test
+    fun waterPlacedAfterTheHeroStepsAwayFromIt() =
+        runDesktopComposeUiTest(width = 1440, height = 900) {
+            val state = EditorState()
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
+            tap("kit-view:Side")
+            tap("kit-cat:Characters")
+            tap("kit:hero-side")
+            tap("kit-cat:Tiles")
+            tap("kit:water")
+            val (heroX, heroY, heroWidth) = state.box("Side-view hero")
+            val (waterX, waterY, waterWidth) = state.box("Water")
+            assertEquals(heroY, waterY, "the water stays at the same height")
+            assertTrue(waterX - waterWidth / 2 > heroX + heroWidth / 2, "the water steps right, clear of the hero: $waterX vs $heroX")
+        }
+
+    @Test
+    fun aHeroPlacedAfterWaterAndTheFlagDoesNotLandOnThem() =
+        runDesktopComposeUiTest(width = 1440, height = 900) {
+            val state = EditorState()
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
+            tap("kit-view:Side")
+            tap("kit-cat:Tiles")
+            tap("kit:water")
+            tap("kit-cat:Items")
+            tap("kit:flag")
+            tap("kit-cat:Characters")
+            tap("kit:hero-side")
+
+            fun apart(
+                a: String,
+                b: String,
+            ) {
+                val (ax, _, aw) = state.box(a)
+                val (bx, _, bw) = state.box(b)
+                assertTrue(ax + aw / 2 < bx - bw / 2 || bx + bw / 2 < ax - aw / 2, "$a at $ax and $b at $bx do not overlap")
+            }
+            apart("Flag", "Water")
+            apart("Side-view hero", "Water")
+            apart("Side-view hero", "Flag")
+        }
+
+    @Test
+    fun groundPlacedAfterTheHeroLiesUnderIt() =
+        runDesktopComposeUiTest(width = 1440, height = 900) {
+            val state = EditorState()
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
+            tap("kit-view:Side")
+            tap("kit-cat:Characters")
+            tap("kit:hero-side")
+            val hero = assertNotNull(state.selection)
+            tap("kit-cat:Tiles")
+            tap("kit:grass-ground")
+            val (heroX, heroY, _, heroHeight) = state.box("Side-view hero")
+            val (groundX, groundY, _, groundHeight) = state.box("Grass")
+            assertEquals(heroX to heroY, groundX to groundY, "the ground does not step: it goes at the centre of the view")
+
+            mainClock.autoAdvance = false
+            onNodeWithTag("play").performClick()
+            mainClock.advanceTimeBy(1_000)
+            val session = assertNotNull(state.play)
+            val entity = assertNotNull(session.scene.entity(hero))
+
+            fun y() = assertNotNull(session.scene.world.get(entity, state.engine.graphics.transform)).y
+            val top = groundY - groundHeight / 2
+            assertTrue(abs(y() + heroHeight / 2 - top) < 0.01, "after a second the hero stands on the ground: ${y()} vs top $top")
+            val rested = y()
+            mainClock.advanceTimeBy(500)
+            assertTrue(abs(y() - rested) < 1e-6, "and rests there")
+            assertNull(state.playProblem())
+            onNodeWithTag("stop").performClick()
+            mainClock.advanceTimeBy(100)
+            mainClock.autoAdvance = true
+        }
+
     private fun check(compact: Boolean) =
         runDesktopComposeUiTest(width = if (compact) 412 else 1440, height = if (compact) 915 else 900) {
             val state = EditorState()

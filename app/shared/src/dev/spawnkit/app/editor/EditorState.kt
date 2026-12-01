@@ -169,13 +169,13 @@ private fun shape(
     layer: Long = 0,
 ) = ComponentDoc("graphics:shape", mapOf("form" to form, "width" to width, "height" to height, "color" to color, "layer" to layer))
 
-/** Most steps right that [EditorState.addKitPiece] takes looking for free room. */
+/** Most steps right, before and after the lift together, that [EditorState.addKitPiece] takes looking for free room. */
 private const val KIT_STEPS = 10
 
 /** Layer at or below which a shape or sprite is a floor or backdrop that other pieces may stand on. */
 private const val KIT_BACKDROP_LAYER = -10.0
 
-/** Solid tiles, which may be laid beside or over each other, so they are never lifted onto what is there. */
+/** Solid repeat tiles, which may be laid beside, over or under anything, so they never step aside or lift. */
 private val KIT_TILES = setOf("grass-ground", "dirt", "brick", "plank", "wall", "fence", "pond")
 
 /** Kit pieces that are floors or backgrounds and always start at the centre of the view. */
@@ -283,9 +283,9 @@ class EditorState(
 
     /**
      * Adds kit piece [pieceId] near the centre of the view (`add_kit_piece`, C20) and selects the piece itself. Pieces that
-     * would stand on something (heroes, enemies, coins, ground...) start at the centre and step right by their width plus
-     * half a unit until their box touches no tagged object's box (at most [KIT_STEPS] steps); floors and backgrounds stay put.
-     * A piece dropped on solid ground is raised to rest on top of it (solid tiles are not).
+     * would stand on something (heroes, enemies, coins, spikes, water...) start at the centre and step right by their width
+     * plus half a unit until their box touches no tagged object's box; one dropped on solid ground is raised to rest on top
+     * of it, then steps again (at most [KIT_STEPS] steps in all). Solid tiles, floors and backgrounds stay at the centre.
      */
     fun addKitPiece(pieceId: String) {
         val piece = PixelKit.piece(pieceId)
@@ -293,9 +293,11 @@ class EditorState(
         val baseY = round(camera.centerY)
         var x = startX
         var y = baseY
-        if (piece != null && pieceId !in KIT_BACKDROPS) {
-            // Only tagged pieces (player, enemies, collectibles, hazards, the flag) are obstacles: ground and scenery are not.
-            // HUD labels (children of a camera) are ignored too.
+        // Solid tiles, floors and backdrops always go at the centre of the view: ground laid after a hero lies under it,
+        // and physics lifts the hero onto it.
+        if (piece != null && pieceId !in KIT_BACKDROPS && pieceId !in KIT_TILES) {
+            // Only tagged pieces (player, npcs, enemies, collectibles, spikes, water and the flag) are obstacles: ground
+            // and scenery are not. HUD labels (children of a camera) are ignored too.
             val loose = scene.objects.filter { !isHudChild(it) }
             val boxes = loose.filter { it.component("gameplay:tag") != null }.mapNotNull { objectBox(it) }
             val solids =
@@ -315,26 +317,25 @@ class EditorState(
                     height - piece.height / 2 <= it.bottom && it.top <= height + piece.height / 2
             }
 
+            // One budget of KIT_STEPS steps, shared by the steps before and after the lift.
+            var tries = 0
+
             fun stepFrom(height: Double) {
-                var tries = 0
-                val from = x
                 while (!clear(x, height) && tries < KIT_STEPS) {
                     tries++
-                    x = from + step * tries
+                    x = startX + step * tries
                 }
             }
             stepFrom(y)
-            if (pieceId !in KIT_TILES) {
-                // Dropped on ground, a piece rests on top of it, then steps past tagged pieces at that height.
-                val under =
-                    solids.filter {
-                        x - piece.width / 2 < it.right && it.left < x + piece.width / 2 &&
-                            y - piece.height / 2 < it.bottom && it.top < y + piece.height / 2
-                    }
-                if (under.isNotEmpty()) {
-                    y = under.minOf { it.top } - piece.height / 2
-                    stepFrom(y)
+            // Dropped on ground, a piece rests on top of it, then steps past tagged pieces at that height.
+            val under =
+                solids.filter {
+                    x - piece.width / 2 < it.right && it.left < x + piece.width / 2 &&
+                        y - piece.height / 2 < it.bottom && it.top < y + piece.height / 2
                 }
+            if (under.isNotEmpty()) {
+                y = under.minOf { it.top } - piece.height / 2
+                stepFrom(y)
             }
         }
         val result = applyCatalog("add_kit_piece", mapOf("scene" to sceneId, "piece" to pieceId, "x" to round(x), "y" to round(y)))

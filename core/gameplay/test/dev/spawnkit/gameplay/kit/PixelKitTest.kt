@@ -204,6 +204,15 @@ class PixelKitTest {
     }
 
     @Test
+    fun waterIsAHazardAndTheFlagIsTheGoal() {
+        put("water")
+        put("flag", 6.0, 0.0)
+
+        assertEquals(listOf("Water"), tagged("hazard").map { it.name }, "water is tagged like spikes")
+        assertEquals(listOf("Flag"), tagged("goal").map { it.name })
+    }
+
+    @Test
     fun spikesRestartTheScene() {
         put("hero-side", 0.0, 0.0)
         put("spikes", 0.0, 2.0)
