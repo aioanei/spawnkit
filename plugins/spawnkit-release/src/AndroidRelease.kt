@@ -92,7 +92,7 @@ private fun appNameResource(name: String): String {
             .replace("&", "&amp;")
             .replace("<", "&lt;")
             .replace(">", "&gt;")
-    return "<resources><string name=\"app_name\">\"$escaped\"</string></resources>\n"
+    return "<resources><string name=\"app_name\" formatted=\"false\">\"$escaped\"</string></resources>\n"
 }
 
 private const val MAX_ICON_BYTES = 4L * 1024 * 1024

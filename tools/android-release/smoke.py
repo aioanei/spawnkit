@@ -14,7 +14,7 @@ from workspace import ROOT, create_workspace
 
 
 APPLICATION_ID = "dev.spawnkit.release.smoke"
-APP_NAME = "SpawnKit's Tap & Play"
+APP_NAME = "SpawnKit's Tap & Play (100%)"
 VERSION_CODE = 21
 VERSION_NAME = "1.2.3-beta"
 
