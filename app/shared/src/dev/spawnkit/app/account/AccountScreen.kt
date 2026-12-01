@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import dev.spawnkit.app.editor.ToolIcon
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.WarningText
 
 /** What the signed-out screen offers: one form at a time, with the other two as plain choices below it. */
 private enum class AccountMode(
@@ -245,7 +247,17 @@ private fun SignedOut(
         intent.explanation ?: "Save games to your account, publish them to the Arcade and use SpawnKit AI.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (!accounts.fixedServer) ServerField(accounts, idle)
+    if (accounts.fixedServer) {
+        LaunchedEffect(accounts) { accounts.loadStatus() }
+        if (accounts.status?.emailSignIn == false) {
+            WarningText(
+                "This server can't send email right now, so creating an account or resetting a password won't work.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    } else {
+        ServerField(accounts, idle)
+    }
     val emailField = @Composable {
         OutlinedTextField(
             email,

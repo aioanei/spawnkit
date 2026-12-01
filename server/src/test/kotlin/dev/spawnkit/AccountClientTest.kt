@@ -1,6 +1,7 @@
 package dev.spawnkit
 
 import dev.spawnkit.accounts.Accounts
+import dev.spawnkit.accounts.AuthResult
 import dev.spawnkit.accounts.CapturedMail
 import dev.spawnkit.accounts.authRoutes
 import dev.spawnkit.accounts.testDb
@@ -31,6 +32,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The builder's account client (C11b) against the real C11a routes on the Ktor test host. */
@@ -206,6 +208,35 @@ class AccountClientTest {
 
             // Another site can make the browser send the cookie, but not the Studio header: no account answers.
             assertEquals(HttpStatusCode.Unauthorized, browser.get("/api/me").status)
+        }
+
+    @Test
+    fun signingInOverAnOldCookieRevokesItAndSigningOutAlwaysClearsIt() =
+        testApplication {
+            application { authRoutes(accounts, local = true) }
+            val api = AccountClient("", createClient { install(HttpCookies) }, cookieSession = true)
+            api.register("ada@example.com", "correct horse", "Ada")
+            api.verify("ada@example.com", mail.lastCode("ada@example.com"))
+            val old = accounts.signIn("ada@example.com", "correct horse", "test") as AuthResult.SignedIn
+
+            val again =
+                client.post("/api/auth/sign-in") {
+                    header(AccountClient.STUDIO_HEADER, "cookie")
+                    header(HttpHeaders.Cookie, "spawnkit_session=${old.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":"ada@example.com","password":"correct horse"}""")
+                }
+            assertEquals(HttpStatusCode.OK, again.status)
+            assertNull(accounts.account(old.token), "the session the cookie held is revoked")
+
+            accounts.signOut(old.token)
+            val out =
+                client.post("/api/auth/sign-out") {
+                    header(AccountClient.STUDIO_HEADER, "cookie")
+                    header(HttpHeaders.Cookie, "spawnkit_session=${old.token}")
+                }
+            assertEquals(HttpStatusCode.Unauthorized, out.status)
+            assertContains(out.headers[HttpHeaders.SetCookie].orEmpty(), "spawnkit_session=;")
         }
 
     private fun testDataDir(): String =

@@ -46,15 +46,19 @@ actual fun rememberSecretStore(): SecretStore = remember { KeychainSecretStore()
 
 /**
  * Values in the iOS Keychain as generic passwords of [service], readable after the device's first unlock and never
- * copied to another device or into backups restored elsewhere.
+ * copied to another device or into backups restored elsewhere. When the Keychain refuses a value (no entitlement in a
+ * test host, or a locked device), it is kept in memory until SpawnKit closes instead, so signing in never fails here.
  */
 class KeychainSecretStore(
     private val service: String = "dev.spawnkit.secrets",
 ) : SecretStore {
     override val persistent = true
     override val where = "the iOS Keychain"
+    private val fallback = MemorySecretStore()
 
-    override fun read(name: String): String? =
+    override fun read(name: String): String? = fallback.read(name) ?: keychainRead(name)
+
+    private fun keychainRead(name: String): String? =
         memScoped {
             val query = query(checkedName(name))
             CFDictionaryAddValue(query, kSecReturnData, kCFBooleanTrue)
@@ -79,10 +83,11 @@ class KeychainSecretStore(
         val status = SecItemAdd(query, null)
         data?.let { CFRelease(it) }
         CFRelease(query)
-        check(status == errSecSuccess) { "The iOS Keychain refused to keep the value (status $status)." }
+        if (status == errSecSuccess) fallback.delete(name) else fallback.write(name, value)
     }
 
     override fun delete(name: String) {
+        fallback.delete(name)
         val query = query(checkedName(name))
         SecItemDelete(query)
         CFRelease(query)

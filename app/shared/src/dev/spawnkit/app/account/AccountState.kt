@@ -77,19 +77,30 @@ class AccountState(
     ) -> AgentModel = { address, token -> HostedModel(address, token, sharedHttpClient) },
     defaultServer: String = "",
 ) {
-    /** The server address being typed or used. */
-    var address by mutableStateOf(secrets.read(SERVER_NAME) ?: defaultServer)
-
     /** Whether the server is built in, so the account screen shows no address field. */
     val fixedServer: Boolean = defaultServer.isNotBlank()
+
+    /** The server address being typed or used; always the built-in one when there is one. */
+    var address by mutableStateOf(if (fixedServer) defaultServer else secrets.read(SERVER_NAME) ?: "")
 
     /** What the server offers, once checked. */
     var status by mutableStateOf<ServerStatus?>(null)
         private set
 
-    /** The signed-in account, or `null`. */
+    /** The signed-in account, or `null`. A saved sign-in shows from the start, before the server is asked. */
     var account by mutableStateOf<AccountProfile?>(null)
         private set
+
+    init {
+        // A session saved for another server (an older build, or a local server) is not used with a built-in one.
+        val saved = secrets.read(SERVER_NAME)
+        if (fixedServer && saved != null && saved != defaultServer) {
+            secrets.delete(TOKEN_NAME)
+            secrets.delete(PROFILE_NAME)
+            secrets.delete(SERVER_NAME)
+        }
+        if (secrets.read(TOKEN_NAME) != null) account = savedProfile()
+    }
 
     /** A request is running. */
     var busy by mutableStateOf(false)
@@ -128,36 +139,57 @@ class AccountState(
     }
 
     /**
-     * Restores a saved session: the remembered account shows at once, then the server is asked in the background. A
-     * session the server no longer accepts signs out; when the server cannot be reached the saved sign-in stays.
+     * Checks a saved session with the server in the background; the remembered account already shows. A session the
+     * server no longer accepts signs out; when the server cannot be reached the saved sign-in stays. An answer that
+     * arrives after the creator signed out or in again is ignored.
      */
     fun start() {
         val saved = secrets.read(SERVER_NAME) ?: return
         val token = secrets.read(TOKEN_NAME) ?: return
-        account = savedProfile()
         scope.launch {
             val api = service(saved)
+            val current = { secrets.read(TOKEN_NAME) == token }
             try {
                 val profile = api.me(token)
+                if (!current()) return@launch
                 account = profile
                 remember(profile)
-                games.replaceWith(api.myGames(token))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (problem: AccountException) {
+                if (!current()) return@launch
                 when {
                     problem.status == 401 -> clear(SESSION_ENDED)
-                    account != null -> notice = OFFLINE
+                    problem.status == 0 && account != null -> notice = OFFLINE
                     else -> notice = problem.message
                 }
                 return@launch
             }
             try {
+                val list = api.myGames(token)
+                val offers = api.status()
+                if (!current()) return@launch
+                games.replaceWith(list)
+                status = offers
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: AccountException) {
+                // Signed in already; the list and what the server offers load again with the next request.
+            }
+        }
+    }
+
+    /** Asks a built-in server what it offers, quietly, so the sign-in screen can say when email is unavailable. */
+    fun loadStatus() {
+        if (status != null) return
+        val api = runCatching { api() }.getOrNull() ?: return
+        scope.launch {
+            try {
                 status = api.status()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: AccountException) {
-                // Signed in already; what the server offers is checked again with the next request.
+                // Sign-in itself explains an unreachable server.
             }
         }
     }

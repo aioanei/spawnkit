@@ -123,12 +123,13 @@ fun EditorScreen(
     var releasing by remember { mutableStateOf(false) }
     var accountIntent by remember { mutableStateOf(initialAccount) }
     val scope = rememberCoroutineScope()
-    // Started while remembered, so a saved sign-in shows from the first frame.
+    // A saved sign-in shows from the first frame; the server check runs after.
     val accounts =
         remember(secrets) {
             val service = accountService ?: { address: String -> AccountClient(address, sharedHttpClient, cookieSession = browser) }
-            AccountState(secrets, scope, service, defaultServer = defaultServer).apply { start() }
+            AccountState(secrets, scope, service, defaultServer = defaultServer)
         }
+    LaunchedEffect(accounts) { accounts.start() }
     val assistant =
         remember(state, secrets) { AssistantState(state, secrets, scope, liveModel, accounts::hostedChoice, accounts::photoForge) }
     val openAccount: (AccountIntent) -> Unit = { accountIntent = it }

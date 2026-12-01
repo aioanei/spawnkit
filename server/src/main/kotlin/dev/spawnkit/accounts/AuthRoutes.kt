@@ -1,6 +1,7 @@
 package dev.spawnkit.accounts
 
 import dev.spawnkit.ArcadeProblem
+import dev.spawnkit.SESSION_COOKIE
 import dev.spawnkit.SESSION_SECONDS
 import dev.spawnkit.bearerToken
 import dev.spawnkit.clientAddress
@@ -9,6 +10,7 @@ import dev.spawnkit.respondProblem
 import dev.spawnkit.sessionCookie
 import dev.spawnkit.wantsCookieSession
 import io.ktor.http.ContentType
+import io.ktor.http.CookieEncoding
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -77,20 +79,21 @@ internal fun Application.authRoutes(
         post("/api/auth/verify") {
             call.accountResponse {
                 val body = readJson()
-                respondAuth(io { accounts.verify(body.field("email"), body.field("code")) }, local)
+                respondAuth(io { accounts.verify(body.field("email"), body.field("code")) }, local, accounts)
             }
         }
         post("/api/auth/sign-in") {
             call.accountResponse {
                 val body = readJson()
-                respondAuth(io { accounts.signIn(body.field("email"), body.field("password"), clientAddress()) }, local)
+                respondAuth(io { accounts.signIn(body.field("email"), body.field("password"), clientAddress()) }, local, accounts)
             }
         }
         post("/api/auth/sign-out") {
             call.accountResponse {
+                // The cookie goes even when its session already ended, so a dead one never lingers.
+                if (wantsCookieSession()) response.cookies.append(sessionCookie("", local, 0))
                 val token = signedIn(accounts).first
                 io { accounts.signOut(token) }
-                if (wantsCookieSession()) response.cookies.append(sessionCookie("", local, 0))
                 respond(HttpStatusCode.NoContent)
             }
         }
@@ -104,7 +107,7 @@ internal fun Application.authRoutes(
         post("/api/auth/reset/confirm") {
             call.accountResponse {
                 val body = readJson()
-                respondAuth(io { accounts.reset(body.field("email"), body.field("code"), body.field("password")) }, local)
+                respondAuth(io { accounts.reset(body.field("email"), body.field("code"), body.field("password")) }, local, accounts)
             }
         }
         get("/api/me") {
@@ -117,6 +120,7 @@ internal fun Application.authRoutes(
             call.accountResponse {
                 val token = signedIn(accounts).first
                 io { accounts.delete(token) }
+                if (wantsCookieSession()) response.cookies.append(sessionCookie("", local, 0))
                 respond(HttpStatusCode.NoContent)
             }
         }
@@ -174,13 +178,18 @@ private suspend fun ApplicationCall.respondMessage(
 private suspend fun ApplicationCall.respondAuth(
     result: AuthResult,
     local: Boolean,
+    accounts: Accounts,
 ) {
     when (result) {
         is AuthResult.SignedIn -> {
             // The token is a credential: no cache may keep the answer.
             response.header(HttpHeaders.CacheControl, "no-store")
             val cookie = wantsCookieSession()
-            if (cookie) response.cookies.append(sessionCookie(result.token, local, SESSION_SECONDS))
+            if (cookie) {
+                // A session the cookie held before (from the Arcade page, say) is revoked, not left valid unseen.
+                request.cookies[SESSION_COOKIE, CookieEncoding.RAW]?.takeIf { it.isNotBlank() }?.let { old -> io { accounts.signOut(old) } }
+                response.cookies.append(sessionCookie(result.token, local, SESSION_SECONDS))
+            }
             val body =
                 buildJsonObject {
                     put("token", JsonPrimitive(if (cookie) COOKIE_TOKEN else result.token))
