@@ -104,16 +104,18 @@ passed the Toolchain simulator tests and linked the Gradle framework.
 
 | Target at `49edf5e` | Gradle tests passed | Toolchain tests passed |
 |---|---:|---:|
-| JVM and Android host, combined | 1,068 (666 JVM, 402 Android host) | 1,071 |
+| JVM (including server) | 666 | 669 |
+| Android host | 402 | 402 |
 | Kotlin/JS (Node) | 385 | Unsupported in 0.14.1 |
 | Wasm (Node / Chromium) | 385 (Node) | 402 (Chromium) |
-| linuxX64 | See CI XML reports | 341 |
-| iOS simulator | See CI XML reports | 402 |
+| linuxX64 | 341 | 341 |
+| iOS simulator | 402 | 402 |
 
-Gradle's Windows XML reports supply the JVM, Android host and Node totals. The linked Linux and macOS Toolchain
-jobs supply the Toolchain totals. The three extra JVM tests exercise the local `embedded-templates` plugin, which
-Gradle does not build. The Toolchain also runs 17 common `render` tests in Chromium. Gradle's Wasm suite covers
-the other modules under Node.
+Gradle's XML reports come from the [Linux comparison run](https://github.com/aioanei/spawnkit/actions/runs/46545033615)
+and the [macOS comparison run](https://github.com/aioanei/spawnkit/actions/runs/46545033543), which used the source
+at `49edf5e`. The Toolchain totals come from its test logs. The three extra JVM tests exercise the local
+`embedded-templates` plugin. The Toolchain also runs 17 common `render` tests in Chromium. Gradle's Wasm suite
+covers the other modules under Node.
 
 CI uploads Gradle XML as `gradle-test-results` and `gradle-ios-test-results`. Count the `tests` attributes of
 `testsuite` elements, less failures, errors and skipped tests, grouped by the Gradle task directory. The Toolchain
