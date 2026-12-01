@@ -117,6 +117,66 @@ class AccountStateTest {
         }
 
     @Test
+    fun aSavedSignInShowsBeforeTheServerAnswers() =
+        runTest {
+            val first = accounts()
+            first.address = "https://arcade.example.org"
+            first.signIn("ada@example.com", "correct horse")
+            advanceUntilIdle()
+
+            val next = accounts()
+            next.start()
+
+            assertTrue(next.signedIn, "signed in from the saved profile, without waiting for the server")
+            assertEquals("Ada", next.account?.displayName)
+            assertFalse(FakeAccountService.TOKEN in secrets.read(AccountState.PROFILE_NAME).orEmpty())
+        }
+
+    @Test
+    fun anUnreachableServerKeepsTheSavedSignIn() =
+        runTest {
+            val first = accounts()
+            first.address = "https://arcade.example.org"
+            first.signIn("ada@example.com", "correct horse")
+            advanceUntilIdle()
+            server.meFailure = AccountException("Unable to reach the SpawnKit server. Check its address and your connection.", 0)
+
+            val next = accounts()
+            next.start()
+            advanceUntilIdle()
+
+            assertTrue(next.signedIn)
+            assertEquals(FakeAccountService.TOKEN, secrets.read(AccountState.TOKEN_NAME))
+            assertContains(next.notice.orEmpty(), "still signed in")
+        }
+
+    @Test
+    fun signingOutForgetsTheSavedProfile() =
+        runTest {
+            val accounts = accounts()
+            accounts.address = "https://arcade.example.org"
+            accounts.signIn("ada@example.com", "correct horse")
+            advanceUntilIdle()
+            assertNotNull(secrets.read(AccountState.PROFILE_NAME))
+
+            accounts.signOut()
+            advanceUntilIdle()
+
+            assertNull(secrets.read(AccountState.PROFILE_NAME))
+            accounts().start()
+            assertFalse(accounts().signedIn)
+        }
+
+    @Test
+    fun aBuiltInServerNeedsNoAddress() =
+        runTest {
+            val builtIn = AccountState(secrets, this, service = { server }, defaultServer = "https://noslopify.com")
+            assertTrue(builtIn.fixedServer)
+            assertEquals("https://noslopify.com", builtIn.address)
+            assertFalse(accounts().fixedServer)
+        }
+
+    @Test
     fun refusalsBecomePlainNotices() =
         runTest {
             server.signInFailure = AccountException("Email or password is not right.", 401)

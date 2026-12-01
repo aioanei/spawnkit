@@ -9,6 +9,7 @@ fun main() =
             onCloseRequest = ::exitApplication,
             title = "SpawnKit",
         ) {
-            App()
+            // SPAWNKIT_SERVER points the builder at another server, such as a local one for development.
+            App(serverAddress = System.getenv("SPAWNKIT_SERVER")?.trim()?.ifEmpty { null })
         }
     }

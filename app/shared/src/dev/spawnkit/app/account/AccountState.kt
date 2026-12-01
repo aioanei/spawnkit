@@ -27,6 +27,13 @@ import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 /**
  * One HTTP client for every SpawnKit server call; the platform's engine is found on the classpath. Engines time out
@@ -52,6 +59,13 @@ private const val SERVER_WORK_MILLIS = 240_000L
  * The creator's SpawnKit account in the builder (C11b, ADR-0010): which server, who is signed in, and the session.
  * The session token lives only in [secrets]; it is never shown, logged or put in projects. A token the server no longer
  * accepts signs the builder out with a plain notice. Network calls run in [scope]; their failures become [notice]s.
+ *
+ * Who is signed in is remembered next to the session (the name, email and plan, never the token), so a restart shows
+ * the account at once and checks with the server in the background. Only the server saying the session ended signs
+ * out; an unreachable server keeps the saved sign-in.
+ *
+ * A [defaultServer] is built in: the creator never types an address ([fixedServer]). Without one, as in a self-hosted
+ * web build with no server set, the account screen asks for it.
  */
 class AccountState(
     private val secrets: SecretStore,
@@ -65,6 +79,9 @@ class AccountState(
 ) {
     /** The server address being typed or used. */
     var address by mutableStateOf(secrets.read(SERVER_NAME) ?: defaultServer)
+
+    /** Whether the server is built in, so the account screen shows no address field. */
+    val fixedServer: Boolean = defaultServer.isNotBlank()
 
     /** What the server offers, once checked. */
     var status by mutableStateOf<ServerStatus?>(null)
@@ -110,15 +127,38 @@ class AccountState(
         return HostedChoice("$at#${signedInAs.id}", hostedModel(at, token))
     }
 
-    /** Restores a saved session: the server must still accept its token. */
+    /**
+     * Restores a saved session: the remembered account shows at once, then the server is asked in the background. A
+     * session the server no longer accepts signs out; when the server cannot be reached the saved sign-in stays.
+     */
     fun start() {
         val saved = secrets.read(SERVER_NAME) ?: return
         val token = secrets.read(TOKEN_NAME) ?: return
-        run {
+        account = savedProfile()
+        scope.launch {
             val api = service(saved)
-            status = api.status()
-            account = api.me(token)
-            games.replaceWith(api.myGames(token))
+            try {
+                val profile = api.me(token)
+                account = profile
+                remember(profile)
+                games.replaceWith(api.myGames(token))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (problem: AccountException) {
+                when {
+                    problem.status == 401 -> clear(SESSION_ENDED)
+                    account != null -> notice = OFFLINE
+                    else -> notice = problem.message
+                }
+                return@launch
+            }
+            try {
+                status = api.status()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: AccountException) {
+                // Signed in already; what the server offers is checked again with the next request.
+            }
         }
     }
 
@@ -301,6 +341,7 @@ class AccountState(
         secrets.write(TOKEN_NAME, session.token)
         address = server
         account = session.account
+        remember(session.account)
         notice = null
         games.clear()
         scope.launch {
@@ -318,11 +359,38 @@ class AccountState(
 
     private fun clear(message: String?) {
         secrets.delete(TOKEN_NAME)
+        secrets.delete(PROFILE_NAME)
         account = null
         games.clear()
         awaitingCode = null
         awaitingReset = null
         notice = message
+    }
+
+    /** Remembers who is signed in, without the token, so the next start shows the account at once. */
+    private fun remember(profile: AccountProfile) {
+        val json =
+            buildJsonObject {
+                put("id", JsonPrimitive(profile.id))
+                put("displayName", JsonPrimitive(profile.displayName))
+                profile.email?.let { put("email", JsonPrimitive(it)) }
+                put("plan", JsonPrimitive(profile.plan))
+            }
+        secrets.write(PROFILE_NAME, json.toString())
+    }
+
+    /** The remembered account, or `null` when there is none or it cannot be read. */
+    private fun savedProfile(): AccountProfile? {
+        val text = secrets.read(PROFILE_NAME) ?: return null
+        return runCatching {
+            val json = Json.parseToJsonElement(text).jsonObject
+            AccountProfile(
+                id = json.getValue("id").jsonPrimitive.long,
+                displayName = json.getValue("displayName").jsonPrimitive.content,
+                email = json["email"]?.jsonPrimitive?.contentOrNull,
+                plan = json.getValue("plan").jsonPrimitive.content,
+            )
+        }.getOrNull()
     }
 
     private fun api(): AccountService = service(checkedAddress(address))
@@ -361,6 +429,14 @@ class AccountState(
 
         /** Secret name of the server address the session belongs to. */
         const val SERVER_NAME = "spawnkit-server"
+
+        /** Secret name of the remembered account (name, email and plan as JSON; never the token). */
+        const val PROFILE_NAME = "spawnkit-profile"
+
+        /** The server that the apps use when none is set (the public SpawnKit Arcade). */
+        const val PUBLIC_SERVER = "https://noslopify.com"
+
+        private const val OFFLINE = "Couldn't reach the SpawnKit server. You're still signed in; try again when you're online."
 
         private const val SIGN_IN_FIRST = "Sign in to your SpawnKit account first."
         private const val SESSION_ENDED = "Your session ended. Sign in again."
