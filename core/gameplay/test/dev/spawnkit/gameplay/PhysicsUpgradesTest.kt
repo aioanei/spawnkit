@@ -17,6 +17,7 @@ class PhysicsUpgradesTest : PlayHarness() {
         world.set(objectWithPhysics, engine.gameplay.body, Body())
         world.set(objectWithPhysics, engine.gameplay.solid, Solid())
 
+        // Recorded on pre-C21 code: default bodies and solids must keep this hash. Never re-record it.
         assertEquals(-8259274085217746461L, world.stateHash())
     }
 
