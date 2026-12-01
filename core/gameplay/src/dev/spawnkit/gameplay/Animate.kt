@@ -68,7 +68,13 @@ internal class AnimateSystem(
                         else -> SheetRows.SIDE_IDLE
                     }.toLong()
                 }
-            val clock = if (moving || (!top && inAir)) animate.clock + 1L else 0L
+            // Top-down characters stand on frame 0; side-view rows (idle breathing too) play, restarting when the row changes.
+            val clock =
+                when {
+                    top -> if (moving) animate.clock + 1L else 0L
+                    row != sprite.row -> 1L
+                    else -> animate.clock + 1L
+                }
             val frame = (clock * animate.fps / TICKS).toLong() % sprite.columns.coerceAtLeast(1L)
             val mirror = if (!top && abs(dx) > EPSILON) dx < 0.0 else sprite.flipX
             world.set(entity, graphics.sprite, sprite.copy(row = row, frame = frame, flipX = mirror))
