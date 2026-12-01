@@ -98,13 +98,16 @@ public object PixelKit {
             recipe(
                 "hero-top",
                 "Top-down hero",
-                "The player seen from above. Move in eight directions. Walls stop it and a camera follows it.",
+                "The player seen from above. Move in eight directions. Walls stop it, villagers bump into it rather than shove " +
+                    "it, and a camera follows it.",
                 KitCategory.Characters,
                 KitView.TopDown,
             ) {
+                // Solid, so a wandering solid villager stops at the hero instead of pushing it into a wall.
                 pieceObject(
                     1.0,
                     tag = PLAYER,
+                    solid = true,
                     extra =
                         listOf(
                             ComponentDoc(BODY, mapOf("gravity" to 0.0)),
@@ -139,10 +142,21 @@ public object PixelKit {
                 "slime",
                 "Slime",
                 "Patrols between walls and ledges.",
-                KitView.Any,
+                KitView.Side,
                 ComponentDoc(BODY),
                 ComponentDoc(MOVER),
                 ComponentDoc(ANIMATE),
+            ),
+            enemy(
+                "slime-top",
+                "Top-down slime",
+                "Patrols back and forth across the floor, turning at walls.",
+                KitView.TopDown,
+                ComponentDoc(BODY, mapOf("gravity" to 0.0)),
+                ComponentDoc(MOVER),
+                // The slime's sheet is one bouncing row, so the side style plays it and mirrors it as it turns.
+                ComponentDoc(ANIMATE),
+                sheet = "slime",
             ),
             enemy(
                 "bat",
@@ -210,10 +224,23 @@ public object PixelKit {
                 val water = pieceObject(4.0, 1.0, repeat = true, tag = "hazard")
                 rules(water, restart())
             },
-            recipe("crate", "Crate", "Walk into the crate to push it.", KitCategory.Tiles, KitView.Any) {
+            recipe("crate", "Crate", "Walk into the crate to push it. It falls off ledges.", KitCategory.Tiles, KitView.Side) {
                 pieceObject(1.0, extra = listOf(ComponentDoc(BODY), ComponentDoc(SOLID, mapOf("pushable" to true))))
             },
             // Tiles, top-down.
+            recipe(
+                "crate-top",
+                "Top-down crate",
+                "Walk into the crate to push it across the floor.",
+                KitCategory.Tiles,
+                KitView.TopDown,
+                sheet = "crate",
+            ) {
+                pieceObject(
+                    1.0,
+                    extra = listOf(ComponentDoc(BODY, mapOf("gravity" to 0.0)), ComponentDoc(SOLID, mapOf("pushable" to true))),
+                )
+            },
             recipe("grass-floor", "Grass floor", "A field of grass to walk on.", KitCategory.Tiles, KitView.TopDown) {
                 pieceObject(10.0, layer = FLOOR, repeat = true)
             },
@@ -400,14 +427,15 @@ public object PixelKit {
         return recipe
     }
 
-    /** An enemy: touching the player starts the scene again. */
+    /** An enemy drawn with sheet [sheet]: touching the player starts the scene again. */
     private fun enemy(
         id: String,
         name: String,
         looks: String,
         view: KitView,
         vararg components: ComponentDoc,
-    ) = recipe(id, name, "$looks Touching the player starts the scene again.", KitCategory.Enemies, view) {
+        sheet: String = id,
+    ) = recipe(id, name, "$looks Touching the player starts the scene again.", KitCategory.Enemies, view, sheet) {
         val enemy = pieceObject(1.0, tag = "enemy", extra = components.toList())
         rules(enemy, restart())
     }

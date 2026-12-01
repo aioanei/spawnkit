@@ -111,6 +111,40 @@ class PixelKitTest {
     }
 
     @Test
+    fun noTopDownPieceFalls() {
+        for (piece in PixelKit.pieces.filter { it.view != KitView.Side }) {
+            editor = Editor(engine.runtime, programs = engine.programs)
+            put(piece.id)
+            for (body in objects().mapNotNull { it.component("gameplay:body") }) {
+                assertEquals(0.0, body.values["gravity"], "${piece.id} (${piece.view}) has a Body without gravity")
+            }
+        }
+    }
+
+    @Test
+    fun aTopDownRoomKeepsItsCrateAndSlimeInPlaceAndTheHeroPushesTheCrate() {
+        put("grass-floor")
+        put("hero-top", -2.0, 0.0)
+        put("crate-top", 0.0, 0.0)
+        put("slime-top", -2.0, 3.0)
+        val play = play()
+        val crate = checkNotNull(play.entity(objects().single { it.name == "Top-down crate" }.id))
+
+        fun crateAt() = play.world.get(crate, engine.graphics.transform)!!
+
+        play.hold(null, 120)
+        assertNear(0.0, crateAt().y, "the crate stays where it was put")
+        assertNear(0.0, crateAt().x, "the crate stays where it was put")
+        assertNear(3.0, play.y("enemy"), "the slime patrols across without falling")
+        assertTrue(play.x("enemy") > -2.0, "the slime patrols, was at ${play.x("enemy")}")
+
+        play.hold(StandardActions.RIGHT, 60)
+        assertTrue(crateAt().x > 1.0, "walking into the crate pushes it, was at ${crateAt().x}")
+        assertNear(0.0, crateAt().y, "the pushed crate stays on its row")
+        assertNear(crateAt().x - 1.0, play.x("player"), "the hero stops at the crate's edge")
+    }
+
+    @Test
     fun everyPieceApplies() {
         assertEquals(
             PixelKit.pieces.size,
