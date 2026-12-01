@@ -88,6 +88,69 @@ class ControlsTest : PlayHarness() {
     }
 
     @Test
+    fun theWallJumpPushOutlastsHeldInput() {
+        add("Wall", 1.0, 0.0, height = 10.0, extra = listOf(solid))
+        add("Player", 0.0, 0.0, extra = listOf(controls("wallJump" to true), body()))
+        val play = play().hold(StandardActions.RIGHT).tick()
+        play.hold(StandardActions.RIGHT, StandardActions.JUMP).tick()
+        play.hold(StandardActions.RIGHT).tick(9)
+        val before = play.x("player")
+        play.tick()
+
+        assertTrue(play.x("player") < before, "10 ticks after the wall jump it still moves away from the wall")
+        assertEquals(-5.0, play.body("player").vx, 1e-9)
+        play.tick(2)
+        assertEquals(-5.0, play.body("player").vx, 1e-9, "Left and Right wait for 12 ticks")
+        play.tick()
+        assertEquals(5.0, play.body("player").vx, 1e-9, "then Right steers again")
+    }
+
+    @Test
+    fun jumpsFromTheFootOfALadder() {
+        ground()
+        add("Ladder", 0.0, 1.0, height = 7.0, extra = listOf(ComponentDoc("gameplay:climbable")))
+        add("Player", 0.0, 4.0, extra = listOf(controls(), body()))
+        val play = play().tick(5)
+        assertFalse(play.body("player").climbing, "standing at the foot is not climbing")
+        play.hold(StandardActions.JUMP).tick()
+        play.hold().tick(10)
+
+        assertTrue(play.y("player") < 2.5, "the jump rises up the ladder, was ${play.y("player")}")
+        assertFalse(play.body("player").climbing)
+        assertTrue(play.body("player").vy < 0.0, "still rising, not frozen on the ladder")
+    }
+
+    @Test
+    fun fallsPastALadderWithoutFreezing() {
+        ground()
+        add("Ladder", 0.0, 0.0, height = 4.0, extra = listOf(ComponentDoc("gameplay:climbable")))
+        add("Player", 0.0, -3.0, extra = listOf(controls(), body()))
+        val play = play().tick(10)
+        assertFalse(play.body("player").climbing)
+        assertTrue(play.y("player") > -2.5)
+        play.tick(80)
+
+        assertEquals(4.0, play.y("player"), 1e-9, "it lands on the ground below the ladder")
+    }
+
+    @Test
+    fun climbsWhileHoldingUpAndJumpsOffTheLadder() {
+        ground()
+        add("Ladder", 0.0, 1.0, height = 7.0, extra = listOf(ComponentDoc("gameplay:climbable")))
+        add("Player", 0.0, 4.0, extra = listOf(controls(), body()))
+        val play = play().tick(5).hold(StandardActions.UP).tick(30)
+
+        assertTrue(play.body("player").climbing)
+        assertEquals(1.5, play.y("player"), 1e-9, "climbs at 5 per second")
+        play.hold(StandardActions.JUMP).tick()
+        assertFalse(play.body("player").climbing)
+        assertTrue(play.y("player") < 1.5, "Jump leaves the ladder upward")
+        play.hold().tick(120)
+        assertEquals(4.0, play.y("player"), 1e-9, "and lands on the ground")
+        assertFalse(play.body("player").climbing)
+    }
+
+    @Test
     fun laddersLetYouClimbAndStopWithoutGravity() {
         add("Ladder", 0.0, 0.0, height = 8.0, extra = listOf(ComponentDoc("gameplay:climbable")))
         add("Player", 0.0, 0.0, extra = listOf(controls(), body()))
