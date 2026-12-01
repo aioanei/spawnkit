@@ -26,10 +26,14 @@ import dev.spawnkit.graphics.CameraView
 import dev.spawnkit.graphics.DrawItem
 import dev.spawnkit.graphics.RenderList
 import dev.spawnkit.graphics.Shape2D
+import dev.spawnkit.graphics.ViewMode
 import dev.spawnkit.graphics.ViewTransform
 import dev.spawnkit.runtime.EntityHandle
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Visual options for drawing a [RenderList]; editors enable the grid and selection outlines, players do not. */
@@ -88,7 +92,7 @@ fun DrawScope.drawRenderList(
     drawRect(style.background)
     if (style.showGrid) drawGrid(view, style.gridColor)
     val toScreen = view.worldToScreen
-    for (item in frame.items) {
+    for (item in frame.forCamera(view.camera).items) {
         val screen = toScreen * item.transform
         withTransform({ transform(screen.toMatrix()) }) {
             val topLeft = Offset((-item.width / 2).toFloat(), (-item.height / 2).toFloat())
@@ -149,20 +153,44 @@ private fun DrawScope.drawSprite(
         drawLine(Color.White.copy(alpha = 0.6f), topLeft, topLeft + Offset(box.width, box.height), strokeWidth = box.minDimension / 20)
         return
     }
-    val toImage =
+    val cellWidth = (image.width / item.columns.coerceAtMost(image.width.toLong()).toInt()).coerceAtLeast(1)
+    val cellHeight = (image.height / item.rows.coerceAtMost(image.height.toLong()).toInt()).coerceAtLeast(1)
+    val cellX = (item.frame.toInt() * cellWidth).coerceAtMost(image.width - cellWidth)
+    val cellY = (item.row.toInt() * cellHeight).coerceAtMost(image.height - cellHeight)
+    val filter = if (item.tint == 0xFFFFFFFFL) null else ColorFilter.tint(argb(item.tint), BlendMode.Modulate)
+    val quality = if (item.pixelated) FilterQuality.None else FilterQuality.Low
+    // Box space is world units from the top-left corner; mirroring flips the whole box about its centre.
+    val toBox =
         Affine2D(1.0, 0.0, 0.0, 1.0, topLeft.x.toDouble(), topLeft.y.toDouble()) *
-            Affine2D(item.width / image.width, 0.0, 0.0, item.height / image.height)
-    withTransform({ transform(toImage.toMatrix()) }) {
-        val filter = if (item.tint == 0xFFFFFFFFL) null else ColorFilter.tint(argb(item.tint), BlendMode.Modulate)
-        drawImage(
-            image,
-            IntOffset.Zero,
-            IntSize(image.width, image.height),
-            IntOffset.Zero,
-            IntSize(image.width, image.height),
-            colorFilter = filter,
-            filterQuality = if (item.pixelated) FilterQuality.None else FilterQuality.Low,
-        )
+            if (item.flipX) Affine2D(-1.0, 0.0, 0.0, 1.0, item.width, 0.0) else Affine2D.IDENTITY
+    // A repeating sprite tiles its cell at the cell's own size, 16 pixels to a world unit, so pixel art is never stretched.
+    val unitWidth = if (item.repeat) cellWidth / PIXELS_PER_UNIT else item.width
+    val unitHeight = if (item.repeat) cellHeight / PIXELS_PER_UNIT else item.height
+    val tilesAcross = if (item.repeat) tileCount(item.width, unitWidth) else 1
+    val tilesDown = if (item.repeat) tileCount(item.height, unitHeight) else 1
+    for (down in 0 until tilesDown) {
+        for (across in 0 until tilesAcross) {
+            // The last tile in a row or column is cut short and shows only part of the cell.
+            val tileWidth = min(unitWidth, item.width - across * unitWidth)
+            val tileHeight = min(unitHeight, item.height - down * unitHeight)
+            val sourceWidth = if (item.repeat) (cellWidth * tileWidth / unitWidth).roundToInt().coerceIn(1, cellWidth) else cellWidth
+            val sourceHeight = if (item.repeat) (cellHeight * tileHeight / unitHeight).roundToInt().coerceIn(1, cellHeight) else cellHeight
+            val tile =
+                toBox *
+                    Affine2D(1.0, 0.0, 0.0, 1.0, across * unitWidth, down * unitHeight) *
+                    Affine2D(tileWidth / sourceWidth, 0.0, 0.0, tileHeight / sourceHeight)
+            withTransform({ transform(tile.toMatrix()) }) {
+                drawImage(
+                    image,
+                    IntOffset(cellX, cellY),
+                    IntSize(sourceWidth, sourceHeight),
+                    IntOffset.Zero,
+                    IntSize(sourceWidth, sourceHeight),
+                    colorFilter = filter,
+                    filterQuality = quality,
+                )
+            }
+        }
     }
 }
 
@@ -174,6 +202,10 @@ private fun DrawScope.drawGrid(
     var step = 1.0
     while (step * view.scale < MIN_GRID_PX) step *= 10.0
     while (step / 10.0 * view.scale >= MIN_GRID_PX && step > 1e-6) step /= 10.0
+    if (view.camera.mode == ViewMode.Isometric) {
+        drawIsometricGrid(view, color, step)
+        return
+    }
     val (left, top) = view.toWorld(0.0, 0.0)
     val (right, bottom) = view.toWorld(view.widthPx, view.heightPx)
     val firstX = floor(left / step).toLong()
@@ -198,8 +230,62 @@ private fun DrawScope.drawGrid(
     }
 }
 
+private fun DrawScope.drawIsometricGrid(
+    view: ViewTransform,
+    color: Color,
+    step: Double,
+) {
+    val corners =
+        listOf(
+            view.toWorld(0.0, 0.0),
+            view.toWorld(view.widthPx, 0.0),
+            view.toWorld(0.0, view.heightPx),
+            view.toWorld(view.widthPx, view.heightPx),
+        )
+    val left = corners.minOf { it.first }
+    val right = corners.maxOf { it.first }
+    val top = corners.minOf { it.second }
+    val bottom = corners.maxOf { it.second }
+    val projection = view.worldToScreen
+
+    fun point(
+        x: Double,
+        y: Double,
+    ): Offset {
+        val (px, py) = projection.apply(x, y)
+        return Offset(px.toFloat(), py.toFloat())
+    }
+    val firstX = floor(left / step).toLong()
+    val firstY = floor(top / step).toLong()
+    val countX = ((right - left) / step).toLong().coerceIn(0, MAX_GRID_LINES) + 2
+    val countY = ((bottom - top) / step).toLong().coerceIn(0, MAX_GRID_LINES) + 2
+    for (i in 0 until countX) {
+        val x = (firstX + i) * step
+        drawLine(color, point(x, top), point(x, bottom))
+    }
+    for (i in 0 until countY) {
+        val y = (firstY + i) * step
+        drawLine(color, point(left, y), point(right, y))
+    }
+}
+
 private const val MIN_GRID_PX = 32.0
 private const val MAX_GRID_LINES = 1_000L
+
+/** Bounds the tiles drawn per axis, so a huge repeating sprite cannot stall a frame. */
+private const val MAX_TILES_PER_AXIS = 256
+
+/** Pixel art scale: 16 image pixels make one world unit. */
+private const val PIXELS_PER_UNIT = 16.0
+
+/** Tiles of [unit] world units needed to cover [size], at least one and at most [MAX_TILES_PER_AXIS]. */
+private fun tileCount(
+    size: Double,
+    unit: Double,
+): Int = ceil(size / unit - TILE_EPSILON).toInt().coerceIn(1, MAX_TILES_PER_AXIS)
+
+/** Ignores a sliver of a tile left over by rounding. */
+private const val TILE_EPSILON = 1e-9
 
 /** A camera safe to render: an invalid zoom (non-finite or not positive) falls back to 1. */
 private fun safeCamera(camera: CameraView): CameraView =

@@ -14,7 +14,7 @@ public class GamePreset(
     public val name: String,
     /** One line that tells creators what the game is. */
     public val pitch: String,
-    /** Rule blocks the preset shows how to use, by their names in the rule editor; the picker lists them. */
+    /** Features the preset shows how to use, by their names in the builder. */
     public val teaches: List<String>,
     /**
      * Whether this is a complete game (C17): a full home screen, levels or areas, kept values, a shop with test
@@ -99,6 +99,12 @@ public object GamePresets {
                     "Go to scene",
                 ),
                 complete = true,
+            ),
+            GamePreset(
+                "forest-quest",
+                "Forest Quest",
+                "Collect three coins, push a crate out of the way, and reach the flag in a top-down forest.",
+                listOf("Controls", "Mover", "Animate", "Camera view", "Pushable crate"),
             ),
         )
 }

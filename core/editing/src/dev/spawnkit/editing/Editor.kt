@@ -79,8 +79,12 @@ public class Editor(
             is BuildResult.Rejected -> OperationResult.Rejected(result.message)
         }
 
-    /** The current project and installed capabilities, for building catalog operations ([OperationCatalog.build]). */
-    public fun catalogContext(): CatalogContext = CatalogContext(project, runtime)
+    /**
+     * The current project and installed capabilities, for building catalog operations ([OperationCatalog.build]). The
+     * project's counter is [saveSnapshot]'s, which counts IDs retired by undo, so an operation that adds several objects
+     * can predict their IDs.
+     */
+    public fun catalogContext(): CatalogContext = CatalogContext(saveSnapshot(), runtime)
 
     /** Reverts the last step. Returns `false` when there is nothing to undo. */
     public fun undo(): Boolean {

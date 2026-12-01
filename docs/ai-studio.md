@@ -417,6 +417,14 @@ demo.
   type is not supported"), so every live Anthropic request with the full toolbox failed. See
   [Models, recording and replay](#models-recording-and-replay).
 
+## Pixel kit in the instructions (C20)
+
+The system prompt now tells the model: "For characters, items, tiles and backgrounds, prefer add_kit_piece: kit
+pieces are pixel art that come ready to play (the Hero walks and jumps, a Coin adds to Score). Use plain shapes only
+for what the kit lacks." `GameArchitectTest` asserts the prompt names `add_kit_piece`, and the hosted AI proxy reuses
+the same prompt (`HostedAi.kt`), so `:server:test` still passes. The tool itself is derived from the operation
+catalog ([operation-catalog.md](operation-catalog.md#pixel-kit-operation-c20)).
+
 ## Evidence
 
 - `StagedChangesTest` (`core/editing`, 3 tests): the workspace is untouched until accept; accept is one undo step;

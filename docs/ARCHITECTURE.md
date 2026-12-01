@@ -68,6 +68,11 @@ C7a adds the [operation and rule block catalogs](operation-catalog.md) required 
 JSON-Schema agent tools. `core/gameplay` contributes rule operations and depends on `core/editing`, as an extension
 that adds editor capabilities would. A Compose parity test checks every entry by hand and by agent tool.
 
+C21 adds [movement, physics and views](gameplay.md#movement-physics-and-views-c21). The fixed-tick schedule runs rules
+and steady movement, then Controls and Mover, collision physics, camera follow and animation. Play-state fields
+live on checkpointed components. The camera's projection and parallax affect draw lists and screen-to-world
+conversion. Physics and rule positions stay in the same 2D world coordinates in every view.
+
 C7b adds the [AI Studio core](ai-studio.md) in `ai`. Agents propose `StagedChanges` against the workspace revision
 through the derived catalog tools. They inspect, check and trace rules in the real engine. The creator accepts a
 proposal as one undoable step or rejects it. Koog 1.3.0 provides live models; labelled replays need no keys.

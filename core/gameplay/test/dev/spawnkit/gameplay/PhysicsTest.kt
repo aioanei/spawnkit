@@ -1,75 +1,13 @@
 package dev.spawnkit.gameplay
 
-import dev.spawnkit.editing.ComponentDoc
-import dev.spawnkit.editing.EditOperation
-import dev.spawnkit.editing.Editor
-import dev.spawnkit.editing.OperationResult
-import dev.spawnkit.editing.SceneWorld
-import dev.spawnkit.editing.buildSceneWorld
-import dev.spawnkit.runtime.EntityHandle
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** Platform physics (C14b): bodies fall, land, bounce, are blocked by solids and ride moving platforms. */
-class PhysicsTest {
-    private val engine = StandardEngine()
-    private val editor = Editor(engine.runtime, programs = engine.programs)
-    private val scene =
-        editor.project.scenes
-            .first()
-            .id
-
-    private fun add(
-        name: String,
-        x: Double,
-        y: Double,
-        width: Double = 1.0,
-        height: Double = 1.0,
-        extra: List<ComponentDoc> = emptyList(),
-        rules: List<Rule> = emptyList(),
-    ): String {
-        val components =
-            listOf(
-                ComponentDoc("graphics:transform", mapOf("x" to x, "y" to y)),
-                ComponentDoc("graphics:shape", mapOf("width" to width, "height" to height)),
-                ComponentDoc("gameplay:tag", mapOf("tag" to name.lowercase())),
-            ) + extra
-        val id =
-            assertIs<OperationResult.Applied>(
-                editor.apply(EditOperation.AddObject(scene, name, components = components)),
-            ).createdIds.single()
-        if (rules.isNotEmpty()) editor.apply(EditOperation.SetRules(scene, id, RuleBlocks.compile(rules)))
-        return id
-    }
-
-    private fun body(vararg values: Pair<String, Any>) = ComponentDoc("gameplay:body", mapOf(*values))
-
-    private val solid = ComponentDoc("gameplay:solid")
-
-    private fun motion(
-        vx: Double,
-        vy: Double = 0.0,
-    ) = ComponentDoc("gameplay:motion", mapOf("vx" to vx, "vy" to vy))
-
-    /** A wide floor whose top edge is at y = 4.5. */
-    private fun ground() = add("Ground", 0.0, 5.0, width = 40.0, extra = listOf(solid))
-
-    private fun play(): SceneWorld = buildSceneWorld(engine.runtime, engine.playProject(editor.project), scene, engine.programs)
-
-    private fun SceneWorld.tick(times: Int = 1) = apply { repeat(times) { world.step() } }
-
-    private fun SceneWorld.the(tag: String): EntityHandle = engine.gameplay.tagged(world, tag).single()
-
-    private fun SceneWorld.x(tag: String): Double = world.get(the(tag), engine.graphics.transform)!!.x
-
-    private fun SceneWorld.y(tag: String): Double = world.get(the(tag), engine.graphics.transform)!!.y
-
-    private fun SceneWorld.body(tag: String): Body = world.get(the(tag), engine.gameplay.body)!!
-
+class PhysicsTest : PlayHarness() {
     private fun assertNear(
         expected: Double,
         actual: Double,

@@ -94,7 +94,17 @@ class PresetGamesTest {
     @Test
     fun catalogMatchesTheEmbeddedFiles() {
         assertEquals(
-            listOf("coin-dash", "tap-targets", "maze-run", "aura-farmer", "npc-dodge", "toaster-tycoon", "sky-hopper", "star-defender"),
+            listOf(
+                "coin-dash",
+                "tap-targets",
+                "maze-run",
+                "aura-farmer",
+                "npc-dodge",
+                "toaster-tycoon",
+                "sky-hopper",
+                "star-defender",
+                "forest-quest",
+            ),
             GamePresets.all.map { it.id },
         )
         assertEquals(EmbeddedPresets.all.keys, GamePresets.all.map { it.id }.toSet())
@@ -104,19 +114,31 @@ class PresetGamesTest {
     }
 
     @Test
-    fun listedBlocksAreUsed() {
+    fun listedFeaturesAreUsed() {
         GamePresets.all.forEach { preset ->
-            val used =
-                preset
-                    .project()
-                    .scenes
-                    .flatMap { it.objects }
+            val objects = preset.project().scenes.flatMap { it.objects }
+            val ruleBlocks =
+                objects
                     .flatMap { obj -> RuleBlocks.decompile(obj.rules).filterIsInstance<RuleItem.Blocks>() }
                     .flatMap { item ->
                         (listOf(item.rule.condition) + item.rule.alsoIf).map { RuleBlockCatalog.spec(it).authoring.name } +
                             item.rule.actions.map { RuleBlockCatalog.spec(it).authoring.name }
                     }.toSet()
-            assertEquals(emptyList(), preset.teaches.filter { it !in used }, "${preset.id} lists blocks it does not use; it uses $used")
+            val components = objects.flatMap { it.components }.groupBy { it.componentId }
+            val used =
+                buildSet {
+                    addAll(ruleBlocks)
+                    for (descriptor in listOf(
+                        engine.gameplay.controlsDescriptor,
+                        engine.gameplay.moverDescriptor,
+                        engine.gameplay.animateDescriptor,
+                    )) {
+                        if (descriptor.component.id in components) add(descriptor.component.authoring.name)
+                    }
+                    if (components["graphics:camera"].orEmpty().any { it.values["view"] == "depth" }) add("Camera view")
+                    if (components["gameplay:solid"].orEmpty().any { it.values["pushable"] == true }) add("Pushable crate")
+                }
+            assertEquals(emptyList(), preset.teaches.filter { it !in used }, "${preset.id} lists features it does not use")
         }
     }
 

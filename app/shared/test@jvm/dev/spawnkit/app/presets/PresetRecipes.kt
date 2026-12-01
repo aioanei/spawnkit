@@ -32,7 +32,79 @@ internal object PresetRecipes {
             "toaster-tycoon" to ::toasterTycoon,
             "sky-hopper" to ::skyHopper,
             "star-defender" to ::starDefender,
+            "forest-quest" to ::forestQuest,
         )
+
+    fun forestQuest(): Project =
+        Recipe("Forest Quest").run {
+            renameScene("Forest")
+            val forest = sceneId
+            val win = endScene("Win", "You found the way!", "Three coins and a clear path.", "Play again", forest, 0xFF124B36)
+            open(forest)
+            kit("grass-floor", 0.0, 0.0)
+            val path = kit("path", 0.0, 2.0)
+            set(path, "graphics:sprite", "width", 8.0)
+            set(path, "graphics:sprite", "height", 1.0)
+            for (x in listOf(-4.5, 4.5)) {
+                set(kit("wall", x, 0.0), "graphics:sprite", "height", 9.0)
+            }
+            for (y in listOf(-4.5, 4.5)) {
+                set(kit("fence", 0.0, y), "graphics:sprite", "width", 10.0)
+            }
+            kit("house", -3.0, -2.7)
+            kit("tree", -1.6, -2.2)
+            kit("tree", 1.2, -2.8)
+            kit("tree", 3.4, -0.8)
+            kit("flowers", -3.7, 0.7)
+            kit("flowers", 2.2, 0.3)
+            kit("hero-top", -3.5, 2.0)
+            val camera =
+                state.scene.objects
+                    .single { it.component("graphics:camera") != null }
+                    .id
+            set(camera, "graphics:camera", "view", "depth")
+            set(camera, "graphics:camera", "zoom", 0.8)
+            kit("villager", -3.0, -0.9)
+            for ((x, y) in listOf(-1.5 to -0.5, 0.0 to -3.5)) {
+                val slime = kit("slime-top", x, y)
+                set(slime, "gameplay:mover", "distance", 1.2)
+                set(slime, "gameplay:mover", "speed", 1.6)
+            }
+            kit("ghost", 3.0, -3.4)
+            listOf(-2.2, -0.8, 0.5).forEach { x -> kit("coin", x, 2.0) }
+            kit("crate-top", 1.5, 2.0)
+            // Fences line the path from the crate to the flag, so the crate truly blocks the way.
+            for (y in listOf(1.0, 3.0)) {
+                set(kit("fence", 2.5, y), "graphics:sprite", "width", 3.0)
+            }
+            val flag = kit("flag", 3.2, 2.0)
+            ok(
+                state.applyCatalog(
+                    "remove_rule",
+                    mapOf("scene" to sceneId, "object" to flag, "rule" to 1L),
+                ),
+            )
+            rule(
+                flag,
+                Rule(
+                    Condition.Touching("player"),
+                    alsoIf = listOf(Condition.NumberIs(Target.Tagged("score"), Comparison.AtLeast, 3)),
+                    actions = listOf(Action.GoToScene(win)),
+                ),
+            )
+            titleScreen(
+                0xFF124B36,
+                "Collect three coins and reach the flag.",
+                listOf(
+                    "Controls move the hero.",
+                    "Animate chooses the sprite.",
+                    "Mover directs the creatures.",
+                    "Push the crate along the path.",
+                    "Three coins unlock the flag.",
+                ),
+                listOf("Try this: change the camera", "view to Isometric 2.5D."),
+            )
+        }
 
     private val keyMoves =
         listOf(
@@ -798,6 +870,15 @@ private class Recipe(
     }
 
     fun open(scene: String) = state.selectScene(scene)
+
+    fun kit(
+        piece: String,
+        x: Double,
+        y: Double,
+    ): String =
+        ok(state.applyCatalog("add_kit_piece", mapOf("scene" to sceneId, "piece" to piece, "x" to x, "y" to y)))
+            .createdIds
+            .first { state.scene.find(it) != null }
 
     /** Drops palette preset [preset] at ([x], [y]) and names it [name]. */
     fun place(

@@ -50,6 +50,18 @@ applies `ReparentObject` and sets the object's position and scale relative to th
 edits live next to the blocks because block rules are renumbered by position. A generic move in `core/editing` would
 leave problems pointing at the wrong rule.
 
+## Pixel kit operation (C20)
+
+| Operation | Parameters | Effect |
+|---|---|---|
+| `add_kit_piece` | scene, piece, x, y | adds a ready-to-play pixel-art piece (image, object, components and rules) as one undo step |
+
+The scene is an ID, the piece is a kit piece ID from `PixelKit` (such as `coin`), and x and y are in world units. It reuses an
+image already in the game (same SHA-256), adds the Score, Lives or Keys label a piece needs (stacked at x -2.5 and y -4.0, -3.3,
+-2.6, text size 0.6, inside the first camera if there is one), adds a following camera for a hero when the scene has none, and
+refuses plainly when the object ID counter is stale. Its builder control is the Kit shelf in the Add panel and its
+agent tool is derived from the same spec (`OperationParityTest`). See [Pixel kit](gameplay.md#pixel-kit-c20).
+
 ## Rule block catalog (`core/gameplay`, `RuleBlockCatalog`)
 
 Every `Condition` and `Action` has one `BlockSpec`. It holds an ID (`Touching`, `ChangeNumber`, …), part, name,

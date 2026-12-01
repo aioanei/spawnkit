@@ -7,6 +7,7 @@
 | [Kotlin agent skills](https://github.com/Kotlin/kotlin-agent-skills) (JetBrains) | coding-agent instructions (`.claude/skills`, `.agents/skills`, locked by `skills-lock.json`) | Apache-2.0 |
 | [ktlint](https://github.com/pinterest/ktlint) rule engine and standard rules | build-time lint in `plugins/ktlint` (not shipped in apps) | MIT |
 | [Chewy font (Sideshow / Font Diner)](https://github.com/google/fonts/tree/main/apache/chewy) | in-game HUD text (`render/composeResources/font/chewy.ttf`) | Apache-2.0 — [Apache-2.0-Chewy.txt](licenses/Apache-2.0-Chewy.txt) |
+| SpawnKit pixel kit — original 16×16 art drawn for SpawnKit (`core/gameplay/.../kit/`) | 34 sprite sheets and 37 ready-to-play pieces; contact sheet in [kit-contact-sheet.png](media/kit-contact-sheet.png) | Apache-2.0 |
 | [Koog](https://github.com/JetBrains/koog) 1.3.0 (JetBrains) | live-model adapter in `ai` (`prompt-executor-anthropic-client`, `prompt-executor-model`, `http-client-ktor`), with Ktor client engines (OkHttp, Darwin, JS) | Apache-2.0 |
 | [JNA](https://github.com/java-native-access/jna) 5.19.1 (`jna-platform`) | Windows DPAPI encryption of assistant keys in the desktop builder (`app/shared`, JVM only) | Apache-2.0 or LGPL-2.1 (dual license; used under Apache-2.0) |
 | [Exposed](https://github.com/JetBrains/Exposed) 1.6.1 (JetBrains) | server database access (`exposed-core`, `exposed-jdbc`) | Apache-2.0 |

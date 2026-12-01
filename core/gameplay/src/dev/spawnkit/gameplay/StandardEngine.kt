@@ -4,6 +4,7 @@ import dev.spawnkit.editing.EditingOperations
 import dev.spawnkit.editing.OperationCatalog
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.instantiateObject
+import dev.spawnkit.gameplay.kit.PixelKit
 import dev.spawnkit.graphics.Graphics2D
 import dev.spawnkit.graphics.Transform2D
 import dev.spawnkit.program.ProgramFeature
@@ -53,12 +54,12 @@ public class StandardEngine(
     /** Transforms, shapes, sprites, text and cameras. */
     public val graphics: Graphics2D = Graphics2D(builder)
 
-    /** Tags, numbers, random numbers, touching and tapping. */
-    public val gameplay: Gameplay = Gameplay(builder, graphics, seed)
-
     /** Standard input actions by ID (see [StandardActions]). */
     public val actions: Map<String, InputAction> =
         StandardActions.ALL.associate { (id, name) -> id to builder.action(id, AuthoringInfo(name, category = "Input")) }
+
+    /** Tags, numbers, random numbers, touching and tapping. */
+    public val gameplay: Gameplay = Gameplay(builder, graphics, seed, actions)
 
     /** Everything rules can read, change and call. */
     public val host: ProgramHost = gameplay.bind(ProgramHostBuilder(limits)).inputs(actions.values.toList()).build()
@@ -70,11 +71,12 @@ public class StandardEngine(
     public val runtime: Runtime = builder.build()
 
     /**
-     * Everything creators and agents can do to a project of this engine: the general editor operations, grouping and rule
-     * edits.
+     * Everything creators and agents can do to a project of this engine: the general editor operations, grouping, rule
+     * edits and the pixel kit.
      * The builder's controls and the agent tools both use these entries (ADR-0009).
      */
-    public val operations: OperationCatalog = EditingOperations.catalog + ObjectOperations.catalog + RuleOperations.catalog
+    public val operations: OperationCatalog =
+        EditingOperations.catalog + ObjectOperations.catalog + RuleOperations.catalog + PixelKit.catalog
 
     /**
      * The scene a "Go to scene" block asked for during the last ticks of [world], or `null`; see [takeRequests]. Spawn

@@ -57,8 +57,11 @@ public class StagedChanges(
             is BuildResult.Rejected -> OperationResult.Rejected(result.message)
         }
 
-    /** Catalog context against the staged project, so agents refer to objects they created earlier. */
-    public fun catalogContext(): CatalogContext = CatalogContext(project, target.runtime)
+    /**
+     * Catalog context against the staged project, so agents refer to objects they created earlier. Its counter is
+     * [nextId], so operations that add several objects predict their IDs.
+     */
+    public fun catalogContext(): CatalogContext = CatalogContext(scratch.saveSnapshot(), target.runtime)
 
     /** Removes the last staged step. Returns `false` when nothing is staged. */
     public fun undoLast(): Boolean {

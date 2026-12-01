@@ -182,6 +182,25 @@ class OperationParityTest {
                     { tap("image-remove:Logo") },
                     { mapOf("image" to project.images.single().id) },
                 ),
+            "add_kit_piece" to
+                Case(
+                    // The Kit shelf (C20, Task 5) calls the same catalog entry; until it exists, the builder's path is
+                    // EditorState.applyCatalog.
+                    ui = { state ->
+                        runOnIdle {
+                            state.applyCatalog(
+                                "add_kit_piece",
+                                mapOf(
+                                    "scene" to state.sceneId,
+                                    "piece" to "hero-side",
+                                    "x" to 2.0,
+                                    "y" to 0.0,
+                                ),
+                            )
+                        }
+                    },
+                    tool = { mapOf("scene" to sceneId, "piece" to "hero-side", "x" to 2.0, "y" to 0.0) },
+                ),
             "move_into" to
                 Case(
                     { select("Coin") },
@@ -552,6 +571,30 @@ class OperationParityTest {
     }
 
     @Test
+    fun theSpriteSheetPropertiesGiveTheSameResultByHandAndByAgentTool() {
+        fun sheetCase(
+            property: String,
+            value: Any,
+            tapTag: String,
+            advanced: Boolean = false,
+        ) = Case(
+            {
+                showAdvanced = advanced
+                apply(EditOperation.AddObject(sceneId, "Picture", components = listOf(ComponentDoc("graphics:sprite"))))
+                select("Picture")
+            },
+            { tap("$tapTag:${it.id("Picture")}/graphics:sprite/$property") },
+            { target("Picture") + mapOf("component" to "graphics:sprite", "property" to property, "value" to value) },
+        )
+        checkParity("set_property", "Columns", sheetCase("columns", 2L, "inc", advanced = true))
+        checkParity("set_property", "Rows", sheetCase("rows", 2L, "inc", advanced = true))
+        checkParity("set_property", "Frame", sheetCase("frame", 1L, "inc"))
+        checkParity("set_property", "Row", sheetCase("row", 1L, "inc"))
+        checkParity("set_property", "Mirror", sheetCase("flipX", true, "field"))
+        checkParity("set_property", "Repeat as tiles", sheetCase("repeat", true, "field"))
+    }
+
+    @Test
     fun thePhysicsComponentsGiveTheSameResultByHandAndByAgentTool() {
         checkParity(
             "add_component",
@@ -596,6 +639,85 @@ class OperationParityTest {
                 },
                 { tap("field:${it.id("Score")}/gameplay:follow/down") },
                 { target("Score") + mapOf("component" to "gameplay:follow", "property" to "down", "value" to false) },
+            ),
+        )
+        checkPropertyParity("gameplay:body", "friction", 0.5, "inc")
+        checkPropertyParity("gameplay:solid", "oneWay", true, "field")
+        checkPropertyParity("gameplay:solid", "pushable", true, "field")
+    }
+
+    @Test
+    fun movementControlsGiveTheSameResultByHandAndByAgentTool() {
+        for (component in listOf("gameplay:controls", "gameplay:climbable", "gameplay:mover", "gameplay:animate")) {
+            checkParity(
+                "add_component",
+                component,
+                Case(
+                    { select("Player") },
+                    { tap("add-component:$component") },
+                    { target("Player") + ("component" to component) },
+                ),
+            )
+        }
+        checkPropertyParity("gameplay:controls", "style", "eight", "choice", ":eight")
+        checkPropertyParity("gameplay:controls", "speed", 5.5, "inc")
+        checkPropertyParity("gameplay:controls", "acceleration", 0.5, "inc")
+        checkPropertyParity("gameplay:controls", "jump", 15.5, "inc")
+        checkPropertyParity("gameplay:controls", "wallJump", true, "field")
+        checkPropertyParity("gameplay:climbable", "enabled", false, "field")
+    }
+
+    @Test
+    fun moversGiveTheSameResultByHandAndByAgentTool() {
+        checkPropertyParity("gameplay:mover", "pattern", "chase", "choice", ":chase")
+        checkPropertyParity("gameplay:mover", "speed", 2.5, "inc")
+        checkPropertyParity("gameplay:mover", "distance", 3.5, "inc")
+        checkPropertyParity("gameplay:mover", "axis", "updown", "choice", ":updown")
+        checkPropertyParity("gameplay:mover", "target", "rival", "text")
+        checkPropertyParity("gameplay:mover", "range", 6.5, "inc")
+        checkPropertyParity("gameplay:mover", "every", 2.5, "inc")
+        checkPropertyParity("gameplay:mover", "turnAtEdges", false, "field")
+    }
+
+    @Test
+    fun animationGivesTheSameResultByHandAndByAgentTool() {
+        checkPropertyParity("gameplay:animate", "style", "topdown", "choice", ":topdown")
+        checkPropertyParity("gameplay:animate", "fps", 8.5, "inc")
+    }
+
+    @Test
+    fun cameraViewsGiveTheSameResultByHandAndByAgentTool() {
+        checkPropertyParity("graphics:transform", "depth", 0.5, "dec")
+        checkPropertyParity("graphics:camera", "view", "depth", "choice", ":depth")
+    }
+
+    private fun checkPropertyParity(
+        component: String,
+        property: String,
+        value: Any,
+        control: String,
+        suffix: String = "",
+    ) {
+        checkParity(
+            "set_property",
+            "$component/$property",
+            Case(
+                {
+                    select("Player")
+                    if (scene.find(id("Player"))?.component(component) == null) {
+                        apply(EditOperation.AddComponent(sceneId, id("Player"), component))
+                    }
+                },
+                {
+                    val key = "${it.id("Player")}/$component/$property$suffix"
+                    if (control == "text") {
+                        onNodeWithTag("field:$key").performScrollTo().performTextReplacement(value as String)
+                        onNodeWithTag("field:$key").performImeAction()
+                    } else {
+                        tap("$control:$key")
+                    }
+                },
+                { target("Player") + mapOf("component" to component, "property" to property, "value" to value) },
             ),
         )
     }

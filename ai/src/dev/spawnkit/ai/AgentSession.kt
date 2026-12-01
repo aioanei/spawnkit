@@ -323,6 +323,14 @@ public class AgentSession(
         private const val EMPTY = "The assistant's replies came back empty. Nothing in your game changed; try a shorter request."
         private const val DECLINED = "The creator chose not to send the photo, so nothing was sent and no characters were made."
 
+        private const val KIT_ADVICE =
+            "For characters, items, tiles and backgrounds, prefer add_kit_piece: kit pieces are pixel art that come " +
+                "ready to play (the Hero walks and jumps, a Coin adds to Score). Use plain shapes only for what the kit lacks."
+        private const val TOP_DOWN_ADVICE =
+            "For top-down games use the top-down Hero (Controls) with a camera whose view is depth; " +
+                "enemies and villagers move with the Mover component, and characters animate with Animate. " +
+                "In top-down games place slime-top and crate-top, not slime and crate, which fall as side-view pieces do."
+
         /** Added to the creator's prompt when a photo is attached; the model never receives the photo itself. */
         public const val PHOTO_ATTACHED: String =
             "(The creator attached a photo to this message. You cannot see it; make_character can turn it into characters.)"
@@ -345,6 +353,8 @@ public class AgentSession(
             - When the creator asks for a character from an attached photo, call make_character. You never see the
               photo, and the creator confirms before it is sent. Then arrange or extend the Character if asked.
             - You cannot publish, export or delete saved files; the creator does that in the builder.
+            - $KIT_ADVICE
+            - $TOP_DOWN_ADVICE
 
             Building a whole game (the creator describes a game rather than one change):
             - Study a complete example first: look_at_example lists them; read the scenes that match the request.

@@ -57,6 +57,44 @@ text only when given a `TextMeasurer`; `RuntimeCanvas` always supplies one.
 Invalid camera zoom values set natively are ignored or clamped, and the grid spacing
 adapts in powers of ten with a bounded line count.
 
+## Sprite sheets, mirroring and tiles (C20)
+
+`Sprite2D` gained six properties, each written by its codec only when it differs from its default, so earlier saves
+and state hashes are unchanged:
+
+| Property | Default | Meaning |
+|---|---|---|
+| `columns`, `rows` | 1, 1 | the image is a grid of equal cells; one cell is drawn |
+| `frame` | 0 | the cell in the row, counting from the left; wraps past the last column |
+| `row` | 0 | the row of cells; wraps past the last row |
+| `flipX` ("Mirror") | false | draws the cell mirrored left to right |
+| `repeat` ("Repeat as tiles") | false | fills the width and height with tiles |
+
+Tiles are drawn at the cell's pixel size divided by 16 world units (16 px = 1 unit), so a 16 px tile covers 1 unit.
+The last tile is clipped, and at most 256 tiles are drawn per axis. Rules read and write `sprite_frame`
+and the other sheet fields like any property. `PixelPng` (`core/editing`) writes the PNG for generated kit art. See
+[Pixel kit (C20)](gameplay.md#pixel-kit-c20).
+
+## Camera views and parallax (C21)
+
+Set a camera's **View** to **As drawn**, **Top-down: lower objects in front**, or **Isometric 2.5D**.
+The top-down and isometric views sort objects within each layer. In the inspector, negative layers are
+**Background**, layer 0 is **Play**, and positive layers are **Front**.
+
+An object's **Distance** sets its parallax. At 1, the scenery moves normally as the camera pans. At 0, it
+stays fixed against the viewport as the camera pans. Children inherit their parent's distance and can use
+a smaller multiplier. The Sky kit piece uses 0.3 for its clouds and 0.6 for its hills. Parallax changes only where
+an object is drawn: gameplay taps and touching use its world position, so an object with a Distance below 1 is
+tapped where it would be without parallax.
+
+The isometric view projects shapes and repeating tiles onto a diamond grid. Other sprites and text stand
+upright with their feet on the projected ground. During Play, tap an upright object near its feet to match
+its world-space hit box. Objects inside the active camera, such as the Score label, are its heads-up display: in
+isometric view they keep their offset from the camera and stand upright at their own size instead of being projected,
+and `RenderList.toWorld` maps a tap on them to the point of the object it lands on, so camera-held buttons work in
+every view. The editing viewport stays flat for object placement. Rules and physics use the
+same coordinates in every view. [Movement, physics and views](gameplay.md#movement-physics-and-views-c21).
+
 ## Evidence
 
 - `Graphics2DTest` (common, all core targets) covers:
@@ -71,9 +109,5 @@ adapts in powers of ten with a bounded line count.
 
 ## Not yet
 
-- Sprite sheets and animation.
 - Tilemaps.
 - Multi-line text, fonts and game UI layout.
-- Collision and physics facilities (the rest of R3).
-- Asset storage (C5).
-- Camera follow behaviors.

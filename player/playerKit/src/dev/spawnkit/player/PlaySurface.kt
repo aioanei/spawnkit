@@ -69,6 +69,7 @@ fun PlaySurface(
     val frame = graphics.renderList(session.scene.world)
     val camera = frame.camera ?: fallbackCamera
     val view by rememberUpdatedState(camera)
+    val shown by rememberUpdatedState(frame)
     var size by remember { mutableStateOf(IntSize.Zero) }
     val ids = remember(session) { mutableMapOf<Long, Int>() }
     Box(Modifier.fillMaxSize()) {
@@ -85,7 +86,8 @@ fun PlaySurface(
                             val transform = ViewTransform(view, size.width.toDouble(), size.height.toDouble(), pixelsPerUnit)
                             for (change in event.changes) {
                                 val id = ids.getOrPut(change.id.value) { next++ }
-                                val (x, y) = transform.toWorld(change.position.x.toDouble(), change.position.y.toDouble())
+                                // Taps on the camera's labels and buttons land on them in every view (RenderList.toWorld).
+                                val (x, y) = shown.toWorld(transform, change.position.x.toDouble(), change.position.y.toDouble())
                                 when {
                                     change.pressed && !change.previousPressed -> {
                                         focus?.requestFocus()

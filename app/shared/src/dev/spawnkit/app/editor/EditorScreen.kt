@@ -214,15 +214,14 @@ private fun ExpandedLayout(
         Toolbar(state, compact = false, session, onAccount, onRelease)
         Row(Modifier.weight(1f)) {
             if (scenePanelOpen) {
-                Panel(Modifier.width(224.dp).fillMaxHeight()) {
-                    BoxWithConstraints {
-                        val listHeight = (maxHeight * 0.34f).coerceAtMost(280.dp)
-                        Column {
-                            TextButton({ scenePanelOpen = false }, Modifier.heightIn(min = 48.dp)) { Text("Hide scene tools") }
-                            SectionTitle("Add objects")
-                            Palette(state, Modifier.heightIn(max = listHeight))
+                Panel(Modifier.width(260.dp).fillMaxHeight()) {
+                    Column {
+                        TextButton({ scenePanelOpen = false }, Modifier.heightIn(min = 48.dp)) { Text("Hide scene tools") }
+                        SectionTitle("Add objects")
+                        Palette(state, Modifier.weight(0.5f))
+                        Column(Modifier.weight(0.5f)) {
                             SectionTitle("Scenes")
-                            SceneList(state, Modifier.heightIn(max = listHeight).verticalScroll(rememberScrollState()))
+                            SceneList(state, Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
                             SectionTitle("In this scene")
                             Hierarchy(state, Modifier.weight(1f))
                         }
@@ -495,6 +494,7 @@ private fun Palette(
     val accounts = LocalAccounts.current
     var forging by remember { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        KitShelf(state, enabled = editing)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (preset in DefaultPresets) {
                 OutlinedButton({ state.add(preset) }, Modifier.testTag("add:${preset.name}"), enabled = editing) {
