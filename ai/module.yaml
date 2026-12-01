@@ -2,7 +2,7 @@
 # labelled replay, and the Koog adapter. Client platforms only: Koog publishes no mingwX64 or linuxX64 artifacts.
 product:
   type: kmp/lib
-  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, js, wasmJs ]
+  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, wasmJs ]
 
 apply:
   - //toolchain/kotlin.module-template.yaml

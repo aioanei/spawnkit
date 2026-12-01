@@ -1,5 +1,4 @@
-# Wasm creator. The Kotlin/JS creator build stays on Gradle: the Toolchain's js/app product is an incomplete
-# preview that cannot run or package a browser app (docs/kotlin-toolchain.md, exception G3).
+# Wasm creator: the only web build of the builder (the Kotlin/JS target was dropped in K4, owner 2026-12-02).
 product: wasm-js/app
 
 apply:

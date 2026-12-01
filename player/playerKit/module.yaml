@@ -2,7 +2,7 @@
 # used by the builder's Play mode and by exported players, so a released game behaves as it did in the builder.
 product:
   type: kmp/lib
-  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, js, wasmJs ]
+  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, wasmJs ]
 
 apply:
   - //toolchain/kotlin.module-template.yaml
