@@ -402,8 +402,8 @@ you want to drive from rules. When an object has both Controls and Mover, Contro
 The Kit shelf ships these behaviors on its heroes, enemies, villager, ladder, plank and crate. Pieces with a falling
 Body are Side-view pieces; the top-down shelf has its own **Top-down slime** (`slime-top`, patrols across without
 gravity) and **Top-down crate** (`crate-top`, a pushable crate without gravity), and no Top-down or Any-view piece
-carries a Body with gravity (`PixelKitTest` checks this). The top-down hero is Solid, so a wandering villager stops at
-it instead of shoving it into a wall. Open **Forest Quest**
+carries a Body with gravity (`PixelKitTest` checks this). Neither the top-down hero nor the villager is Solid, so a
+wandering villager can overlap the hero but never shoves it, and enemies reach the hero and restart the scene. Open **Forest Quest**
 from **New game** to try top-down movement, movable crates, enemy patrols and a camera whose **View** puts lower
 objects in front. You can change the camera to **Isometric 2.5D** and play again with the same level. Use isometric
 Controls when you want the arrows to follow the screen axes. See [2D graphics](graphics-2d.md#camera-views-and-parallax-c21).
@@ -414,8 +414,8 @@ Collision boxes stay axis-aligned. Limits:
 - pushing is one level deep: a crate pushes no second crate;
 - moving platforms carry bodies standing on them only when the body has gravity; a body with gravity 0 is never
   carried;
-- a moving Solid body pushes a non-solid body out of itself, even into a wall; make such a character Solid (as the
-  top-down hero is) to stop that;
+- a moving Solid body pushes a non-solid body out of itself, even into a wall; keep such a character non-solid (as the
+  kit's villager is) so it cannot shove anyone;
 - upright sprites are tapped at their foot in isometric view, and objects with a Distance below 1 are tapped where
   they would be without parallax ([2D graphics](graphics-2d.md#camera-views-and-parallax-c21));
 - rotation still does not turn collision boxes.

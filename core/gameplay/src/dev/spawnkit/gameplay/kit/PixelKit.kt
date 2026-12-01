@@ -98,16 +98,14 @@ public object PixelKit {
             recipe(
                 "hero-top",
                 "Top-down hero",
-                "The player seen from above. Move in eight directions. Walls stop it, villagers bump into it rather than shove " +
-                    "it, and a camera follows it.",
+                "The player seen from above. Move in eight directions. Walls stop it, villagers walk past it, " +
+                    "and a camera follows it.",
                 KitCategory.Characters,
                 KitView.TopDown,
             ) {
-                // Solid, so a wandering solid villager stops at the hero instead of pushing it into a wall.
                 pieceObject(
                     1.0,
                     tag = PLAYER,
-                    solid = true,
                     extra =
                         listOf(
                             ComponentDoc(BODY, mapOf("gravity" to 0.0)),
@@ -120,7 +118,7 @@ public object PixelKit {
             recipe(
                 "villager",
                 "Villager",
-                "Wanders around the village. The player cannot walk through them.",
+                "Wanders around the village. The player can walk past them.",
                 KitCategory.Characters,
                 KitView.TopDown,
                 sheet = "villager-top",
@@ -128,7 +126,6 @@ public object PixelKit {
                 pieceObject(
                     1.0,
                     tag = "npc",
-                    solid = true,
                     extra =
                         listOf(
                             ComponentDoc(BODY, mapOf("gravity" to 0.0)),

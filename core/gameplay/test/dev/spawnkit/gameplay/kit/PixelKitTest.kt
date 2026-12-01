@@ -305,6 +305,23 @@ class PixelKitTest {
     }
 
     @Test
+    fun aChasingGhostReachesTheTopDownHeroAndRestartsTheScene() {
+        for (heroX in listOf(-1.1, 0.0, 0.3, 1.7)) {
+            editor = Editor(engine.runtime, programs = engine.programs)
+            put("hero-top", heroX, 0.0)
+            put("ghost", heroX - 3.0, 0.0)
+
+            val play = play()
+            var requested: String? = null
+            repeat(300) {
+                play.world.step()
+                requested = requested ?: engine.handleRequests(play.world, editor.project, scene)
+            }
+            assertEquals(scene, requested, "the ghost reaches the idle hero at x=$heroX")
+        }
+    }
+
+    @Test
     fun unknownPieceIsRefusedPlainly() {
         val problem = assertFailsWith<IllegalArgumentException> { PixelKit.place(editor.project, scene, "dragon", 0.0, 0.0) }
         assertTrue("dragon" in problem.message.orEmpty(), problem.message)
