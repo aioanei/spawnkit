@@ -1,6 +1,7 @@
 package dev.spawnkit.app.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,11 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.listRow
 import dev.spawnkit.editing.OperationResult
 
 /**
@@ -48,14 +52,23 @@ internal fun SceneList(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .background(if (current) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                    .listRow(current)
                     .clickable(enabled = editing) { state.selectScene(scene.id) }
                     .padding(horizontal = 12.dp)
                     .testTag("scene:${scene.name}"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(scene.name, Modifier.weight(1f), fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
-                if (i == 0) Text("Start", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                Text(scene.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                if (i == 0) {
+                    Text(
+                        "Start",
+                        Modifier
+                            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -64,8 +77,10 @@ internal fun SceneList(
                 (result as? OperationResult.Applied)?.createdIds?.firstOrNull()?.let(state::selectScene)
             }
             SceneAction("Rename", "scene-rename", editing) { renaming = true }
-            SceneAction("↑", "scene-up", editing && index > 0) { state.moveScene(index) }
-            SceneAction("↓", "scene-down", editing && index < scenes.lastIndex) { state.moveScene(index + 2) }
+            SceneIconAction(ToolIcon.Up, "Move scene up", "scene-up", editing && index > 0) { state.moveScene(index) }
+            SceneIconAction(ToolIcon.Down, "Move scene down", "scene-down", editing && index < scenes.lastIndex) {
+                state.moveScene(index + 2)
+            }
             SceneAction("Make start", "scene-start", editing && index > 0) { state.moveScene(1) }
             SceneAction("Delete", "scene-delete", editing && scenes.size > 1) {
                 state.applyCatalog("remove_scene", mapOf("scene" to state.sceneId))
@@ -125,6 +140,19 @@ private fun SceneAction(
     onClick: () -> Unit,
 ) {
     TextButton(onClick, Modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled) { Text(label) }
+}
+
+@Composable
+private fun SceneIconAction(
+    icon: ToolIcon,
+    label: String,
+    tag: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick, Modifier.heightIn(min = 48.dp).testTag(tag).semantics { contentDescription = label }, enabled = enabled) {
+        StudioIcon(icon)
+    }
 }
 
 @Composable

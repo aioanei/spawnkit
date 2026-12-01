@@ -2,6 +2,7 @@ package dev.spawnkit.player
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +31,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -46,6 +51,7 @@ import dev.spawnkit.graphics.CameraView
 import dev.spawnkit.graphics.Graphics2D
 import dev.spawnkit.graphics.ViewTransform
 import dev.spawnkit.graphics.renderList
+import dev.spawnkit.render.Grayscale
 import dev.spawnkit.render.RuntimeCanvas
 
 /**
@@ -146,7 +152,11 @@ private val PlayKeys: Map<Key, String> =
         Key.Spacebar to StandardActions.JUMP,
     )
 
-/** Large hold-to-press buttons for the standard actions, for phones and tablets without a keyboard. */
+/**
+ * Large hold-to-press buttons for the standard actions, for phones and tablets without a keyboard. Drawn over the game
+ * in the grayscale style (C19): 64 dp squares with 6 dp corners on a translucent panel with an outline, and Jump as the
+ * white primary action. Icons are drawn: arrow and chevron characters have colour emoji forms in some browsers.
+ */
 @Composable
 private fun TouchControls(
     session: PlaySession,
@@ -158,64 +168,106 @@ private fun TouchControls(
         verticalAlignment = Alignment.Bottom,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ControlButton(session, StandardActions.LEFT, "Left") { Arrow(180f) }
-            ControlButton(session, StandardActions.RIGHT, "Right") { Arrow(0f) }
+            ControlButton(session, StandardActions.LEFT, "Left") { ControlIcon(ControlGlyph.Left, it) }
+            ControlButton(session, StandardActions.RIGHT, "Right") { ControlIcon(ControlGlyph.Right, it) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ControlButton(session, StandardActions.UP, "Up") { Arrow(270f) }
-                ControlButton(session, StandardActions.DOWN, "Down") { Arrow(90f) }
+                ControlButton(session, StandardActions.UP, "Up") { ControlIcon(ControlGlyph.Up, it) }
+                ControlButton(session, StandardActions.DOWN, "Down") { ControlIcon(ControlGlyph.Down, it) }
             }
-            ControlButton(session, StandardActions.JUMP, "Jump") {
-                Text("⤒", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-            }
+            ControlButton(session, StandardActions.JUMP, "Jump", primary = true) { ControlIcon(ControlGlyph.Jump, it) }
         }
     }
 }
+
+private val ControlShape = RoundedCornerShape(6.dp)
 
 @Composable
 private fun ControlButton(
     session: PlaySession,
     actionId: String,
     description: String,
-    symbol: @Composable () -> Unit,
+    primary: Boolean = false,
+    symbol: @Composable (Color) -> Unit,
 ) {
+    var pressed by remember { mutableStateOf(false) }
+    val fill =
+        when {
+            primary && pressed -> Grayscale.Muted
+            primary -> Grayscale.Action
+            pressed -> Grayscale.Raised
+            else -> Grayscale.Panel.copy(alpha = 0.8f)
+        }
     Box(
         Modifier
             .size(64.dp)
-            .background(Color.White.copy(alpha = 0.18f), CircleShape)
+            .background(fill, ControlShape)
+            .border(1.dp, if (primary) Grayscale.Action else Grayscale.Outline, ControlShape)
             .semantics { contentDescription = description }
             .testTag("control:$actionId")
             .pointerInput(session) {
                 detectTapGestures(onPress = {
+                    pressed = true
                     session.press(actionId, "touch")
                     try {
                         tryAwaitRelease()
                     } finally {
+                        pressed = false
                         session.release(actionId, "touch")
                     }
                 })
             },
         contentAlignment = Alignment.Center,
-        content = { symbol() },
+        content = { symbol(if (primary) Grayscale.ActionInk else Grayscale.Ink) },
     )
 }
 
-/**
- * A white triangle pointing [degrees] clockwise from the right. Drawn rather than typed: the ◀ and ▶ characters have
- * emoji forms, and some browsers drew them as colored emoji in the web player.
- */
+private enum class ControlGlyph { Left, Right, Up, Down, Jump }
+
+/** Line icons on a 24-unit grid: arrows for moving sideways, chevrons for up and down, and an arrow to a line for Jump. */
 @Composable
-private fun Arrow(degrees: Float) {
-    Canvas(Modifier.size(22.dp).rotate(degrees)) {
-        val path =
-            Path().apply {
-                moveTo(size.width * 0.2f, 0f)
-                lineTo(size.width, size.height / 2f)
-                lineTo(size.width * 0.2f, size.height)
-                close()
+private fun ControlIcon(
+    glyph: ControlGlyph,
+    color: Color,
+) {
+    Canvas(Modifier.size(26.dp)) {
+        val unit = size.width / 24f
+        val stroke = Stroke(2.2f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        fun line(vararg points: Pair<Float, Float>) =
+            drawPath(
+                Path().apply {
+                    points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * unit, y * unit) else lineTo(x * unit, y * unit) }
+                },
+                color,
+                style = stroke,
+            )
+        when (glyph) {
+            ControlGlyph.Left -> {
+                line(19f to 12f, 5f to 12f)
+                line(11f to 6f, 5f to 12f, 11f to 18f)
             }
-        drawPath(path, Color.White)
+
+            ControlGlyph.Right -> {
+                line(5f to 12f, 19f to 12f)
+                line(13f to 6f, 19f to 12f, 13f to 18f)
+            }
+
+            ControlGlyph.Up -> {
+                line(6f to 15f, 12f to 9f, 18f to 15f)
+            }
+
+            ControlGlyph.Down -> {
+                line(6f to 9f, 12f to 15f, 18f to 9f)
+            }
+
+            ControlGlyph.Jump -> {
+                line(5f to 4f, 19f to 4f)
+                line(12f to 20f, 12f to 8f)
+                line(7f to 13f, 12f to 8f, 17f to 13f)
+            }
+        }
     }
 }
 

@@ -1,0 +1,103 @@
+package dev.spawnkit.app
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.editor.EditorScreen
+import dev.spawnkit.app.editor.EditorState
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** The grayscale builder's top bar and tabs (C19) in both layouts. */
+@OptIn(ExperimentalTestApi::class)
+class StudioLayoutUiTest {
+    private fun SemanticsNodeInteraction.screenshot(name: String) {
+        val file = File("build/screenshots").apply { mkdirs() }.resolve("$name.png")
+        ImageIO.write(captureToImage().toAwtImage(), "png", file)
+    }
+
+    @Test
+    fun desktopTabsShowWhichPanelIsOpen() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+            val state = EditorState()
+            setContent { EditorScreen(state) }
+            onNodeWithTag("panel:Assistant").assertIsSelected()
+            onNodeWithTag("panel:Properties").assertIsNotSelected()
+            onNodeWithTag("add:Player").performScrollTo().performClick()
+            waitForIdle()
+            assertTrue(state.selection != null, "adding a Player selects it")
+            onNodeWithTag("panel:Properties").assertIsSelected()
+            onNodeWithTag("panel:Assistant").assertIsNotSelected()
+            onRoot().screenshot("c19-layout-desktop")
+        }
+
+    @Test
+    fun theTopBarShowsTheGameNameAtFullTouchHeight() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+            val state = EditorState()
+            setContent { EditorScreen(state) }
+            onNodeWithTag("game-name").assertTextEquals(state.project.name)
+            val bar = onNodeWithTag("toolbar").getBoundsInRoot()
+            assertTrue(bar.bottom - bar.top >= 64.dp, "top bar ${bar.bottom - bar.top}")
+        }
+
+    @Test
+    fun theKeyboardOpensATab() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+            setContent { EditorScreen(EditorState()) }
+            onNodeWithTag("panel:Rules").requestFocus()
+            onNodeWithTag("panel:Rules").performKeyInput { pressKey(Key.Enter) }
+            waitForIdle()
+            onNodeWithTag("panel:Rules").assertIsSelected()
+            onNodeWithTag("rules").assertExists()
+        }
+
+    @Test
+    fun phoneTabsShowWhichToolIsOpen() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            setContent { EditorScreen(EditorState()) }
+            onNodeWithTag("tab:AI").assertIsSelected()
+            onNodeWithTag("tab:Rules").performClick()
+            onNodeWithTag("tab:Rules").assertIsSelected()
+            onNodeWithTag("tab:AI").assertIsNotSelected()
+            onNodeWithTag("game-name").assertIsDisplayed()
+            onRoot().screenshot("c19-layout-phone")
+        }
+
+    @Test
+    fun largeTextKeepsThePhoneToolbarAndTabsUsable() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.5f)) {
+                    EditorScreen(EditorState())
+                }
+            }
+            onNodeWithTag("play").assertIsDisplayed()
+            onNodeWithTag("undo").assertIsDisplayed()
+            onNodeWithTag("tab:Rules").assertIsDisplayed()
+            val play = onNodeWithTag("play").getBoundsInRoot()
+            assertTrue(play.right <= 412.dp, "Play ends at ${play.right}")
+        }
+}

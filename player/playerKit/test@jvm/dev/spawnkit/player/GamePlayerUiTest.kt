@@ -1,7 +1,9 @@
 package dev.spawnkit.player
 
+import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
@@ -70,6 +72,26 @@ class GamePlayerUiTest {
             onNodeWithTag("game-player").assertIsDisplayed()
             onNodeWithTag("control:${StandardActions.JUMP}").assertIsDisplayed()
             assertEquals(pkg, GamePackageCodec.decode(File("build/sample-game/game.spawnkit.json").readText()))
+        }
+
+    @Test
+    fun touchControlsAreGrayscaleSquaresWithAWhiteJump() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent { GamePlayer(GamePackage.of(demo), touchControls = true) }
+            mainClock.advanceTimeBy(100)
+            val jump = onNodeWithTag("control:${StandardActions.JUMP}").captureToImage().toAwtImage() as java.awt.image.BufferedImage
+            // A circle leaves this corner point empty; the design's 6 dp square fills it with the white primary fill.
+            assertEquals(0xFFF5F5F5.toInt(), jump.getRGB(3, 3))
+            assertEquals(jump.width, jump.height)
+        }
+
+    @Test
+    fun messagesSitOnTheGrayscaleBase() =
+        runComposeUiTest {
+            setContent { PlayerMessage("No game found") }
+            val image = onNodeWithTag("player-message-screen").captureToImage().toAwtImage() as java.awt.image.BufferedImage
+            assertEquals(0xFF121212.toInt(), image.getRGB(2, 2))
         }
 
     @Test

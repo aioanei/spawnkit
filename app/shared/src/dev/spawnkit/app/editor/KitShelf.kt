@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,9 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,14 +34,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.ui.FilterChip
+import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.gameplay.kit.KitCategory
 import dev.spawnkit.gameplay.kit.KitPiece
 import dev.spawnkit.gameplay.kit.KitView
 import dev.spawnkit.gameplay.kit.PixelKit
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
-/** Pieces per row: the Add panel is 260 dp wide on desktops, where more columns would cut the names, and ~412 dp on phones. */
+/** Pieces per row: as many 60 dp tiles as fit (three in the 208 dp desktop column), at most four (phones). */
 private const val KIT_COLUMNS = 4
+
+/** Narrowest tile that keeps a thumbnail and a two-line name readable. */
+private val KitTileWidth = 60.dp
 
 /** Which pieces the Kit shelf lists: all of them, or those that suit one way of seeing the game. */
 private enum class KitFilter(
@@ -81,10 +85,16 @@ internal fun KitShelf(
         }
         val shown = PixelKit.pieces.filter { it.category == category && (filter.views?.contains(it.view) ?: true) }
         if (shown.isEmpty()) Text("Nothing here for this view.", style = MaterialTheme.typography.bodySmall)
-        for (row in shown.chunked(KIT_COLUMNS)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (piece in row) KitTile(piece, thumbnails, enabled, Modifier.weight(1f)) { state.addKitPiece(piece.id) }
-                repeat(KIT_COLUMNS - row.size) { Box(Modifier.weight(1f)) }
+        BoxWithConstraints {
+            // Gaps are not counted: three tiles of about 56 dp fit the 208 dp column, which keeps the shelf short.
+            val columns = (maxWidth / KitTileWidth).toInt().coerceIn(2, KIT_COLUMNS)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (row in shown.chunked(columns)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (piece in row) KitTile(piece, thumbnails, enabled, Modifier.weight(1f)) { state.addKitPiece(piece.id) }
+                        repeat(columns - row.size) { Box(Modifier.weight(1f)) }
+                    }
+                }
             }
         }
     }

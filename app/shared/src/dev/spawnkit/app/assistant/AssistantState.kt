@@ -71,6 +71,7 @@ sealed class ChatEntry {
         internal val generation: Int,
         internal val after: Project,
         val replay: Boolean = false,
+        val changes: List<ChangeCard> = emptyList(),
     ) : ChatEntry() {
         /** Whether the creator used Revert on it; see [AssistantState.isReverted] for whether it is still undone. */
         var reverted by mutableStateOf(false)
@@ -331,6 +332,9 @@ class AssistantState(
         if (rejected) chat += ChatEntry.Note("You rejected the changes. Nothing in your game changed.")
     }
 
+    /** Change cards for a [proposal] waiting for review. */
+    fun cards(proposal: AgentOutcome.Proposal): List<ChangeCard> = changeCards(proposal.changes, editor.engine.runtime.catalog)
+
     /** Applies [proposal] as one undo step and adds it to the chat; a refusal leaves the game unchanged. */
     private fun apply(
         active: AgentSession,
@@ -338,6 +342,8 @@ class AssistantState(
     ) {
         val label = "Assistant: " + proposal.summary.take(LABEL_LENGTH)
         editor.assistantPreview = null
+        // Read before accepting: the staged changes close when they are committed.
+        val cards = changeCards(proposal.changes, editor.engine.runtime.catalog)
         when (val result = active.accept(label)) {
             is AcceptResult.Accepted -> {
                 outcome = null
@@ -351,6 +357,7 @@ class AssistantState(
                         editor.projectGeneration,
                         editor.editor.project,
                         replay = sessionFor?.first?.startsWith(REPLAY) == true,
+                        changes = cards,
                     )
             }
 

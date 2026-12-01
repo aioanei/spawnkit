@@ -3,20 +3,20 @@ package dev.spawnkit.app.persistence
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +35,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.spawnkit.app.account.AccountIntent
 import dev.spawnkit.app.editor.StudioIcon
 import dev.spawnkit.app.editor.ToolIcon
+import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.editing.EditOperation
 import dev.spawnkit.editing.OperationResult
 import dev.spawnkit.editing.RecoveryResult
@@ -60,8 +62,11 @@ fun ProjectMenu(
         enabled = !session.busy && session.state.play == null && session.recovery == null,
         contentPadding = if (compact) PaddingValues(0.dp) else ButtonDefaults.TextButtonContentPadding,
     ) {
-        if (!compact) Text("Project", maxLines = 1, softWrap = false)
-        StudioIcon(if (compact) ToolIcon.Menu else ToolIcon.Down)
+        StudioIcon(ToolIcon.Menu)
+        if (!compact) {
+            Spacer(Modifier.width(7.dp))
+            Text("Project", maxLines = 1, softWrap = false)
+        }
     }
     DropdownMenu(expanded, { expanded = false }) {
         Text(session.state.project.name, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)

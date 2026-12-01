@@ -80,6 +80,10 @@ Signed-in requests send `Authorization: Bearer <token>`. Errors are `{"error": "
 `/` is a server-rendered page for players: every published game, newest first, with its likes and **Play**. Plain
 HTML and CSS, no scripts, made for phone width.
 
+Since C19 the pages use the owner's light grayscale palette, the same as the landing page
+([design](design/2026-12-01-c19-grayscale.md)). The noslopify mark is drawn inline, so the page still loads no
+images and keeps `default-src 'none'`.
+
 | Request | What it does |
 |---|---|
 | `GET /` | The games list. Signed in: Like or Liked on each game, and **My played games** (the last 20 opened). |

@@ -151,44 +151,46 @@ internal fun Application.arcadePage(
             call.respondPage(
                 "SpawnKit Arcade",
                 buildString {
-                    append("<header><h1>SpawnKit Arcade</h1>")
-                    if (session == null) {
-                        append("<p>Sign in to like games and see the games you played.</p>")
-                        append("<p><a class=\"button\" href=\"/sign-in\">Sign in</a></p>")
-                    } else {
-                        append("<form method=\"post\" action=\"/sign-out\"><p>Signed in as ${esc(session.second.displayName)} ")
-                        append(csrfField(session.first))
-                        append("<button type=\"submit\" class=\"link\">Sign out</button></p></form>")
-                    }
-                    append("</header><main>")
+                    append("<main><section class=\"intro\"><h1>SpawnKit Arcade</h1>")
+                    if (session == null) append("<p class=\"muted\">Sign in to like games and see the games you played.</p>")
+                    append("</section>")
                     if (played.isNotEmpty()) {
-                        append("<section><h2>My played games</h2><ul class=\"played\">")
+                        append("<section><h2 class=\"heading\">My played games</h2><ul class=\"played\">")
                         played.forEach { append("<li><a href=\"/play/${esc(it.slug)}/\">${esc(it.title)}</a></li>") }
                         append("</ul></section>")
                     }
-                    append("<section><h2>Games</h2>")
-                    if (games.isEmpty()) append("<p>No games yet. Make one in the SpawnKit builder and publish it here.</p>")
+                    append("<section><h2 class=\"heading\">Games</h2>")
+                    if (games.isEmpty()) {
+                        append(
+                            "<p class=\"empty\">No games yet. Make one in the SpawnKit builder and publish it here.</p>",
+                        )
+                    }
                     append("<ul class=\"games\">")
                     for (game in games) {
                         append("<li><span class=\"title\">${esc(game.title)}</span>")
                         append("<span class=\"likes\">${likes(game.likes)}</span>")
-                        append("<a class=\"button\" href=\"/play/${esc(game.slug)}/\">Play</a>")
+                        append("<a class=\"control primary\" href=\"/play/${esc(game.slug)}/\">Play</a>")
                         if (session != null) {
                             val action = if (game.slug in liked) "unlike" else "like"
                             append("<form method=\"post\" action=\"/games/${esc(game.slug)}/$action\">")
                             append(csrfField(session.first))
-                            append("<button type=\"submit\">${if (action == "like") "♡ Like" else "♥ Liked"}</button></form>")
+                            append(
+                                "<button type=\"submit\" class=\"control like\">${if (action == "like") "♡ Like" else "♥ Liked"}</button></form>",
+                            )
                         }
                         append("</li>")
                     }
                     append("</ul></section></main>")
                 },
+                session = session,
             )
         }
         get("/sign-in") {
+            // Already signed in: the Arcade itself, which says who is signed in.
+            if (call.cookieAccount(accounts) != null) return@get call.respondRedirect("/")
             val token = call.signInToken(local) ?: Tokens.newToken()
             call.response.cookies.append(signInCookie(token, local, SIGN_IN_SECONDS))
-            call.respondPage("Sign in · SpawnKit Arcade", signInForm(token))
+            call.respondPage("Sign in · SpawnKit Arcade", signInForm(token), session = null)
         }
         post("/sign-in") {
             val form = call.receiveParameters()
@@ -198,6 +200,7 @@ internal fun Application.arcadePage(
                     "Sign in · SpawnKit Arcade",
                     "<p>Open the <a href=\"/sign-in\">sign-in page</a> and try again.</p>",
                     HttpStatusCode.Forbidden,
+                    call.cookieAccount(accounts),
                 )
             }
             val email = form["email"].orEmpty()
@@ -212,7 +215,7 @@ internal fun Application.arcadePage(
 
                 is AuthResult.Refused -> {
                     val status = if (result.retryLater) HttpStatusCode.TooManyRequests else HttpStatusCode.Unauthorized
-                    call.respondPage("Sign in · SpawnKit Arcade", signInForm(token, result.message), status)
+                    call.respondPage("Sign in · SpawnKit Arcade", signInForm(token, result.message), status, call.cookieAccount(accounts))
                 }
             }
         }
@@ -230,6 +233,7 @@ internal fun Application.arcadePage(
                     "Not found · SpawnKit Arcade",
                     "<p>This game is not in the Arcade.</p>",
                     HttpStatusCode.NotFound,
+                    session,
                 )
             }
             call.respondRedirect("/")
@@ -293,15 +297,39 @@ private fun signInForm(
     token: String,
     problem: String? = null,
 ) = buildString {
-    append("<header><h1><a href=\"/\">SpawnKit Arcade</a></h1></header><main><section><h2>Sign in</h2>")
+    append("<main><section class=\"intro\"><h1>Sign in</h1>")
+    append("<p class=\"muted\">Like games in the SpawnKit Arcade and see the games you played.</p></section><section>")
     problem?.let { append("<p class=\"problem\" role=\"alert\">${esc(it)}</p>") }
     append("<form method=\"post\" action=\"/sign-in\" class=\"stack\">")
     append(csrfField(token))
     append("<label>Email <input type=\"email\" name=\"email\" autocomplete=\"email\" required></label>")
     append("<label>Password <input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label>")
-    append("<button type=\"submit\">Sign in</button></form>")
-    append("<p>No account yet? Create one in the SpawnKit builder: Project → Account.</p></section></main>")
+    append("<button type=\"submit\" class=\"control primary\">Sign in</button></form>")
+    append("<p class=\"muted\">No account yet? Create one in the SpawnKit builder: Project → Account.</p></section></main>")
 }
+
+/**
+ * The top bar of every Arcade page (C19): the grayscale mark and wordmark linking home, then "Sign in", or who is
+ * signed in with "Sign out". [signedIn] is the session token and the display name.
+ */
+private fun bar(signedIn: Pair<String, String>?) =
+    buildString {
+        append("<header class=\"bar\"><a class=\"brand\" href=\"/\">$MARK<span>noslopify</span></a>")
+        if (signedIn == null) {
+            append("<a class=\"control\" href=\"/sign-in\">Sign in</a>")
+        } else {
+            append("<form method=\"post\" action=\"/sign-out\" class=\"who\"><span>Signed in as ${esc(signedIn.second)}</span>")
+            append(csrfField(signedIn.first))
+            append("<button type=\"submit\" class=\"control\">Sign out</button></form>")
+        }
+        append("</header>")
+    }
+
+/** The noslopify mark, drawn inline in gray (no image request, so the page's CSP stays `default-src 'none'`). */
+private const val MARK =
+    "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"64\" height=\"64\" fill=\"#3d3d3d\"/>" +
+        "<g fill=\"#d4d4d4\"><rect x=\"24\" y=\"8\" width=\"14\" height=\"12\"/><rect x=\"16\" y=\"24\" width=\"14\" height=\"14\"/>" +
+        "<rect x=\"34\" y=\"24\" width=\"14\" height=\"14\"/><rect x=\"24\" y=\"44\" width=\"14\" height=\"14\"/></g></svg>"
 
 private fun likes(count: Long) = if (count == 1L) "1 like" else "$count likes"
 
@@ -324,14 +352,16 @@ private suspend fun ApplicationCall.respondPage(
     title: String,
     body: String,
     status: HttpStatusCode = HttpStatusCode.OK,
+    session: Pair<String, AccountInfo>?,
 ) {
+    val bar = bar(session?.let { it.first to it.second.displayName })
     // No scripts, no frames, forms only to this server.
     response.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
     response.header(HttpHeaders.CacheControl, "no-store")
     respondText(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>${esc(title)}</title>" +
-            "<style>$STYLE</style></head><body>$body</body></html>",
+            "<style>$STYLE</style></head><body><div class=\"arcade\">$bar$body</div></body></html>",
         ContentType.Text.Html.withParameter("charset", "utf-8"),
         status,
     )
@@ -341,15 +371,31 @@ private const val SESSION_SECONDS = 30 * 24 * 60 * 60
 private const val SIGN_IN_SECONDS = 15 * 60
 private val SIGN_IN_TOKEN = Regex("[A-Za-z0-9_-]{43}")
 
+/** The owner's light grayscale palette (C19), with the landing page's variable names; controls are 48 px with 6 px corners. */
 private const val STYLE =
-    "body{margin:0 auto;max-width:760px;padding:16px;font:16px/1.5 system-ui,sans-serif;background:#12141a;color:#e8eaf0}" +
-        "a{color:#7cc4ff}h1 a{color:inherit;text-decoration:none}h1{margin:.2em 0}h2{font-size:1.15em;margin-top:1.5em}" +
-        "ul{list-style:none;padding:0}li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;" +
-        "border-bottom:1px solid #2a2e38}.title{flex:1 1 100%;font-weight:600}.likes{color:#9aa3b5;min-width:5em;flex:1}" +
-        "form{display:inline;margin:0}.stack{display:flex;flex-direction:column;gap:12px;max-width:360px}" +
-        "label{display:flex;flex-direction:column;gap:4px}input{font:inherit;padding:10px;border-radius:8px;" +
-        "border:1px solid #3a3f4c;background:#1b1e26;color:inherit}" +
-        "button,.button{font:inherit;min-height:44px;padding:8px 16px;border-radius:22px;border:1px solid #3a3f4c;" +
-        "background:#1f2430;color:#e8eaf0;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}" +
-        ".button{background:#2e7d32;border-color:#2e7d32}.link{border:none;background:none;color:#7cc4ff;padding:0;" +
-        "min-height:0;text-decoration:underline}.problem{color:#ffb4a9}.played li{padding:6px 0}"
+    ":root{--paper:#f5f5f5;--panel:#ffffff;--ink:#171717;--muted:#505050;--line:#cbcbcb;--outline:#757575;" +
+        "--shade:#e8e8e8;color-scheme:light}*{box-sizing:border-box}" +
+        "body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,'Segoe UI',sans-serif}" +
+        ".arcade{width:min(100% - 40px,960px);margin:0 auto}a{color:inherit}" +
+        ".bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 14px;padding:12px 0;" +
+        "border-bottom:1px solid var(--line)}.brand{display:inline-flex;align-items:center;gap:8px;min-height:48px;" +
+        "font-weight:720}.brand svg{width:30px;height:30px}" +
+        ".intro{padding:clamp(36px,7vw,92px) 0 clamp(26px,5vw,55px)}h1{margin:0 0 10px;font-weight:730;" +
+        "font-size:clamp(34px,5vw,64px);line-height:1.04;letter-spacing:-.055em}.muted,.likes{color:var(--muted)}" +
+        "section{margin-bottom:32px}.heading{font-size:1.15em;margin:0;min-height:48px;padding:8px 0;" +
+        "border-bottom:1px solid var(--outline)}ul{list-style:none;padding:0;margin:0}" +
+        "li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}" +
+        ".title{flex:1 1 100%;font-weight:650}.likes{min-width:5em;flex:1}.played li{padding:6px 0}" +
+        ".empty{margin:0;padding:20px 0;border-bottom:1px solid var(--line)}form{display:inline;margin:0}" +
+        ".who{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}" +
+        ".stack{display:flex;flex-direction:column;gap:12px;max-width:360px}" +
+        "label{display:flex;flex-direction:column;gap:4px;font-weight:600}input{font:inherit;min-height:48px;" +
+        "padding:10px;border-radius:6px;border:1px solid var(--outline);background:var(--panel);color:inherit}" +
+        ".control,button{font:inherit;font-weight:640;min-height:48px;padding:0 16px;border-radius:6px;" +
+        "border:1px solid var(--outline);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none;" +
+        "display:inline-flex;align-items:center;justify-content:center;gap:6px}" +
+        ".control:hover,button:hover{background:var(--shade)}" +
+        ".primary,.primary:hover{background:var(--ink);border-color:var(--ink);color:var(--panel)}.primary:hover{opacity:.9}" +
+        ".like{font-variant-emoji:text}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid " +
+        "var(--ink);outline-offset:3px}.problem{border-left:4px solid var(--ink);background:var(--shade);" +
+        "padding:8px 12px;font-weight:600}"
