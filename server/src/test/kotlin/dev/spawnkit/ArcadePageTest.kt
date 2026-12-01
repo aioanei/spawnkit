@@ -210,6 +210,9 @@ class ArcadePageTest {
                     parameters { append("csrf", csrf(liked)) },
                 ) { header(HttpHeaders.Cookie, cookie) }
             assertEquals(HttpStatusCode.NotFound, missing.status)
+            assertTrue("Signed in as Ada" in missing.bodyAsText(), "every page's bar says who is signed in")
+            val again = client.get("/sign-in") { header(HttpHeaders.Cookie, cookie) }.bodyAsText()
+            assertTrue("Signed in as Ada" in again && "name=\"password\"" !in again, "signed in already: the Arcade, not the form")
         }
 
     @Test

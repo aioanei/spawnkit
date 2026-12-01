@@ -182,13 +182,15 @@ internal fun Application.arcadePage(
                     }
                     append("</ul></section></main>")
                 },
-                bar = bar(session?.let { it.first to it.second.displayName }),
+                session = session,
             )
         }
         get("/sign-in") {
+            // Already signed in: the Arcade itself, which says who is signed in.
+            if (call.cookieAccount(accounts) != null) return@get call.respondRedirect("/")
             val token = call.signInToken(local) ?: Tokens.newToken()
             call.response.cookies.append(signInCookie(token, local, SIGN_IN_SECONDS))
-            call.respondPage("Sign in · SpawnKit Arcade", signInForm(token))
+            call.respondPage("Sign in · SpawnKit Arcade", signInForm(token), session = null)
         }
         post("/sign-in") {
             val form = call.receiveParameters()
@@ -198,6 +200,7 @@ internal fun Application.arcadePage(
                     "Sign in · SpawnKit Arcade",
                     "<p>Open the <a href=\"/sign-in\">sign-in page</a> and try again.</p>",
                     HttpStatusCode.Forbidden,
+                    call.cookieAccount(accounts),
                 )
             }
             val email = form["email"].orEmpty()
@@ -212,7 +215,7 @@ internal fun Application.arcadePage(
 
                 is AuthResult.Refused -> {
                     val status = if (result.retryLater) HttpStatusCode.TooManyRequests else HttpStatusCode.Unauthorized
-                    call.respondPage("Sign in · SpawnKit Arcade", signInForm(token, result.message), status)
+                    call.respondPage("Sign in · SpawnKit Arcade", signInForm(token, result.message), status, call.cookieAccount(accounts))
                 }
             }
         }
@@ -230,6 +233,7 @@ internal fun Application.arcadePage(
                     "Not found · SpawnKit Arcade",
                     "<p>This game is not in the Arcade.</p>",
                     HttpStatusCode.NotFound,
+                    session,
                 )
             }
             call.respondRedirect("/")
@@ -348,8 +352,9 @@ private suspend fun ApplicationCall.respondPage(
     title: String,
     body: String,
     status: HttpStatusCode = HttpStatusCode.OK,
-    bar: String = bar(null),
+    session: Pair<String, AccountInfo>?,
 ) {
+    val bar = bar(session?.let { it.first to it.second.displayName })
     // No scripts, no frames, forms only to this server.
     response.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
     response.header(HttpHeaders.CacheControl, "no-store")

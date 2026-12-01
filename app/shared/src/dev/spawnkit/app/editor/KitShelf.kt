@@ -86,6 +86,7 @@ internal fun KitShelf(
         val shown = PixelKit.pieces.filter { it.category == category && (filter.views?.contains(it.view) ?: true) }
         if (shown.isEmpty()) Text("Nothing here for this view.", style = MaterialTheme.typography.bodySmall)
         BoxWithConstraints {
+            // Gaps are not counted: three tiles of about 56 dp fit the 208 dp column, which keeps the shelf short.
             val columns = (maxWidth / KitTileWidth).toInt().coerceIn(2, KIT_COLUMNS)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (row in shown.chunked(columns)) {
