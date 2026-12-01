@@ -57,8 +57,8 @@ leave problems pointing at the wrong rule.
 | `add_kit_piece` | scene, piece, x, y | adds a ready-to-play pixel-art piece (image, object, components and rules) as one undo step |
 
 The scene is an ID, the piece is a kit piece ID from `PixelKit` (such as `coin`), and x and y are in world units. It reuses an
-image already in the game (same SHA-256), adds the Score, Lives or Keys label a piece needs (stacked at y -4.0, -3.2,
--2.4, inside the first camera if there is one), adds a following camera for a hero when the scene has none, and
+image already in the game (same SHA-256), adds the Score, Lives or Keys label a piece needs (stacked at x -2.5 and y -4.0, -3.3,
+-2.6, text size 0.6, inside the first camera if there is one), adds a following camera for a hero when the scene has none, and
 refuses plainly when the object ID counter is stale. Its builder control is the Kit shelf in the Add panel and its
 agent tool is derived from the same spec (`OperationParityTest`). See [Pixel kit](gameplay.md#pixel-kit-c20).
 

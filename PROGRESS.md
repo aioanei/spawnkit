@@ -21,13 +21,15 @@
 
 ## Previous checkpoint — C21 movement, physics and views (2026-12-01)
 
-- **Branch.** `feat/121-movement-views`, stacked on [C20 PR #122](https://github.com/aioanei/spawnkit/pull/122).
+- **Branch.** `feat/121-movement-views` ([PR #123](https://github.com/aioanei/spawnkit/pull/123), in review), stacked on
+  [C20 PR #122](https://github.com/aioanei/spawnkit/pull/122).
   [Plan](docs/plans/2026-11-30-c20-c21-pixel-kit-movement.md), [#121](https://github.com/aioanei/spawnkit/issues/121)
   and [#92](https://github.com/aioanei/spawnkit/issues/92).
 - **Added.** Controls for side, top-down and isometric movement, with acceleration, ladders and wall jumps.
   Bodies can use friction, one-way platforms and pushable crates. Mover handles patrol, chase, flee and seeded
   wander. Animate chooses sprite cells from movement. Cameras support depth sorting, parallax and isometric views.
-  The Kit shelf uses the new components, and Forest Quest is available from New game.
+  The Kit shelf uses the new components, with top-down variants `slime-top` and `crate-top` (no Top-down piece
+  falls), and Forest Quest is available from New game.
   [Gameplay](docs/gameplay.md#movement-physics-and-views-c21) · [Graphics](docs/graphics-2d.md#camera-views-and-parallax-c21).
 - **Compatibility.** Old presets keep their original project files. Golden checkpoint tests record the old
   body, solid, transform and camera fingerprints.
@@ -36,6 +38,10 @@
   three coins in both views and played a scene with the Sky piece.
   [Depth](docs/media/android-forest-depth.png) · [Isometric](docs/media/android-forest-isometric.png) ·
   [Parallax](docs/media/android-sky-parallax.png).
+- **Review fixes.** Ladders are grabbed only with Up or Down and let go on Jump, landing or leaving; a wall jump's
+  push lasts 12 ticks; the camera's labels stay in place in isometric view and are tapped where drawn; side-view idle
+  rows play; the top-down hero is Solid so the villager cannot shove it into a wall; fences make the crate block
+  Forest Quest's path.
 - **Next.** Review the two PRs. C8 remains the contest submission checkpoint.
 
 ## Previous checkpoint — C20 the pixel kit (2026-11-30)
@@ -50,12 +56,13 @@
   shelf in the Add panel (view filter, category chips, thumbnails); and a line in the AI instructions that prefers kit
   pieces. Also fixed: place, undo, place reused an ID (`catalogContext()` now uses the saved ID counter).
 - **Evidence.** New tests: `PixelPngTest` 4, `PixelPngDecodeTest` 3, `SpriteSheetTest` 3, `SpriteSheetRulesTest` 1,
-  `RuntimeCanvasRenderTest` +3, `PixelSheetTest` 7, `KitContactSheetTest` 1, `PixelKitTest` 12, `KitUiTest` 3,
+  `RuntimeCanvasRenderTest` +3, `PixelSheetTest` 7, `KitContactSheetTest` 1, `PixelKitTest` 13, `KitUiTest` 6,
   parity case, `GameArchitectTest` assertion. On the API 36 emulator `tools/android-kit-smoke.py` adds grass, the
-  hero and a coin from the shelf with real taps and plays: the coin makes "Score: 1" and Jump lifts the hero
-  ([shelf](docs/media/android-kit-added.png), [play](docs/media/android-kit-play.png),
-  [jump](docs/media/android-kit-jump.png)).
-- **Limits.** The shelf places every piece at the middle of the scene (move it afterwards); the Android check ran on one
+  hero and a coin from the shelf with real taps, plays, jumps, then holds Right so the
+  hero walks to the coin and Score reads "Score: 1" ([shelf](docs/media/android-kit-added.png),
+  [play](docs/media/android-kit-play.png), [jump](docs/media/android-kit-jump.png),
+  [score](docs/media/android-kit-score.png)).
+- **Limits.** The shelf places a piece at the middle of the view, stepping right past tagged objects already there (solid tiles, floors and backgrounds stay at the middle; move a piece afterwards); the Android check ran on one
   emulator (API 36, phone).
 - **Next.** C21 movement, physics and views.
 

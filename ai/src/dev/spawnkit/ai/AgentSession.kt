@@ -328,7 +328,8 @@ public class AgentSession(
                 "ready to play (the Hero walks and jumps, a Coin adds to Score). Use plain shapes only for what the kit lacks."
         private const val TOP_DOWN_ADVICE =
             "For top-down games use the top-down Hero (Controls) with a camera whose view is depth; " +
-                "enemies and villagers move with the Mover component, and characters animate with Animate."
+                "enemies and villagers move with the Mover component, and characters animate with Animate. " +
+                "In top-down games place slime-top and crate-top, not slime and crate, which fall as side-view pieces do."
 
         /** Added to the creator's prompt when a photo is attached; the model never receives the photo itself. */
         public const val PHOTO_ATTACHED: String =

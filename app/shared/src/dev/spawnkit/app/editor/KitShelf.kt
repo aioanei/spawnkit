@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,8 +104,7 @@ private fun KitTile(
         modifier.testTag("kit:${piece.id}").semantics { contentDescription = piece.help }.heightIn(min = 48.dp),
         enabled = enabled,
         contentPadding =
-            androidx.compose.foundation.layout
-                .PaddingValues(4.dp),
+            PaddingValues(4.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Thumbnail(bitmap, piece)

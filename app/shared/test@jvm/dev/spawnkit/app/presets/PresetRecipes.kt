@@ -66,14 +66,17 @@ internal object PresetRecipes {
             set(camera, "graphics:camera", "zoom", 0.8)
             kit("villager", -3.0, -0.9)
             for ((x, y) in listOf(-1.5 to -0.5, 0.0 to -3.5)) {
-                val slime = kit("slime", x, y)
-                set(slime, "gameplay:body", "gravity", 0.0)
+                val slime = kit("slime-top", x, y)
                 set(slime, "gameplay:mover", "distance", 1.2)
                 set(slime, "gameplay:mover", "speed", 1.6)
             }
             kit("ghost", 3.0, -3.4)
             listOf(-2.2, -0.8, 0.5).forEach { x -> kit("coin", x, 2.0) }
-            set(kit("crate", 1.5, 2.0), "gameplay:body", "gravity", 0.0)
+            kit("crate-top", 1.5, 2.0)
+            // Fences line the path from the crate to the flag, so the crate truly blocks the way.
+            for (y in listOf(1.0, 3.0)) {
+                set(kit("fence", 2.5, y), "graphics:sprite", "width", 3.0)
+            }
             val flag = kit("flag", 3.2, 2.0)
             ok(
                 state.applyCatalog(

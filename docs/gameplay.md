@@ -301,18 +301,18 @@ tile or a background that is pixel art and already plays, without drawing or wir
   (`SheetRows`, `PixelSheet`, `KitArt`) in `core/gameplay/src/dev/spawnkit/gameplay/kit/`. `.` is transparent. 16 px
   is 1 world unit and kit sprites are always `pixelated`. All art is original to SpawnKit (Apache-2.0,
   [THIRD_PARTY](THIRD_PARTY.md)). Contact sheet: ![the kit](media/kit-contact-sheet.png)
-- **Pieces.** `PixelKit` lists 35 ready-to-play pieces in categories (Tiles, Characters, Items, and more), each for
+- **Pieces.** `PixelKit` lists 35 ready-to-play pieces (37 from C21, with `slime-top` and `crate-top`) in categories (Tiles, Characters, Items, and more), each for
   the Side view or the Top-down view. A piece is a bundle of components and rules; the hero walks and jumps, a Coin
   adds to Score, and so on.
 - **Operation `add_kit_piece`** (scene, piece, x, y): one undo step. It reuses an image already in the game (matched
-  by SHA-256) rather than adding a copy. It adds the Score, Lives and Keys labels a piece needs (stacked at y -4.0,
-  -3.2 and -2.4, inside the first camera when there is one), and a following camera for a hero when the scene has
+  by SHA-256) rather than adding a copy. It adds the Score, Lives and Keys labels a piece needs (stacked at x -2.5 and y -4.0,
+  -3.3 and -2.6, text size 0.6, inside the first camera when there is one; from C21 on layer 100, above scenery), and a following camera for a hero when the scene has
   none. If the object ID counter is stale it refuses plainly instead of reusing an ID.
 - **Fixed on the way.** `Editor.catalogContext()` and `StagedChanges.catalogContext()` now take the ID counter from
   `saveSnapshot()`, so place, undo, place no longer reuses an ID (regression tests in `EditorTest` and
   `StagedChangesTest`).
 - **Kit shelf.** In the Add panel (`app/shared/.../editor/KitShelf.kt`): a view filter (All, Side, Top-down), one
-  scrolling row of category chips, and a 4-column grid of thumbnails. Tapping one calls `EditorState.addKitPiece`.
+  scrolling row of category chips, and a 4-column grid of thumbnails. Tapping one calls `EditorState.addKitPiece`. It starts at the view centre and steps right (piece width + 0.5) until its box touches no tagged piece (ground and scenery are ignored; spikes and water are tagged `hazard` and the flag `goal`, so they count); a piece dropped on solid ground is raised to rest on top of it and steps again, at most 10 steps in all, so an enemy never lands on the hero. Solid tiles (grass ground, dirt, brick, plank, wall, fence, pond), floors and backgrounds never step: they stay at the centre, so ground laid after a hero lies under it and physics lifts the hero onto it. Agents pass their own x and y.
   On desktop the side column splits the palette and the scene list 50/50.
 
 ### Evidence (C20)
@@ -326,12 +326,13 @@ tile or a background that is pixel art and already plays, without drawing or wir
 | `RuntimeCanvasRenderTest` (`render`) | 6 (3 new) | only the chosen cell is drawn, mirroring flips the cell, and Repeat tiles at the cell's pixel size with the last tile clipped |
 | `PixelSheetTest` | 7 | every sheet is a well-formed grid, sheet IDs are unique, every sheet is a small valid PNG, character sheets follow the row conventions, recolouring changes only the swapped colours, animated frames are distinct, and pixels are laid out row-major with transparent dots |
 | `KitContactSheetTest` | 1 | writes the contact sheet (`build/kit/contact-sheet.png`, copied to `docs/media`) |
-| `PixelKitTest` | 12 | every piece has a unique ID, applies as one undo step and plays without rule problems; a second coin reuses the image; a coin brings a Score label, labels stack and sit inside the camera; one undo removes everything; the side hero lands, walks and jumps; the top-down hero walks four ways and stops at walls; a coin adds to Score; spikes restart the scene; an unknown piece and a stale ID counter are refused plainly |
-| `KitUiTest` (`app/shared`) | 3 | on a phone (412x915) and a desktop (1440x900): build a level from the shelf (ground, hero, coin, camera, Score label), play it and check the hero rests on the ground; and the view filter hides top-down pieces |
-| `OperationParityTest` | `add_kit_piece` case, sprite sheet case | `add_kit_piece` and the sheet properties (Columns, Mirror, Repeat as tiles) give the same result by hand and by the agent tool |
+| `PixelKitTest` | 13 | every piece has a unique ID, applies as one undo step and plays without rule problems; a second coin reuses the image; a coin brings a Score label, labels stack and sit inside the camera; one undo removes everything; the side hero lands, walks and jumps; the top-down hero walks four ways and stops at walls; a coin adds to Score; water is tagged `hazard` and the flag `goal`; spikes restart the scene; an unknown piece and a stale ID counter are refused plainly |
+| `KitUiTest` (`app/shared`) | 6 | on a phone (412x915) and a desktop (1440x900): build a level from the shelf (ground, hero, coin, camera, Score label), play it and check the hero rests on the ground; the view filter hides top-down pieces; water placed after the hero steps clear of it; a hero placed after water and the flag lands on neither; ground placed after the hero goes at the centre and the hero stands on it after a second of Play |
+| `OperationParityTest` | `add_kit_piece` case, sprite sheet case | `add_kit_piece` and all six sheet properties (Columns, Rows, Frame, Row, Mirror, Repeat as tiles) give the same result by hand and by the agent tool |
 
 Android: [`tools/android-kit-smoke.py`](../tools/android-kit-smoke.py) adds grass, the Side-view hero and a coin from
-the shelf with real taps, then plays ([screenshots](media/android-kit-play.png)).
+the shelf with real taps, plays, jumps and walks right to the coin ([play](media/android-kit-play.png),
+[score](media/android-kit-score.png)).
 
 ## Catalog and rule operations (C7a)
 
@@ -367,13 +368,22 @@ on schedule.
 - Blocks for sounds; rules with their own state. Copies start from the authored template, not its current state.
 - Colors in rules and multiple tags per object. Solid objects and gravity come with C14b.
 - A per-game random seed setting.
+
 ## Movement, physics and views (C21)
 
 Add **Controls** to an object to move it with the keyboard or the on-screen arrows. Choose **Side view** for walking
 and jumping, **Top-down** for four or eight directions, or **Isometric** to map the arrows to the diamond grid.
 Set **Acceleration** to ease into movement and slow down when the input is released. Add a **Body** so walls can
 stop it, and set **Gravity** to 0 for movement from above. Side-view bodies can **Wall jump** and climb objects
-with **Climbable** by holding Up or Down.
+with **Climbable**.
+
+- **Ladders.** Holding Up while overlapping a ladder grabs it; so does holding Down in the air. Standing at its foot
+  or falling past it does not. A climber stays on while it overlaps the ladder, moving at its speed while Up or Down
+  is held and staying still otherwise. It lets go when it jumps (Jump works from a ladder), lands on the ground, or
+  leaves the ladder's box.
+- **Wall jumps.** After a wall jump, Left and Right are ignored for 12 ticks (0.2 seconds), so the push away from
+  the wall carries even while the player still holds toward it. The count is play state (`wallJumpTicks`), saved
+  only while it runs.
 
 **Friction** slows a body that has neither Controls nor Mover. **Only from above** lets the player jump through a
 platform from below and land on top. Turn on **Can be pushed** on a Solid to let a body slide it until it meets
@@ -383,24 +393,50 @@ stop each other.
 Add **Mover** for **Patrol**, **Chase**, **Flee** or **Wander**. Patrols turn at their start and end points, at walls,
 and optionally at the edge of a platform. Chase and Flee look for the first object with the chosen tag within range.
 Wander chooses a direction from the world's seeded random stream. **Animate** chooses the sprite sheet's row,
-frame and facing from its actual movement.
+frame and facing from its actual movement. In side view every row plays, the idle row too, and the frame count
+starts again when the row changes; in top-down view a character that stands still shows frame 0.
 
 Controls and Mover drive velocity before physics. Use the Move and Set speed blocks on objects whose movement
 you want to drive from rules. When an object has both Controls and Mover, Controls drives it.
 
-The Kit shelf ships these behaviors on its heroes, enemies, villager, ladder, plank and crate. Open **Forest Quest**
+The Kit shelf ships these behaviors on its heroes, enemies, villager, ladder, plank and crate. Pieces with a falling
+Body are Side-view pieces; the top-down shelf has its own **Top-down slime** (`slime-top`, patrols across without
+gravity) and **Top-down crate** (`crate-top`, a pushable crate without gravity), and no Top-down or Any-view piece
+carries a Body with gravity (`PixelKitTest` checks this). Neither the top-down hero nor the villager is Solid, so a
+wandering villager can overlap the hero but never shoves it, and enemies reach the hero and restart the scene. Open **Forest Quest**
 from **New game** to try top-down movement, movable crates, enemy patrols and a camera whose **View** puts lower
 objects in front. You can change the camera to **Isometric 2.5D** and play again with the same level. Use isometric
 Controls when you want the arrows to follow the screen axes. See [2D graphics](graphics-2d.md#camera-views-and-parallax-c21).
 
-Collision boxes stay axis-aligned. The current model handles flat surfaces and pushes one crate at a time.
+Collision boxes stay axis-aligned. Limits:
+
+- no slopes: surfaces are flat;
+- pushing is one level deep: a crate pushes no second crate;
+- moving platforms carry bodies standing on them only when the body has gravity; a body with gravity 0 is never
+  carried;
+- a moving Solid body pushes a non-solid body out of itself, even into a wall; keep such a character non-solid (as the
+  kit's villager is) so it cannot shove anyone;
+- upright sprites are tapped at their foot in isometric view, and objects with a Distance below 1 are tapped where
+  they would be without parallax ([2D graphics](graphics-2d.md#camera-views-and-parallax-c21));
+- rotation still does not turn collision boxes.
 
 ### Evidence (C21)
 
-- Common gameplay tests cover Controls (10), physics upgrades (9), Mover (9), Animate (6) and the same simulated
-  run in three views. The graphics tests cover projection, draw order, parallax and earlier checkpoint fingerprints.
-- **ForestQuestTest** wins by collecting all three coins and pushing the crate. A separate 30-second idle run
-  stays in the forest with a score of zero. **MovementUiTest** builds and plays a room on phone and desktop.
+- Common gameplay tests cover Controls (14: walking, jumping, four, eight and isometric directions, acceleration,
+  the wall jump and its 12-tick push, jumping from a ladder's foot, falling past a ladder, climbing while holding Up
+  and jumping off, climbing and stopping, no body, replay), physics upgrades (9), Mover (9), Animate (7, including the
+  idle row playing in side view) and the same simulated run in three views (`ViewsGameplayTest`, 1).
+- `PixelKitTest` adds 6 tests for C21 (19 in all): the side hero animates while walking, the top-down hero faces where
+  it walks, a slime patrols without falling off its platform, the hero pushes a crate, no Top-down or Any-view piece
+  has a falling Body, and a top-down room keeps its crate and slime in place for 2 seconds while the hero pushes the
+  crate.
+- `ViewsTest` (8) covers the pre-C21 transform and camera fingerprint, parallax and its children, the depth view's
+  order, layers before depth, the isometric diamond, `toWorld` inverting `worldToScreen`, upright sprites on their foot
+  point, and the camera's labels keeping their offset and size in isometric view, tapped where they are drawn.
+- **ForestQuestTest** (4) wins by collecting all three coins and pushing the crate. A separate 30-second idle run
+  stays in the forest with a score of zero. Fences beside the path stop a hero who goes round the crate, and an idle
+  hero is never moved by the wandering villager in a minute. **MovementUiTest** (2) builds and plays a room on phone
+  and desktop.
   **OperationParityTest** exercises the new components and settings through the inspector and the derived agent tools.
 - On the API 36 emulator, `tools/android-movement-smoke.py` opens Forest Quest from the picker, plays it with touch
   controls, changes the camera view in the inspector, and builds a scene with the parallax Sky kit piece.

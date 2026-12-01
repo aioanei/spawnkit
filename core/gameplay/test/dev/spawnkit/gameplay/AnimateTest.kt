@@ -37,6 +37,17 @@ class AnimateTest : PlayHarness() {
     }
 
     @Test
+    fun standingStillInSideViewPlaysTheIdleRow() {
+        character()
+        val play = play().tick(7)
+        assertEquals(SheetRows.SIDE_IDLE.toLong(), play.sprite().row)
+        assertEquals(0L, play.sprite().frame)
+
+        assertEquals(1L, play.tick().sprite().frame, "the idle row's frame advances at its fps")
+        assertEquals(SheetRows.SIDE_IDLE.toLong(), play.sprite().row)
+    }
+
+    @Test
     fun walkingLeftMirrors() {
         character()
         val play = play().hold(StandardActions.LEFT).tick()

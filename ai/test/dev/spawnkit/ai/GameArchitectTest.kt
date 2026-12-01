@@ -180,6 +180,10 @@ class GameArchitectTest {
         assertTrue("add_kit_piece" in system, "instructions prefer the pixel kit")
         assertTrue("Mover" in system, "instructions describe autonomous movement")
         assertTrue(
+            "In top-down games place slime-top and crate-top, not slime and crate, which fall as side-view pieces do." in system,
+            "instructions name the top-down variants",
+        )
+        assertTrue(
             "For characters, items, tiles and backgrounds, prefer add_kit_piece: kit pieces are pixel art that come " +
                 "ready to play (the Hero walks and jumps, a Coin adds to Score). " +
                 "Use plain shapes only for what the kit lacks." in system,
