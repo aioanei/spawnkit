@@ -223,7 +223,7 @@ private fun ExpandedLayout(
                             Palette(state, Modifier.weight(0.5f))
                             Column(Modifier.weight(0.5f)) {
                                 SectionTitle("Scenes")
-                                SceneList(state, Modifier.heightIn(max = listHeight).verticalScroll(rememberScrollState()))
+                                SceneList(state, Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
                                 SectionTitle("In this scene")
                                 Hierarchy(state, Modifier.weight(1f))
                             }

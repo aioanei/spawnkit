@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
+import dev.spawnkit.editing.EditOperation
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,6 +70,14 @@ class KitUiTest {
             )
             tap("kit-cat:Items")
             tap("kit:coin")
+            // Pieces start beside what is already there; stand the hero on top of the ground.
+            val coin =
+                state.scene.objects
+                    .first { it.name.startsWith("Coin") }
+                    .id
+            for ((key, value) in listOf("x" to 0.0, "y" to -1.0)) {
+                state.apply(EditOperation.SetProperty(state.sceneId, hero, "graphics:transform", key, value))
+            }
             screenshot(if (compact) "kit-phone-shelf.png" else "kit-desktop-shelf.png")
 
             val objects = state.scene.objects
@@ -87,6 +96,14 @@ class KitUiTest {
 
             fun y() = assertNotNull(world.get(entity, state.engine.graphics.transform)).y
             val before = y()
+            mainClock.advanceTimeBy(1_000)
+            assertNotNull(session.scene.entity(coin), "the coin is still there after a second with no input")
+            val scoreLabel =
+                state.scene.objects
+                    .first { it.name == "Score" }
+                    .id
+            val score = assertNotNull(session.scene.entity(scoreLabel))
+            assertEquals("Score: 0", assertNotNull(world.get(score, state.engine.graphics.text)).text, "no score yet")
             mainClock.advanceTimeBy(500)
             assertTrue(abs(y() - before) < 1e-6, "the hero rests on the ground: $before vs ${y()}")
             assertNull(state.playProblem())

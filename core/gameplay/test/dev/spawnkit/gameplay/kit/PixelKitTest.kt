@@ -83,6 +83,12 @@ class PixelKitTest {
             assertIs<OperationResult.Applied>(put(piece.id, 1.0, 2.0), piece.id)
             assertEquals("Add ${piece.name}", editor.undoLabel, piece.id)
             assertEquals(emptyMap(), play().diagnostics, "${piece.id}: its rules have no problems")
+            val sprite =
+                objects().first { it.component("graphics:sprite") != null }.component("graphics:sprite")!!.values
+            assertEquals(true, sprite["pixelated"], "${piece.id}: pixelated")
+            assertEquals(piece.sheet.columns.toLong(), sprite["columns"], "${piece.id}: columns")
+            assertEquals(piece.sheet.rows.toLong(), sprite["rows"], "${piece.id}: rows")
+            assertTrue(piece.width > 0 && piece.height > 0, "${piece.id}: has a size")
         }
     }
 
@@ -101,7 +107,7 @@ class PixelKitTest {
         val score = tagged("score").single()
         assertEquals("Score: 0", score.component("graphics:text")!!.values["text"])
         assertNotNull(score.component("gameplay:number"))
-        assertEquals(mapOf("x" to -3.0, "y" to -4.0), score.component("graphics:transform")!!.values)
+        assertEquals(mapOf("x" to -2.5, "y" to -4.0), score.component("graphics:transform")!!.values)
 
         put("coin", 2.0, 0.0)
         assertEquals(1, tagged("score").size, "a second coin adds no label")
@@ -114,8 +120,8 @@ class PixelKitTest {
 
         val score = tagged("score").single().component("graphics:transform")!!.values
         val lives = tagged("lives").single().component("graphics:transform")!!.values
-        assertEquals(mapOf("x" to -3.0, "y" to -4.0), score)
-        assertEquals(mapOf("x" to -3.0, "y" to -3.2), lives, "Lives sits below Score")
+        assertEquals(mapOf("x" to -2.5, "y" to -4.0), score)
+        assertEquals(mapOf("x" to -2.5, "y" to -3.3), lives, "Lives sits below Score")
         assertEquals("Lives: 0", tagged("lives").single().component("graphics:text")!!.values["text"])
     }
 
@@ -127,7 +133,7 @@ class PixelKitTest {
         val camera = objects().single { it.component("graphics:camera") != null }
         val score = tagged("score").single()
         assertEquals(camera.id, score.parent)
-        assertEquals(mapOf("x" to -3.0, "y" to -4.0), score.component("graphics:transform")!!.values)
+        assertEquals(mapOf("x" to -2.5, "y" to -4.0), score.component("graphics:transform")!!.values)
     }
 
     @Test
