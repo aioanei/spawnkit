@@ -5,10 +5,12 @@ name: ios
 on:
   pull_request:
     paths:
+      - "ai/**"
       - "core/**"
       - "samples/**"
       - "render/**"
       - "player/**"
+      - "app/iosApp/**"
       - "app/shared/**"
       - "build-logic/**"
       - "gradle/**"
@@ -63,10 +65,44 @@ jobs:
           path: "**/build/test-results/iosSimulatorArm64Test/TEST-*.xml"
           retention-days: 7
 
-      - name: Link iOS frameworks
-        run: ./gradlew --console=plain :app:shared:linkDebugFrameworkIosSimulatorArm64
-
       - name: iOS simulator tests (Kotlin Toolchain, issue #58)
         env:
           KOTLIN_CLI_NO_WELCOME_BANNER: "1"
         run: ./kotlin test -p iosSimulatorArm64
+
+  ios-app:
+    name: ios-app
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      KOTLIN_CLI_NO_WELCOME_BANNER: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the iOS creator
+        run: ./kotlin build -m iosApp -p iosSimulatorArm64
+
+      - name: Launch the creator on an iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for _, devices in sorted(runtimes.items(), reverse=True):
+              for device in devices:
+                  if device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      sys.exit()
+          sys.exit("No iPhone simulator is available")
+          ')
+          xcrun simctl bootstatus "$device" -b
+          ./kotlin run -m iosApp -p iosSimulatorArm64 -d "$device"
+          application=$(xcrun simctl get_app_container "$device" dev.spawnkit.SpawnKit app)
+          test -s "$application/Assets.car"
+          sleep 5
+          xcrun simctl io "$device" screenshot "${RUNNER_TEMP}/spawnkit-ios.png"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spawnkit-ios-simulator
+          path: ${{ runner.temp }}/spawnkit-ios.png
+          if-no-files-found: error

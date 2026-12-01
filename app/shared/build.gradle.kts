@@ -3,12 +3,6 @@ plugins {
 }
 
 kotlin {
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "Shared"
-            isStatic = true
-        }
-    }
     sourceSets {
         androidMain.get().kotlin.srcDir("src@jvmAndAndroid")
         jvmMain.get().kotlin.srcDir("src@jvmAndAndroid")

@@ -52,12 +52,12 @@ requires macOS with Xcode. Before building or running the Android creator, deskt
 | Creator app (desktop) | `./kotlin run -m desktopApp` |
 | Creator app (web, Wasm) | `./kotlin run -m webApp` |
 | Creator app (Android) | `./kotlin run -m androidApp` (emulator or device) · APK: `./kotlin build -m androidApp` |
+| Creator app (iOS simulator) | `./kotlin run -m iosApp -p iosSimulatorArm64` (macOS with Xcode) |
 | Server | `./kotlin run -m server` |
 | Tests | `./kotlin test -p jvm -p android` |
 | Lint / format | `./kotlin check ktlint` · `./kotlin do ktlintFormat` |
 
-During the migration, Gradle (`./gradlew`) still runs the required CI check and the few targets the Toolchain does
-not cover yet (Kotlin/JS tests, desktop installers, the existing iOS Xcode app). See
+During the migration, Gradle (`./gradlew`) still runs the required CI check, Kotlin/JS tests and desktop installers. See
 [Kotlin Toolchain](docs/kotlin-toolchain.md) for the status, verified evidence and Gradle exceptions.
 
 In the Android or desktop builder, choose **Project → Release game…** to export an offline web ZIP or publish to a

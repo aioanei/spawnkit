@@ -124,7 +124,7 @@ Gradle exceptions are in [Kotlin Toolchain](docs/kotlin-toolchain.md).
 |---|---|
 | Format / lint | `./kotlin do ktlintFormat` · `./kotlin check ktlint` |
 | Tests | `./kotlin test -p jvm -p android` · `-p mingwX64` (Windows) · one module: `-m runtime` |
-| Creator app | `./kotlin run -m desktopApp` · `-m webApp` · `-m androidApp` |
+| Creator app | `./kotlin run -m desktopApp` · `-m webApp` · `-m androidApp` · `-m iosApp -p iosSimulatorArm64` (macOS) |
 | Packages | `./kotlin build -m androidApp` (APK) · `./kotlin package -m androidApp` (AAB) · `package -m desktopApp` / `-m server` (JAR) |
 | Project model | `./kotlin show modules` · `./kotlin show settings -m <module>` |
 
