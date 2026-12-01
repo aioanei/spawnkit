@@ -1,6 +1,7 @@
 """Prepare and verify the Android release build used by CI."""
 
 import argparse
+import hashlib
 import json
 import os
 import struct
@@ -55,12 +56,11 @@ def prepare(workspace):
 def verify(workspace):
     apk, = (workspace / "build/tasks").glob("_player-android_buildAndroidDebug/*.apk")
     aab, = (workspace / "build/tasks").glob("*/*.aab")
-    expected = json.loads((workspace / "player-android/game/game.spawnkit.json").read_text(encoding="utf-8"))
+    lock = json.loads((workspace / "release-lock.json").read_text(encoding="utf-8"))
     for path in (apk, aab):
         with ZipFile(path) as archive:
             package, = (name for name in archive.namelist() if name.endswith("/game.spawnkit.json"))
-            actual = json.loads(archive.read(package))
-            assert actual == expected, f"Wrong game in {path.name}"
+            assert hashlib.sha256(archive.read(package)).hexdigest() == lock["gameSha256"], f"Wrong game in {path.name}"
             assert not any(name.endswith((".jks", ".keystore", "keystore.properties")) for name in archive.namelist())
     tool = "aapt2.exe" if os.name == "nt" else "aapt2"
     aapt = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0" / tool

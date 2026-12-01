@@ -31,11 +31,11 @@ fun prepareRelease(
     @Output branding: Path,
 ) {
     require(Files.size(game) <= 3L * GamePackageCodec.MAX_PACKAGE_CHARS) { "The game package is too large to release." }
-    val pkg = GamePackageCodec.decode(game.readText())
+    val packagedGame = game.readText()
+    val pkg = GamePackageCodec.decode(packagedGame)
     val engine = StandardEngine()
     require(pkg.missingComponents(engine.runtime).isEmpty()) { "This game needs components the Android player does not have." }
     pkg.releaseProblem(engine.runtime, engine.host)?.let { throw IllegalArgumentException(it) }
-    val packagedGame = GamePackageCodec.encode(pkg)
     val artwork = readIcon(icon)
 
     val output = resources.resolve("spawnkit").createDirectories()
