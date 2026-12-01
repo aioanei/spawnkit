@@ -3,9 +3,11 @@ package dev.spawnkit.app.persistence
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -60,8 +62,11 @@ fun ProjectMenu(
         enabled = !session.busy && session.state.play == null && session.recovery == null,
         contentPadding = if (compact) PaddingValues(0.dp) else ButtonDefaults.TextButtonContentPadding,
     ) {
-        if (!compact) Text("Project", maxLines = 1, softWrap = false)
-        StudioIcon(if (compact) ToolIcon.Menu else ToolIcon.Down)
+        StudioIcon(ToolIcon.Menu)
+        if (!compact) {
+            Spacer(Modifier.width(7.dp))
+            Text("Project", maxLines = 1, softWrap = false)
+        }
     }
     DropdownMenu(expanded, { expanded = false }) {
         Text(session.state.project.name, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)
