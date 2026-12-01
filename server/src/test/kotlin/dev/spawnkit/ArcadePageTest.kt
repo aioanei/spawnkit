@@ -110,6 +110,31 @@ class ArcadePageTest {
         }
 
     @Test
+    fun pagesUseTheLightGrayscaleDesign() =
+        page {
+            client.publishGame("Coin Dash")
+            val html = client.get("/").bodyAsText()
+            // The owner's light palette (C19), with the landing page's variable names.
+            listOf("--paper:#f5f5f5", "--ink:#171717", "--muted:#505050", "--line:#cbcbcb", "--outline:#757575").forEach {
+                assertTrue(it in html, "palette $it")
+            }
+            assertTrue("min-height:48px" in html && "border-radius:6px" in html, "48 px controls with 6 px corners")
+            assertTrue("class=\"control primary\" href=\"/play/" in html, "Play is the primary action")
+            listOf("#7cc4ff", "#2e7d32", "#12141a").forEach { assertFalse(it in html, "old colour $it") }
+            assertTrue("<svg" in html && "<img" !in html, "an inline mark: the page loads no images")
+            assertTrue("noslopify" in html, "the wordmark")
+            val signIn = client.get("/sign-in").bodyAsText()
+            assertTrue("<svg" in signIn && "--paper:#f5f5f5" in signIn, "the sign-in page shares the bar and palette")
+            // For a look in a browser (docs/media); build/ is ignored.
+            java.io
+                .File("build/arcade-preview")
+                .apply { mkdirs() }
+                .resolve("index.html")
+                .writeText(html)
+            java.io.File("build/arcade-preview/sign-in.html").writeText(signIn)
+        }
+
+    @Test
     fun aSignInPostNeedsTheTokenFromItsOwnBrowser() =
         page {
             register("ada@example.com")
