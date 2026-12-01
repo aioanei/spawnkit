@@ -13,6 +13,16 @@ import dev.spawnkit.editing.GamePackage
 import dev.spawnkit.editing.GamePackageCodec
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.ProjectCodec
+import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.server.application.Application
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -152,6 +162,49 @@ class AccountClientTest {
             val offline = AccountClient("http://127.0.0.1:1", io.ktor.client.HttpClient())
             val problem = assertFailsWith<AccountException> { offline.status() }
             assertContains(problem.message.orEmpty(), "reach")
+        }
+
+    @Test
+    fun aWebStudioSessionLivesInAnHttpOnlyCookie() =
+        testApplication {
+            application {
+                authRoutes(accounts, local = true)
+                syncRoutes(accounts, SyncedProjects(db))
+            }
+            val browser = createClient { install(HttpCookies) }
+            val api = AccountClient("", browser, cookieSession = true)
+            api.register("ada@example.com", "correct horse", "Ada")
+            val session = api.verify("ada@example.com", mail.lastCode("ada@example.com"))
+
+            assertEquals(AccountClient.COOKIE_SESSION, session.token, "the real token never reaches page scripts")
+            val signIn = client.post("/api/auth/sign-in") {
+                header(AccountClient.STUDIO_HEADER, "cookie")
+                contentType(ContentType.Application.Json)
+                setBody("""{"email":"ada@example.com","password":"correct horse"}""")
+            }
+            val cookie = signIn.headers[HttpHeaders.SetCookie].orEmpty()
+            assertContains(cookie, "HttpOnly")
+            assertContains(cookie, "SameSite=Lax")
+            assertContains(signIn.bodyAsText(), "\"token\":\"cookie\"")
+
+            assertEquals("Ada", api.me(session.token).displayName)
+            assertEquals(emptyList(), api.projects(session.token))
+
+            api.signOut(session.token)
+            assertEquals(401, assertFailsWith<AccountException> { api.me(session.token) }.status)
+        }
+
+    @Test
+    fun aSessionCookieAloneDoesNotSignInApiRequests() =
+        testApplication {
+            application { authRoutes(accounts, local = true) }
+            val browser = createClient { install(HttpCookies) }
+            val api = AccountClient("", browser, cookieSession = true)
+            api.register("ada@example.com", "correct horse", "Ada")
+            api.verify("ada@example.com", mail.lastCode("ada@example.com"))
+
+            // Another site can make the browser send the cookie, but not the Studio header: no account answers.
+            assertEquals(HttpStatusCode.Unauthorized, browser.get("/api/me").status)
         }
 
     private fun testDataDir(): String =

@@ -3,6 +3,7 @@ package dev.spawnkit.ai
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -263,10 +264,15 @@ public interface AccountService {
  * The builder's client for a SpawnKit server's accounts and Arcade (C11b, ADR-0010): sign-up with an emailed code,
  * sign-in, reset, sign-out, deletion, and publishing as the owner with My games. Refusals and connection problems
  * become [AccountException]s with a plain message. Tokens are passed in and never stored here.
+ *
+ * With [cookieSession] (the web Studio, served from the server's own origin), every request carries [STUDIO_HEADER]:
+ * the server then keeps the session in an HttpOnly cookie that page scripts cannot read, and answers sign-in with the
+ * placeholder token [COOKIE_SESSION] instead of the real one.
  */
 public class AccountClient(
     baseUrl: String,
     private val http: HttpClient,
+    private val cookieSession: Boolean = false,
 ) : AccountService {
     private val base = baseUrl.trim().trimEnd('/')
 
@@ -413,7 +419,10 @@ public class AccountClient(
             response =
                 http.request("$base$path") {
                     this.method = method
-                    token?.let { bearerAuth(it) }
+                    when {
+                        token != null -> authorize(token)
+                        cookieSession -> header(STUDIO_HEADER, "cookie")
+                    }
                     body?.let { json(it) }
                 }
             text = response.bodyAsText()
@@ -525,9 +534,26 @@ public class AccountClient(
     private fun unreadable(): Nothing =
         throw AccountException("The SpawnKit server sent an answer this version cannot read. Update SpawnKit.", 0)
 
-    private companion object {
-        const val MAX_MESSAGE = 400
-        val SLUG = Regex("[0-9a-zA-Z-]{1,64}")
-        val PLAY_PATH = Regex("/play/[0-9a-zA-Z_-]+/")
+    public companion object {
+        /** The token a cookie session stands for in the builder: it signs nothing in by itself. */
+        public const val COOKIE_SESSION: String = "cookie"
+
+        /**
+         * The header that asks for a cookie session. Other sites can make a browser send its cookies but not a custom
+         * header, so the server reads the session cookie only on requests that carry it.
+         */
+        public const val STUDIO_HEADER: String = "X-SpawnKit-Studio"
+
+        private const val MAX_MESSAGE = 400
+        private val SLUG = Regex("[0-9a-zA-Z-]{1,64}")
+        private val PLAY_PATH = Regex("/play/[0-9a-zA-Z_-]+/")
     }
+}
+
+/**
+ * Signs a request in with [token]: as a bearer token, or, for the placeholder [AccountClient.COOKIE_SESSION], with
+ * [AccountClient.STUDIO_HEADER] so the server reads the session cookie the browser sends.
+ */
+internal fun HttpRequestBuilder.authorize(token: String) {
+    if (token == AccountClient.COOKIE_SESSION) header(AccountClient.STUDIO_HEADER, "cookie") else bearerAuth(token)
 }

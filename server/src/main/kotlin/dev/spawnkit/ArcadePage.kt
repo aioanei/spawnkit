@@ -254,7 +254,8 @@ private fun csrf(token: String): String = Tokens.hash("csrf:$token")
 
 private fun csrfField(token: String) = "<input type=\"hidden\" name=\"csrf\" value=\"${csrf(token)}\">"
 
-private fun sessionCookie(
+/** The HttpOnly session cookie, shared by the Arcade page and the web Studio; an empty [token] with [maxAge] 0 removes it. */
+internal fun sessionCookie(
     token: String,
     local: Boolean,
     maxAge: Int,
@@ -362,7 +363,7 @@ private suspend fun ApplicationCall.respondPage(
     )
 }
 
-private const val SESSION_SECONDS = 30 * 24 * 60 * 60
+internal const val SESSION_SECONDS: Int = 30 * 24 * 60 * 60
 private const val SIGN_IN_SECONDS = 15 * 60
 private val SIGN_IN_TOKEN = Regex("[A-Za-z0-9_-]{43}")
 

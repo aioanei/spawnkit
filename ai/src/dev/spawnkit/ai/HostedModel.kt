@@ -1,7 +1,6 @@
 package dev.spawnkit.ai
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -41,7 +40,7 @@ public class HostedModel(
     override suspend fun reply(request: ModelRequest): ModelReply {
         val response =
             http.post("${baseUrl.trimEnd('/')}/api/ai/reply") {
-                bearerAuth(token)
+                authorize(token)
                 contentType(ContentType.Application.Json)
                 setBody(ModelRequestJson.encodeRequest(request))
             }
