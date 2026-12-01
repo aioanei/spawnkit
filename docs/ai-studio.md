@@ -170,7 +170,9 @@ account (which asks first).
 - **A new account or server starts a new conversation.**
 - **The session token** is kept in the same platform `SecretStore` as keys (`spawnkit-session`, with the server under
   `spawnkit-server`). It is never shown or logged, and never goes into projects, exports or the assistant. A token the
-  server no longer accepts signs the builder out with "Your session ended. Sign in again."
+  server no longer accepts signs the builder out with "Your session ended. Sign in again." The web Studio's session is
+  an HttpOnly cookie instead, and every platform remembers who is signed in so a restart shows the account at once
+  ([sign-in design](design/2026-12-01-sign-in.md)).
 - `AccountClient` (`ai`) is the client for the C11a routes; `AccountState` (`app/shared`) holds the builder's account.
 
 ## Game Architect (C13a)

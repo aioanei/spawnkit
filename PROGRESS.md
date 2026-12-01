@@ -1,5 +1,21 @@
 # SpawnKit progress
 
+## Current checkpoint — sign-in that stays signed in (2026-12-01)
+
+- **Branch.** `feat/sign-in-session`, stacked on `feat/98-grayscale` (C19). Design:
+  [sign-in](docs/design/2026-12-01-sign-in.md).
+- **Added.**
+  - **Web.** The Studio's session is an HttpOnly cookie, so it survives reloads. Requests carry `X-SpawnKit-Studio`.
+  - **Every platform.** The builder remembers who is signed in and shows it from the first frame. Only a 401 signs
+    out.
+  - **iOS.** The session and keys go in the Keychain.
+  - **Server.** The apps use `https://noslopify.com` by default, so there is no address to type.
+  - **Screen.** A grayscale sign-in screen with Show/Hide password and one form at a time.
+- **Evidence.**
+  - `AccountClientTest` +2, `AccountStateTest` +4, `BrowserSessionStoreTest` 3, `AccountUiTest` +3.
+  - iOS Keychain: CI only.
+- **Next.** K4 Gradle removal on a branch (merged after the contest tag), then new game-making tools.
+
 ## Current checkpoint — C19 grayscale (2026-12-01)
 
 - **Branch.** `feat/98-grayscale`, from `main` after the C8 rehearsal.

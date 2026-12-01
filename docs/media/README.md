@@ -36,3 +36,4 @@ Artifacts built by the Kotlin Toolchain 0.14.1 rather than Gradle, captured on 2
 | [Grayscale Arcade, desktop](grayscale-arcade-desktop.png) | `ArcadePageTest` page in headless Chrome (C19) | Light palette, top bar with the inline mark, Play as the primary control |
 | [Grayscale on Android, builder](grayscale-android-builder.png), [play](grayscale-android-play.png) | Toolchain debug APK on the API 36 emulator (C19) | `tools/android-kit-smoke.py` builds a kit level with real taps and plays it to "Score: 1" |
 | [Grayscale Arcade, Android Chrome](grayscale-android-arcade.png) | `ArcadePageTest` page served locally, Chrome on the API 36 emulator (C19) | The light page fits a phone: bar, heading, Play |
+| [Sign in, desktop](sign-in-desktop.png), [phone](sign-in-phone.png), [signed in](signed-in-desktop.png) | `AccountUiTest` screenshots | Grayscale sign-in with no server address, Show/Hide password, and the signed-in panel |
