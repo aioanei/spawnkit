@@ -331,7 +331,8 @@ tile or a background that is pixel art and already plays, without drawing or wir
 | `OperationParityTest` | `add_kit_piece` case, sprite sheet case | `add_kit_piece` and all six sheet properties (Columns, Rows, Frame, Row, Mirror, Repeat as tiles) give the same result by hand and by the agent tool |
 
 Android: [`tools/android-kit-smoke.py`](../tools/android-kit-smoke.py) adds grass, the Side-view hero and a coin from
-the shelf with real taps, then plays ([screenshots](media/android-kit-play.png)).
+the shelf with real taps, drags the hero onto the grass, plays, jumps and walks right to the coin ([play](media/android-kit-play.png),
+[score](media/android-kit-score.png)).
 
 ## Catalog and rule operations (C7a)
 

@@ -4,8 +4,9 @@ Install the current debug APK on an emulator, then run:
     python tools/android-kit-smoke.py docs/media
 Needs Pillow. Starts a new blank project, leaving any existing saved project file alone.
 Adds Grass ground (Tiles), the Side-view hero (Characters) and a Coin (Items) from the Kit shelf, plays, and asserts
-that the canvas shows several colors and that Jump changes the screen. That "Score: 1" appears and the hero lands on
-the grass are confirmed by viewing the saved screenshots. Game text is drawn on the canvas, so the script cannot read
+that the canvas shows several colors and that Jump changes the screen, then holds Right so the hero walks to the coin.
+That "Score: 1" appears (android-kit-score.png) and the hero stands on the grass are confirmed by viewing the saved
+screenshots. Game text is drawn on the canvas, so the script cannot read
 it from the accessibility tree.
 """
 import io
@@ -112,16 +113,30 @@ tap("Characters", scroll=True)
 tap("Side-view hero", scroll=True)
 tap("Items", scroll=True)
 tap("Coin", scroll=True)
+# Kit pieces start beside what is already placed, so the hero lands right of the grass. Pan the view left (so nothing is
+# at the screen edge, where a swipe is the Back gesture), then drag the coin and the hero onto the grass.
+adb("shell", "input", "swipe", "700", "1000", "400", "1000", "500")
+time.sleep(0.5)
+adb("shell", "input", "swipe", "654", "780", "654", "653", "700")
+time.sleep(0.5)
+adb("shell", "input", "swipe", "806", "780", "240", "653", "900")
+time.sleep(0.5)
 capture("android-kit-added.png")
-tap("▶ Play")
+tap("Play")
 time.sleep(1.5)
 resting = capture("android-kit-play.png")
 assert distinct_colors(resting) >= 4, "The play canvas shows too few colors for pixel art"
 jump = find("Jump")
 assert jump, "The hero's Jump control is not on screen"
-adb("shell", "input", "tap", str(jump[2]), str(jump[3]))
-time.sleep(0.2)
+adb("shell", "input", "swipe", str(jump[2]), str(jump[3]), str(jump[2]), str(jump[3]), "150")
+time.sleep(0.1)
 jumping = capture("android-kit-jump.png")
 moved = changed(resting, jumping)
 assert moved > 200, f"Jump did not move anything on screen ({moved} pixels changed)"
+# Walk right: hold the on-screen Right until the hero reaches the coin, then shoot the Score.
+right = find("Right")
+assert right, "The hero's Right control is not on screen"
+adb("shell", "input", "swipe", str(right[2]), str(right[3]), str(right[2]), str(right[3]), "2500")
+time.sleep(0.3)
+capture("android-kit-score.png")
 print(f"OK: the kit level plays ({distinct_colors(resting)} colors, Jump changed {moved} pixels)", flush=True)

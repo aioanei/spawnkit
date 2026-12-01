@@ -14,10 +14,11 @@
 - **Evidence.** New tests: `PixelPngTest` 4, `PixelPngDecodeTest` 3, `SpriteSheetTest` 3, `SpriteSheetRulesTest` 1,
   `RuntimeCanvasRenderTest` +3, `PixelSheetTest` 7, `KitContactSheetTest` 1, `PixelKitTest` 12, `KitUiTest` 3,
   parity case, `GameArchitectTest` assertion. On the API 36 emulator `tools/android-kit-smoke.py` adds grass, the
-  hero and a coin from the shelf with real taps and plays: the coin makes "Score: 1" and Jump lifts the hero
-  ([shelf](docs/media/android-kit-added.png), [play](docs/media/android-kit-play.png),
-  [jump](docs/media/android-kit-jump.png)).
-- **Limits.** The shelf places every piece at the middle of the scene (move it afterwards); the Android check ran on one
+  hero and a coin from the shelf with real taps, drags the hero onto the grass, plays, jumps, then holds Right so the
+  hero walks to the coin and Score reads "Score: 1" ([shelf](docs/media/android-kit-added.png),
+  [play](docs/media/android-kit-play.png), [jump](docs/media/android-kit-jump.png),
+  [score](docs/media/android-kit-score.png)).
+- **Limits.** The shelf places a piece at the middle of the view, stepping right past objects already there (move it afterwards); the Android check ran on one
   emulator (API 36, phone).
 - **Next.** C21 movement, physics and views.
 
