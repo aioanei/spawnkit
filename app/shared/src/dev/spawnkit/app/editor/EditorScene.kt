@@ -1,6 +1,7 @@
 package dev.spawnkit.app.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.listRow
 import dev.spawnkit.editing.OperationResult
 
 /**
@@ -50,14 +52,23 @@ internal fun SceneList(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .background(if (current) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                    .listRow(current)
                     .clickable(enabled = editing) { state.selectScene(scene.id) }
                     .padding(horizontal = 12.dp)
                     .testTag("scene:${scene.name}"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(scene.name, Modifier.weight(1f), fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
-                if (i == 0) Text("Start", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                Text(scene.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                if (i == 0) {
+                    Text(
+                        "Start",
+                        Modifier
+                            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

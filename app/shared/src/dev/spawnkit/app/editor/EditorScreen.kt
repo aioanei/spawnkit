@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -88,6 +89,7 @@ import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.StudioTabs
 import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.app.ui.WarningIcon
+import dev.spawnkit.app.ui.listRow
 import dev.spawnkit.editing.ImageAsset
 import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.presets.GamePresets
@@ -221,23 +223,33 @@ private fun ExpandedLayout(
         Toolbar(state, compact = false, session, onAccount, onRelease)
         Row(Modifier.weight(1f)) {
             if (scenePanelOpen) {
-                Panel(Modifier.width(260.dp).fillMaxHeight()) {
+                Panel(Modifier.width(StudioDimens.LeftColumn).fillMaxHeight().testTag("scene-tools")) {
                     Column {
-                        TextButton({ scenePanelOpen = false }, Modifier.heightIn(min = 48.dp)) { Text("Hide scene tools") }
-                        SectionTitle("Add objects")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SectionTitle("Add objects", Modifier.weight(1f))
+                            ToolButton(ToolIcon.ChevronLeft, "Hide scene tools", enabled = true, tag = "scene-tools-hide") {
+                                scenePanelOpen = false
+                            }
+                        }
                         Palette(state, Modifier.weight(0.5f))
-                        Column(Modifier.weight(0.5f)) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(Modifier.weight(0.5f).verticalScroll(rememberScrollState())) {
                             SectionTitle("Scenes")
-                            SceneList(state, Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
+                            SceneList(state, Modifier.padding(horizontal = 6.dp))
+                            HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                             SectionTitle("In this scene")
-                            Hierarchy(state, Modifier.weight(1f))
+                            Hierarchy(state, Modifier.padding(horizontal = 6.dp), scrolls = false)
                         }
                     }
                 }
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             } else {
-                TextButton({ scenePanelOpen = true }, Modifier.heightIn(min = 48.dp)) { Text("Scene tools") }
+                Panel(Modifier.fillMaxHeight()) {
+                    ToolButton(ToolIcon.ChevronRight, "Show scene tools", enabled = true, tag = "scene-tools-show") {
+                        scenePanelOpen = true
+                    }
+                }
             }
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Stage(compact = false, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) { Viewport(state) }
                 StatusBar(state, session)
@@ -511,14 +523,28 @@ private fun Palette(
     var renaming by remember { mutableStateOf<ImageAsset?>(null) }
     val accounts = LocalAccounts.current
     var forging by remember { mutableStateOf(false) }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         KitShelf(state, enabled = editing)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (preset in DefaultPresets) {
-                OutlinedButton({ state.add(preset) }, Modifier.testTag("add:${preset.name}"), enabled = editing) {
-                    Text(preset.name)
+        // The design's tray: two even columns of 48 dp outlined buttons (C19).
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in DefaultPresets.chunked(2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (preset in row) {
+                        OutlinedButton(
+                            { state.add(preset) },
+                            Modifier.weight(1f).testTag("add:${preset.name}"),
+                            enabled = editing,
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                        ) { Text(preset.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (picker != null) {
                 // The Image piece: choose a picture on this device, then it appears in the scene (C15b).
                 OutlinedButton(
@@ -666,13 +692,6 @@ private fun Hierarchy(
         rows.forEach { (obj, depth) ->
             key(obj.id) {
                 val selected = obj.id == state.selection
-                val color =
-                    when {
-                        obj.id == target?.id -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)
-                        obj.id == dragging -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
-                        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                        else -> MaterialTheme.colorScheme.surface
-                    }
                 Text(
                     obj.name,
                     Modifier
@@ -693,7 +712,8 @@ private fun Hierarchy(
                                 onDragEnd = { drop() },
                                 onDragCancel = { dragging = null },
                             )
-                        }.background(color)
+                        }.listRow(selected, dropTarget = obj.id == target?.id, dragging = obj.id == dragging)
+                        .heightIn(min = 48.dp)
                         .clickable { state.selection = obj.id }
                         .padding(start = (12 + depth * 16).dp, top = 12.dp, bottom = 12.dp, end = 12.dp)
                         .testTag("object:${obj.name}"),
@@ -780,10 +800,13 @@ private fun StatusBar(
 }
 
 @Composable
-private fun SectionTitle(title: String) {
+private fun SectionTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         title,
-        Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 7.dp),
+        modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 7.dp),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurface,
     )
