@@ -113,13 +113,11 @@ tap("Characters", scroll=True)
 tap("Side-view hero", scroll=True)
 tap("Items", scroll=True)
 tap("Coin", scroll=True)
-# Kit pieces start beside what is already placed, so the hero lands right of the grass. Pan the view left (so nothing is
-# at the screen edge, where a swipe is the Back gesture), then drag the coin and the hero onto the grass.
+# The hero lands on the grass by itself; the coin starts just right of it, half inside the grass. Pan the view left (a
+# swipe from the screen edge is the Back gesture), then drag the coin up so the walking hero can reach it.
 adb("shell", "input", "swipe", "700", "1000", "400", "1000", "500")
 time.sleep(0.5)
-adb("shell", "input", "swipe", "654", "780", "654", "653", "700")
-time.sleep(0.5)
-adb("shell", "input", "swipe", "806", "780", "240", "653", "900")
+adb("shell", "input", "swipe", "379", "780", "379", "653", "700")
 time.sleep(0.5)
 capture("android-kit-added.png")
 tap("Play")

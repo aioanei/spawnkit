@@ -14,7 +14,7 @@
 - **Evidence.** New tests: `PixelPngTest` 4, `PixelPngDecodeTest` 3, `SpriteSheetTest` 3, `SpriteSheetRulesTest` 1,
   `RuntimeCanvasRenderTest` +3, `PixelSheetTest` 7, `KitContactSheetTest` 1, `PixelKitTest` 12, `KitUiTest` 3,
   parity case, `GameArchitectTest` assertion. On the API 36 emulator `tools/android-kit-smoke.py` adds grass, the
-  hero and a coin from the shelf with real taps, drags the hero onto the grass, plays, jumps, then holds Right so the
+  hero and a coin from the shelf with real taps, drags the coin up, plays, jumps, then holds Right so the
   hero walks to the coin and Score reads "Score: 1" ([shelf](docs/media/android-kit-added.png),
   [play](docs/media/android-kit-play.png), [jump](docs/media/android-kit-jump.png),
   [score](docs/media/android-kit-score.png)).

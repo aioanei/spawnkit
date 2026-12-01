@@ -14,7 +14,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
-import dev.spawnkit.editing.EditOperation
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,14 +69,10 @@ class KitUiTest {
             )
             tap("kit-cat:Items")
             tap("kit:coin")
-            // Pieces start beside what is already there; stand the hero on top of the ground.
             val coin =
                 state.scene.objects
                     .first { it.name.startsWith("Coin") }
                     .id
-            for ((key, value) in listOf("x" to 0.0, "y" to -1.0)) {
-                state.apply(EditOperation.SetProperty(state.sceneId, hero, "graphics:transform", key, value))
-            }
             screenshot(if (compact) "kit-phone-shelf.png" else "kit-desktop-shelf.png")
 
             val objects = state.scene.objects

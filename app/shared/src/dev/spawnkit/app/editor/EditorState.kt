@@ -281,7 +281,7 @@ class EditorState(
     /**
      * Adds kit piece [pieceId] near the centre of the view (`add_kit_piece`, C20) and selects the piece itself. Pieces that
      * would stand on something (heroes, enemies, coins, ground...) start at the centre and step right by their width plus
-     * half a unit until their box touches no object's box (at most [KIT_STEPS] steps); floors and backgrounds stay put.
+     * half a unit until their box touches no tagged object's box (at most [KIT_STEPS] steps); floors and backgrounds stay put.
      */
     fun addKitPiece(pieceId: String) {
         val piece = PixelKit.piece(pieceId)
@@ -289,7 +289,14 @@ class EditorState(
         val y = round(camera.centerY)
         var x = startX
         if (piece != null && pieceId !in KIT_BACKDROPS) {
-            val boxes = scene.objects.mapNotNull { objectBox(it) }
+            // Only tagged pieces (player, enemies, collectibles, hazards, the flag) are obstacles: ground and scenery are not,
+            // so a hero placed after the ground still lands on it. HUD labels (children of a camera) are ignored too.
+            val boxes =
+                scene.objects
+                    .filter { o ->
+                        o.component("gameplay:tag") != null &&
+                            o.parent?.let { scene.find(it)?.component("graphics:camera") } == null
+                    }.mapNotNull { objectBox(it) }
             val step = piece.width + 0.5
             var tries = 0
 
