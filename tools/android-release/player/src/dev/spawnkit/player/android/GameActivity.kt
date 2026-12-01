@@ -43,5 +43,8 @@ class GameActivity : ComponentActivity() {
             Result.failure(problem)
         } catch (_: IOException) {
             Result.failure(IllegalArgumentException("The installed app's game file could not be read."))
+        } catch (_: RuntimeException) {
+            // Any other decoding failure shows the same message instead of closing the app.
+            Result.failure(IllegalArgumentException("The installed app's game file could not be read."))
         }
 }

@@ -7,6 +7,7 @@ on:
       - "tools/android-release/**"
       - "plugins/spawnkit-release/**"
       - "plugins/embedded-templates/**"
+      - "plugins/ktlint/**"
       - "core/**"
       - "player/playerKit/**"
       - "render/**"
@@ -15,6 +16,10 @@ on:
       - "toolchain/**"
       - "gradle/libs.versions.toml"
       - "kotlin"
+      - "kotlin.bat"
+      - ".editorconfig"
+      - "LICENSE"
+      - "docs/THIRD_PARTY.md"
   workflow_dispatch:
 
 concurrency:
@@ -47,6 +52,7 @@ jobs:
         working-directory: ${{ runner.temp }}/standalone-player
         run: |
           ./kotlin check android-release -m player-android
+          ./kotlin check ktlint -m player-android
           ./kotlin build -m player-android
           ./kotlin package -m player-android
 

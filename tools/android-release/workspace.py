@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import tarfile
@@ -45,11 +46,40 @@ def read_bounded(path, limit, label):
 def clean_label(value, max_length, label):
     if value != value.strip() or not 1 <= len(value) <= max_length or not value.isprintable():
         raise ValueError(f"{label} must contain 1–{max_length} printable characters without surrounding spaces")
+    # module.yaml reads $ as the start of a catalog or property reference, even inside quotes.
+    if "$" in value:
+        raise ValueError(f"{label} cannot contain $")
     return value
 
 
-def create_workspace(output, game_file, icon_file, application_id, name, version_code, version_name, revision):
-    """Write a new workspace from the selected, trusted SpawnKit Git revision."""
+def module_dependencies(text):
+    """The `//path` module dependencies a module.yaml names."""
+    return set(re.findall(r"^\s*-\s*//([A-Za-z0-9_./-]+)\s*$", text, flags=re.MULTILINE))
+
+
+def check_closed(commit):
+    """Fails when a copied module depends on a module the workspace does not copy, naming both."""
+    for module in (*MODULES, PLAYER_TEMPLATE):
+        name = "module.yaml.in" if module == PLAYER_TEMPLATE else "module.yaml"
+        text = subprocess.check_output(["git", "show", f"{commit}:{module}/{name}"], cwd=ROOT, text=True, encoding="utf-8")
+        missing = sorted(module_dependencies(text) - set(MODULES) - {"toolchain"})
+        missing = [item for item in missing if not item.startswith("toolchain/")]
+        if missing:
+            raise ValueError(f"{module} depends on {', '.join(missing)}; add it to MODULES in tools/android-release/workspace.py")
+
+
+def prepare_release(workspace):
+    """Runs the release check, which validates the game and writes the launcher resources the Android build needs.
+
+    The Toolchain cannot declare Android resources as a plugin task's output, so a plain build would not run it first:
+    the workspace is prepared here, ready for `build` and `package`.
+    """
+    wrapper = workspace / ("kotlin.bat" if os.name == "nt" else "kotlin")
+    subprocess.run([str(wrapper), "check", "android-release", "-m", "player-android"], cwd=workspace, check=True)
+
+
+def create_workspace(output, game_file, icon_file, application_id, name, version_code, version_name, revision, prepare=True):
+    """Write a new workspace from the selected, trusted SpawnKit Git revision, prepared for `build` unless [prepare] is off."""
     if not ANDROID_ID.fullmatch(application_id) or len(application_id) > 255:
         raise ValueError("Choose an Android application ID such as com.example.mygame")
     if application_id == "dev.spawnkit":
@@ -65,6 +95,7 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
     commit = subprocess.check_output(
         ["git", "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}"], cwd=ROOT, text=True
     ).strip()
+    check_closed(commit)
     source = subprocess.check_output(
         [
             "git", "archive", "--format=tar", commit, "--", *MODULES, PLAYER_TEMPLATE,
@@ -107,6 +138,8 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
         }
         (workspace / "release-lock.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
         workspace.rename(output)
+    if prepare:
+        prepare_release(output)
 
 
 def main():
@@ -119,11 +152,12 @@ def main():
     parser.add_argument("--version-code", type=int, required=True)
     parser.add_argument("--version-name", required=True)
     parser.add_argument("--revision", default="HEAD", help="Trusted SpawnKit source revision")
+    parser.add_argument("--no-prepare", action="store_true", help="Skip the release check; run it before building")
     args = parser.parse_args()
     try:
         create_workspace(
             args.out.absolute(), args.game, args.icon, args.application_id,
-            args.name, args.version_code, args.version_name, args.revision,
+            args.name, args.version_code, args.version_name, args.revision, prepare=not args.no_prepare,
         )
     except (OSError, ValueError, subprocess.CalledProcessError) as problem:
         parser.exit(1, f"{problem}\n")

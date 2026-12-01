@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import zlib
@@ -63,7 +64,10 @@ def verify(workspace):
             assert hashlib.sha256(archive.read(package)).hexdigest() == lock["gameSha256"], f"Wrong game in {path.name}"
             assert not any(name.endswith((".jks", ".keystore", "keystore.properties")) for name in archive.namelist())
     tool = "aapt2.exe" if os.name == "nt" else "aapt2"
-    aapt = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0" / tool
+    # The newest installed build tools: runner images change which versions they carry.
+    installed = [path for path in (Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir() if (path / tool).exists()]
+    newest = max(installed, key=lambda path: tuple(int(part) if part.isdigit() else 0 for part in re.split(r"[.-]", path.name)))
+    aapt = newest / tool
     metadata = subprocess.check_output([aapt, "dump", "badging", apk], text=True, encoding="utf-8")
     assert f"name='{APPLICATION_ID}'" in metadata
     assert f"versionCode='{VERSION_CODE}'" in metadata

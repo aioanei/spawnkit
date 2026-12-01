@@ -83,7 +83,7 @@ private fun readIcon(icon: Path): BufferedImage {
 
 private fun appNameResource(name: String): String {
     require(name.length in 1..80 && name == name.trim() && name.none { it.isISOControl() }) {
-        "Give the app a name of at most 80 characters."
+        "Give the app a name of 1 to 80 printable characters, without spaces at the start or end."
     }
     val escaped =
         name

@@ -89,6 +89,7 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
 |---|---|---|
 | `project.yaml`, `toolchain/` | Kotlin Toolchain | module list and module templates (`kotlin`, `android`, `core-library`, `compose`, `compose-library`, `lint`) |
 | `plugins/embedded-templates`, `plugins/ktlint` | Toolchain local plugins | generated `EmbeddedTemplates`; `ktlint` check and `ktlintFormat` command |
+| `plugins/spawnkit-release`, `tools/android-release` | Android release workspace (K5) | `android-release` check: validates the game and writes the launcher name and icon; `workspace.py` assembles a standalone player workspace from one commit ([README](tools/android-release/README.md)) |
 | `build-logic/` | Gradle included build (coexistence) | convention plugins `spawnkit.kmp.core`, `spawnkit.kmp.client`, `spawnkit.kmp.compose`, `spawnkit.quality`; read the Toolchain layout |
 | `core/model` | KMP, all targets | existing v1 document schema, IDs, serialization and migrations; legacy import boundary in the target design |
 | `core/templates` | KMP, all targets | existing embedded template fixtures; preserve during migration |
