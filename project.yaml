@@ -26,6 +26,7 @@ modules:
   - samples/runtimeProbe
   - server
   - tools/agentRecorder
+  - tools/buildLint
 
 plugins:
   - ./plugins/embedded-templates

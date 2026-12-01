@@ -1,0 +1,10 @@
+# ktlint for sources that no product module covers (K4, exception G8): the local plugins under plugins/, which cannot
+# apply a plugin to themselves, and the Android release player template. `./kotlin check ktlint` includes them.
+product: jvm/lib
+
+plugins:
+  ktlint:
+    enabled: true
+    alsoLint:
+      - ../../plugins
+      - ../android-release/player
