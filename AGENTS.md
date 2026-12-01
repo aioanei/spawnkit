@@ -54,8 +54,9 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   dependencies stay Apache-2.0 or MIT ([ADR-0010](docs/adr/0010-accounts-on-ktor.md#update-2026-11-29-email-only)).
 - **Now:** C8 release steps, which are the owner's: review the essay and any recording, tag `v0.1.0-contest` and
   submit ([contest delivery track](docs/plans/2026-11-20-engine-foundation-revision.md#contest-delivery-track)).
-  C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) is the owner's, with their own design
-  tools. Track K: K3 iOS app (PR #126) and K5 Android release workspace (PR #127) are in review; K4, retiring Gradle,
+  Done: C19 grayscale ([#98](https://github.com/aioanei/spawnkit/issues/98), PR #129): the owner's grayscale
+  direction in the builder, player chrome and Arcade ([design](docs/design/2026-12-01-c19-grayscale.md)). Then
+  sign-in that stays signed in (PR #130, [design](docs/design/2026-12-01-sign-in.md)). Track K: K3 iOS app (PR #126) and K5 Android release workspace (PR #127) are in review; K4, retiring Gradle,
   waits until after the contest. Check the latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.
