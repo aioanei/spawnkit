@@ -1,0 +1,15 @@
+# Runtime storage benchmark harness (issue #26). Not shipped; measures only the public World API so the same harness
+# can be run against different store implementations. JVM only since K4 (owner, 2026-12-02): run it with
+# `./kotlin run -m runtimeStorage`.
+product: jvm/app
+
+apply:
+  - //toolchain/kotlin.module-template.yaml
+  - //toolchain/lint.module-template.yaml
+
+dependencies:
+  - //samples/runtimeProbe
+
+settings:
+  jvm:
+    mainClass: dev.spawnkit.benchmarks.storage.JvmMainKt
