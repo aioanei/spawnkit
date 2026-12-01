@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.ui.Button
@@ -64,8 +66,10 @@ internal fun SceneList(
                 (result as? OperationResult.Applied)?.createdIds?.firstOrNull()?.let(state::selectScene)
             }
             SceneAction("Rename", "scene-rename", editing) { renaming = true }
-            SceneAction("↑", "scene-up", editing && index > 0) { state.moveScene(index) }
-            SceneAction("↓", "scene-down", editing && index < scenes.lastIndex) { state.moveScene(index + 2) }
+            SceneIconAction(ToolIcon.Up, "Move scene up", "scene-up", editing && index > 0) { state.moveScene(index) }
+            SceneIconAction(ToolIcon.Down, "Move scene down", "scene-down", editing && index < scenes.lastIndex) {
+                state.moveScene(index + 2)
+            }
             SceneAction("Make start", "scene-start", editing && index > 0) { state.moveScene(1) }
             SceneAction("Delete", "scene-delete", editing && scenes.size > 1) {
                 state.applyCatalog("remove_scene", mapOf("scene" to state.sceneId))
@@ -125,6 +129,19 @@ private fun SceneAction(
     onClick: () -> Unit,
 ) {
     TextButton(onClick, Modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled) { Text(label) }
+}
+
+@Composable
+private fun SceneIconAction(
+    icon: ToolIcon,
+    label: String,
+    tag: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick, Modifier.heightIn(min = 48.dp).testTag(tag).semantics { contentDescription = label }, enabled = enabled) {
+        StudioIcon(icon)
+    }
 }
 
 @Composable

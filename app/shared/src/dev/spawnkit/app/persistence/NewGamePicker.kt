@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.spawnkit.ai.WholeGameReplay
+import dev.spawnkit.app.editor.StudioIcon
+import dev.spawnkit.app.editor.ToolIcon
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
@@ -161,7 +164,11 @@ private fun Describe(
                     { session.describe(BuildRequest(text.trim())) },
                     Modifier.heightIn(min = 48.dp).testTag("new-build"),
                     enabled = text.isNotBlank(),
-                ) { Text("✨ Build it") }
+                ) {
+                    StudioIcon(ToolIcon.Sparkle)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Build it")
+                }
             } else {
                 Text(
                     "Building with AI needs a free SpawnKit account, so everyone's limits work.",

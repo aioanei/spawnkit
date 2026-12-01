@@ -42,6 +42,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.ai.AgentOutcome
 import dev.spawnkit.ai.DemoModel
+import dev.spawnkit.app.editor.StudioIcon
+import dev.spawnkit.app.editor.ToolIcon
 import dev.spawnkit.app.images.rememberImagePicker
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
@@ -120,7 +122,11 @@ fun AssistantPanel(
 /** Opens the assistant with a prompt about the selected object. */
 @Composable
 fun AskAiButton(onClick: () -> Unit) {
-    OutlinedButton(onClick, Modifier.heightIn(min = 48.dp).testTag("ask-ai")) { Text("✨ Ask AI") }
+    OutlinedButton(onClick, Modifier.heightIn(min = 48.dp).testTag("ask-ai")) {
+        StudioIcon(ToolIcon.Sparkle)
+        Spacer(Modifier.width(8.dp))
+        Text("Ask AI")
+    }
 }
 
 /** An empty conversation: what the assistant can do, how to get SpawnKit AI, and prompts to start from. */
@@ -365,7 +371,11 @@ private fun AttachPhoto(assistant: AssistantState) {
                 },
                 Modifier.heightIn(min = 48.dp).testTag("assistant-attach").semantics { contentDescription = "Attach photo" },
                 enabled = !assistant.running,
-            ) { Text("📎 Attach photo") }
+            ) {
+                StudioIcon(ToolIcon.Paperclip)
+                Spacer(Modifier.width(8.dp))
+                Text("Attach photo")
+            }
         } else {
             Text(
                 "Photo attached: ${photo.name}",

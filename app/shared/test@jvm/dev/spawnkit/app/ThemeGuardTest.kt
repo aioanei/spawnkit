@@ -54,15 +54,9 @@ class ThemeGuardTest {
 
     @Test
     fun noColourEmojiInTheBuilder() {
-        // Pending: commit 2 of the C19 plan replaces these with drawn icons.
-        val allowed =
-            setOf(
-                "src/dev/spawnkit/app/assistant/AssistantPanel.kt",
-                "src/dev/spawnkit/app/persistence/NewGamePicker.kt",
-            )
-        val emoji = Regex("[\\x{2728}\\x{1F300}-\\x{1FAFF}]")
-        val found = offenders { emoji.containsMatchIn(it) }
-        assertEquals(emptySet(), found - allowed, "draw an icon instead of a colour emoji")
+        // Colour emoji, and ⚠, which several fonts draw as a colour emoji.
+        val emoji = Regex("[\\x{2728}\\x{26A0}\\x{1F300}-\\x{1FAFF}]")
+        assertEquals(emptySet(), offenders { emoji.containsMatchIn(it) }, "draw an icon instead")
     }
 
     @Test

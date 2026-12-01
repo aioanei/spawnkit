@@ -41,6 +41,7 @@ import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.FilterChip
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.WarningText
 import dev.spawnkit.editing.Parameter
 import dev.spawnkit.editing.ParameterType
 import dev.spawnkit.editing.Picked
@@ -323,7 +324,7 @@ private fun Block(
 
 @Composable
 private fun Problem(message: String) {
-    Text("⚠ $message", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    WarningText(message)
 }
 
 /**

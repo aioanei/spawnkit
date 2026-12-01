@@ -3,7 +3,9 @@ package dev.spawnkit.app.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ButtonColors
@@ -11,9 +13,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -21,7 +25,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.editor.StudioIcon
+import dev.spawnkit.app.editor.ToolIcon
 import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.FilterChip as MaterialFilterChip
 import androidx.compose.material3.OutlinedButton as MaterialOutlinedButton
@@ -152,4 +161,24 @@ internal fun FilterChip(
         colors = colors,
         interactionSource = interaction,
     )
+}
+
+/** The drawn warning shape, announced as "Warning". Warnings pair it with text instead of using a colour. */
+@Composable
+internal fun WarningIcon(modifier: Modifier = Modifier) {
+    StudioIcon(ToolIcon.Warning, modifier.semantics { contentDescription = "Warning" })
+}
+
+/** A warning: the drawn warning shape followed by [message]. [textModifier] goes on the text (for its test tag). */
+@Composable
+internal fun WarningText(
+    message: String,
+    modifier: Modifier = Modifier,
+    textModifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodySmall,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        WarningIcon()
+        Text(message, textModifier, style = style, color = MaterialTheme.colorScheme.onSurface)
+    }
 }

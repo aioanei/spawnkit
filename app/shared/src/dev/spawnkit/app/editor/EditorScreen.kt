@@ -84,6 +84,7 @@ import dev.spawnkit.app.release.rememberReleasePlatform
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.WarningIcon
 import dev.spawnkit.editing.ImageAsset
 import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.presets.GamePresets
@@ -713,32 +714,31 @@ private fun StatusBar(
     state: EditorState,
     session: ProjectSession?,
 ) {
+    val problem = if (state.play != null) playProblem(state) else state.message
     val text =
         when {
-            state.play != null -> playStatus(state)
-            state.message != null -> "⚠ ${state.message}"
+            state.play != null -> problem ?: "Playing — press Stop to return to editing. Changes made while playing are not kept."
+            state.message != null -> state.message.orEmpty()
             state.selection != null -> "Drag to move · pinch or scroll to zoom · drag empty space to pan"
             else -> "Tap an object to select it · ${state.scene.objects.size} objects in ${state.scene.name}"
         }
-    Text(
-        text,
+    Row(
         Modifier
             .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surface,
-            ).padding(horizontal = 12.dp, vertical = 6.dp)
-            .testTag("status"),
-        style = MaterialTheme.typography.bodySmall,
-        color =
-            if (state.message != null &&
-                state.play == null
-            ) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        maxLines = 2,
-    )
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (problem != null) WarningIcon()
+        Text(
+            text,
+            Modifier.weight(1f).testTag("status"),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (problem != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+        )
+    }
     if (session != null) {
         Text(
             session.status,
@@ -771,9 +771,8 @@ private fun Panel(
     Surface(modifier, color = MaterialTheme.colorScheme.surface) { content() }
 }
 
-/** Status while playing: a rule problem naming its object, or how to stop. Re-read on every presented frame. */
-private fun playStatus(state: EditorState): String {
+/** A rule problem while playing, naming its object. Re-read on every presented frame. */
+private fun playProblem(state: EditorState): String? {
     state.play?.frame
-    return state.playProblem()?.let { "⚠ $it" }
-        ?: "Playing — press Stop to return to editing. Changes made while playing are not kept."
+    return state.playProblem()
 }
