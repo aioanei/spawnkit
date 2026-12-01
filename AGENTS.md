@@ -43,8 +43,10 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   ([project files](docs/project-persistence.md)), the Arcade page with likes and My played games, and the deploy
   steps with trusted-proxy addresses ([hosting](docs/arcade-hosting.md#deploy-c11c)).
 - **In review:** C20 pixel kit (PR #122): sprite sheets, 34 original pixel-art sheets, 35 ready-to-play pieces, `add_kit_piece` and the
-  Kit shelf ([gameplay](docs/gameplay.md#pixel-kit-c20)), on `feat/120-pixel-kit`. C21 adds Controls, Mover,
-  Animate, upgraded physics, camera views and the Forest Quest preset ([gameplay](docs/gameplay.md#movement-physics-and-views-c21)).
+  Kit shelf ([gameplay](docs/gameplay.md#pixel-kit-c20)), on `feat/120-pixel-kit`.
+- **In review:** C21 movement, physics and views (PR #123, on `feat/121-movement-views`, stacked on C20): Controls,
+  Mover, Animate, upgraded physics, camera views, top-down kit variants and the Forest Quest preset
+  ([gameplay](docs/gameplay.md#movement-physics-and-views-c21)).
 - **Dropped (owner, 2026-11-29):** Google and Apple sign-in. Email and password accounts are the login, and
   dependencies stay Apache-2.0 or MIT ([ADR-0010](docs/adr/0010-accounts-on-ktor.md#update-2026-11-29-email-only)).
 - **Now:** C11c deployment on Azure, C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) and C8 (owner decisions 2026-11-22 and 23, [design](docs/design/2026-11-22-title-screens-presets-accounts-ads.md),

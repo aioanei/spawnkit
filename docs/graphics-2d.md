@@ -83,11 +83,16 @@ The top-down and isometric views sort objects within each layer. In the inspecto
 
 An object's **Distance** sets its parallax. At 1, the scenery moves normally as the camera pans. At 0, it
 stays fixed against the viewport as the camera pans. Children inherit their parent's distance and can use
-a smaller multiplier. The Sky kit piece uses 0.3 for its clouds and 0.6 for its hills.
+a smaller multiplier. The Sky kit piece uses 0.3 for its clouds and 0.6 for its hills. Parallax changes only where
+an object is drawn: gameplay taps and touching use its world position, so an object with a Distance below 1 is
+tapped where it would be without parallax.
 
 The isometric view projects shapes and repeating tiles onto a diamond grid. Other sprites and text stand
 upright with their feet on the projected ground. During Play, tap an upright object near its feet to match
-its world-space hit box. The editing viewport stays flat for object placement. Rules and physics use the
+its world-space hit box. Objects inside the active camera, such as the Score label, are its heads-up display: in
+isometric view they keep their offset from the camera and stand upright at their own size instead of being projected,
+and `RenderList.toWorld` maps a tap on them to the point of the object it lands on, so camera-held buttons work in
+every view. The editing viewport stays flat for object placement. Rules and physics use the
 same coordinates in every view. [Movement, physics and views](gameplay.md#movement-physics-and-views-c21).
 
 ## Evidence

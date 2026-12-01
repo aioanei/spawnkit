@@ -301,7 +301,7 @@ tile or a background that is pixel art and already plays, without drawing or wir
   (`SheetRows`, `PixelSheet`, `KitArt`) in `core/gameplay/src/dev/spawnkit/gameplay/kit/`. `.` is transparent. 16 px
   is 1 world unit and kit sprites are always `pixelated`. All art is original to SpawnKit (Apache-2.0,
   [THIRD_PARTY](THIRD_PARTY.md)). Contact sheet: ![the kit](media/kit-contact-sheet.png)
-- **Pieces.** `PixelKit` lists 35 ready-to-play pieces in categories (Tiles, Characters, Items, and more), each for
+- **Pieces.** `PixelKit` lists 35 ready-to-play pieces (37 from C21, with `slime-top` and `crate-top`) in categories (Tiles, Characters, Items, and more), each for
   the Side view or the Top-down view. A piece is a bundle of components and rules; the hero walks and jumps, a Coin
   adds to Score, and so on.
 - **Operation `add_kit_piece`** (scene, piece, x, y): one undo step. It reuses an image already in the game (matched
@@ -368,13 +368,22 @@ on schedule.
 - Blocks for sounds; rules with their own state. Copies start from the authored template, not its current state.
 - Colors in rules and multiple tags per object. Solid objects and gravity come with C14b.
 - A per-game random seed setting.
+
 ## Movement, physics and views (C21)
 
 Add **Controls** to an object to move it with the keyboard or the on-screen arrows. Choose **Side view** for walking
 and jumping, **Top-down** for four or eight directions, or **Isometric** to map the arrows to the diamond grid.
 Set **Acceleration** to ease into movement and slow down when the input is released. Add a **Body** so walls can
 stop it, and set **Gravity** to 0 for movement from above. Side-view bodies can **Wall jump** and climb objects
-with **Climbable** by holding Up or Down.
+with **Climbable**.
+
+- **Ladders.** Holding Up while overlapping a ladder grabs it; so does holding Down in the air. Standing at its foot
+  or falling past it does not. A climber stays on while it overlaps the ladder, moving at its speed while Up or Down
+  is held and staying still otherwise. It lets go when it jumps (Jump works from a ladder), lands on the ground, or
+  leaves the ladder's box.
+- **Wall jumps.** After a wall jump, Left and Right are ignored for 12 ticks (0.2 seconds), so the push away from
+  the wall carries even while the player still holds toward it. The count is play state (`wallJumpTicks`), saved
+  only while it runs.
 
 **Friction** slows a body that has neither Controls nor Mover. **Only from above** lets the player jump through a
 platform from below and land on top. Turn on **Can be pushed** on a Solid to let a body slide it until it meets
@@ -384,24 +393,50 @@ stop each other.
 Add **Mover** for **Patrol**, **Chase**, **Flee** or **Wander**. Patrols turn at their start and end points, at walls,
 and optionally at the edge of a platform. Chase and Flee look for the first object with the chosen tag within range.
 Wander chooses a direction from the world's seeded random stream. **Animate** chooses the sprite sheet's row,
-frame and facing from its actual movement.
+frame and facing from its actual movement. In side view every row plays, the idle row too, and the frame count
+starts again when the row changes; in top-down view a character that stands still shows frame 0.
 
 Controls and Mover drive velocity before physics. Use the Move and Set speed blocks on objects whose movement
 you want to drive from rules. When an object has both Controls and Mover, Controls drives it.
 
-The Kit shelf ships these behaviors on its heroes, enemies, villager, ladder, plank and crate. Open **Forest Quest**
+The Kit shelf ships these behaviors on its heroes, enemies, villager, ladder, plank and crate. Pieces with a falling
+Body are Side-view pieces; the top-down shelf has its own **Top-down slime** (`slime-top`, patrols across without
+gravity) and **Top-down crate** (`crate-top`, a pushable crate without gravity), and no Top-down or Any-view piece
+carries a Body with gravity (`PixelKitTest` checks this). The top-down hero is Solid, so a wandering villager stops at
+it instead of shoving it into a wall. Open **Forest Quest**
 from **New game** to try top-down movement, movable crates, enemy patrols and a camera whose **View** puts lower
 objects in front. You can change the camera to **Isometric 2.5D** and play again with the same level. Use isometric
 Controls when you want the arrows to follow the screen axes. See [2D graphics](graphics-2d.md#camera-views-and-parallax-c21).
 
-Collision boxes stay axis-aligned. The current model handles flat surfaces and pushes one crate at a time.
+Collision boxes stay axis-aligned. Limits:
+
+- no slopes: surfaces are flat;
+- pushing is one level deep: a crate pushes no second crate;
+- moving platforms carry bodies standing on them only when the body has gravity; a body with gravity 0 is never
+  carried;
+- a moving Solid body pushes a non-solid body out of itself, even into a wall; make such a character Solid (as the
+  top-down hero is) to stop that;
+- upright sprites are tapped at their foot in isometric view, and objects with a Distance below 1 are tapped where
+  they would be without parallax ([2D graphics](graphics-2d.md#camera-views-and-parallax-c21));
+- rotation still does not turn collision boxes.
 
 ### Evidence (C21)
 
-- Common gameplay tests cover Controls (10), physics upgrades (9), Mover (9), Animate (6) and the same simulated
-  run in three views. The graphics tests cover projection, draw order, parallax and earlier checkpoint fingerprints.
-- **ForestQuestTest** wins by collecting all three coins and pushing the crate. A separate 30-second idle run
-  stays in the forest with a score of zero. **MovementUiTest** builds and plays a room on phone and desktop.
+- Common gameplay tests cover Controls (14: walking, jumping, four, eight and isometric directions, acceleration,
+  the wall jump and its 12-tick push, jumping from a ladder's foot, falling past a ladder, climbing while holding Up
+  and jumping off, climbing and stopping, no body, replay), physics upgrades (9), Mover (9), Animate (7, including the
+  idle row playing in side view) and the same simulated run in three views (`ViewsGameplayTest`, 1).
+- `PixelKitTest` adds 6 tests for C21 (19 in all): the side hero animates while walking, the top-down hero faces where
+  it walks, a slime patrols without falling off its platform, the hero pushes a crate, no Top-down or Any-view piece
+  has a falling Body, and a top-down room keeps its crate and slime in place for 2 seconds while the hero pushes the
+  crate.
+- `ViewsTest` (8) covers the pre-C21 transform and camera fingerprint, parallax and its children, the depth view's
+  order, layers before depth, the isometric diamond, `toWorld` inverting `worldToScreen`, upright sprites on their foot
+  point, and the camera's labels keeping their offset and size in isometric view, tapped where they are drawn.
+- **ForestQuestTest** (4) wins by collecting all three coins and pushing the crate. A separate 30-second idle run
+  stays in the forest with a score of zero. Fences beside the path stop a hero who goes round the crate, and an idle
+  hero is never moved by the wandering villager in a minute. **MovementUiTest** (2) builds and plays a room on phone
+  and desktop.
   **OperationParityTest** exercises the new components and settings through the inspector and the derived agent tools.
 - On the API 36 emulator, `tools/android-movement-smoke.py` opens Forest Quest from the picker, plays it with touch
   controls, changes the camera view in the inspector, and builds a scene with the parallax Sky kit piece.
