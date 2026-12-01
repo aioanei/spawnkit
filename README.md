@@ -1,69 +1,84 @@
 # SpawnKit
 
-**A Kotlin Multiplatform app that builds Kotlin Multiplatform games — where AI agents don't just generate content, they playtest it.**
+Build and play 2D games in a visual editor on Android, iOS, desktop, and the web. Add objects, wire up When / If / Do
+rules, and press **Play** to try the game in the editor. From Android or desktop, export a standalone browser game
+or publish to an Arcade server.
 
-SpawnKit is building a general-purpose, extensible Kotlin Multiplatform 2D engine with an integrated no-code visual
-editor. The product combines reusable engine capabilities, custom gameplay, [JetBrains Koog](https://github.com/JetBrains/koog)
-agents, publishing, monetization and a marketplace. Compose Multiplatform provides the editor and presentation;
-Ktor provides server services. SpawnKit owns its engine and extension APIs. Guided visual creation will let users
-build games without programming knowledge; AI assistance is optional. These are product goals; the current
-implemented slice is described below.
+## Try it in two minutes
 
-> Status: under active development. Capability and usability milestones guide delivery; the Kotlin Multiplatform
-> Contest is a showcase opportunity rather than an architectural constraint.
-> This README will grow a "try it in 2 minutes" section as features land.
+Open the [public Studio](https://noslopify.com/) to try a bundled game or choose **Start creating** to open the
+browser editor as a guest. For the two demos below, run this checkout and choose **Project → New game…**. On a
+first-launch screen, choose **Choose a template** if offered.
 
-The public web app opens the [noslopify landing page](docs/web-studio.md). Try a game, edit a template, or open
-Studio as a guest. Android and iOS open the creator directly.
+| Demo | What to try |
+| --- | --- |
+| **Forest Quest** | Press the editor’s **Play**, then tap **Play** on the title screen. Hold Right to collect three coins, push the crate and reach the flag. Click the canvas first when using a keyboard. Back in the editor, select **Forest → Camera** in the scene tools, open **Object** or **Properties**, and change **View** to **Isometric 2.5D**. |
+| **Tap Targets** | Tap the moving targets before the countdown runs out. In the editor, open the **Play** scene and select **Timer** to inspect the rule that counts down. |
 
-In the [responsive builder](docs/builder.md), add and move objects, edit generated properties,
-assemble visual When / If / Do rules, and play with keyboard or touch input. Android and desktop provide
-[project files, autosave and recovery](docs/project-persistence.md). General runtime, program, graphics and gameplay
-modules power this builder. The legacy three-level Platformer Adventure and deterministic renderer remain a tested
-baseline. Exported player shells and publishing remain unfinished. The [general-purpose architecture revision](docs/design/2026-11-20-general-purpose-engine.md) and
-[revised plan](docs/plans/2026-11-20-engine-foundation-revision.md) record the accepted engine ownership and guided
-creation requirements; their full runtime/editor implementation is unfinished. Existing platformer mechanics are a
-demo baseline, not the target engine's universal gameplay contract.
+The same runtime plays both games. Forest Quest uses input actions, collision bodies and a following camera.
+Tap Targets uses pointer input, timers and a score. Both projects are built with the editor’s own operations.
+[Preset recipes](presets/README.md) · [Android demo captures](docs/gameplay.md#evidence-c21).
 
-The [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md) compares runtime,
-custom-logic and persistence alternatives. The owner reviewed and merged it; its split of the remaining R1 work
-(storage comparison, then the portable program executor) is what R1c–R1d delivered.
+To see AI editing without an account, choose **Project → New game… → Watch the AI build a game**. The app labels
+this as a replay of a recorded session. Once the changes apply, play the result or choose **Revert** in the chat.
+[AI Studio](docs/ai-studio.md#ai-first-builder-c13b).
 
-The first [headless runtime foundation](docs/runtime-foundation.md) now runs empty/player-free worlds and custom
-components/systems through public APIs, with a separately compiled extension consumer. It is an initial R1 evidence
-increment. [Native checkpoints and replay](docs/runtime-checkpoints.md) add explicit capture of component/private
-system state and deterministic fingerprints. The selected storage, portable behavior executor and visual builder
-have since landed; broader extension, editor-depth and release work remains in the revised plan.
+## Run from a checkout
 
-See [PROGRESS.md](PROGRESS.md) for the latest checkpoint and [PLANS.md](PLANS.md) for the approved plan location.
-The renderer's [browser smoke check](tools/render-smoke/README.md) and [Wasm captures](docs/media/README.md)
-provide reproducible evidence of the current runtime and UI.
+```sh
+git clone https://github.com/aioanei/spawnkit.git
+cd spawnkit
+```
 
-## Build
+The pinned Kotlin Toolchain wrapper downloads the CLI and its build tools on first use. Run the commands from the
+repository root. On Windows, replace `./kotlin` with `.\kotlin.bat` and `./gradlew` with `.\gradlew.bat`.
 
-SpawnKit builds with the [Kotlin Toolchain](https://kotlin-toolchain.org/) ([ADR-0008](docs/adr/0008-kotlin-toolchain.md)).
-The committed `kotlin` wrapper (`kotlin.bat` on Windows) downloads the pinned CLI and provisions the JDK,
-Kotlin/Native, Node and Skiko on first use. An Android SDK (`ANDROID_HOME`) is needed for Android targets. iOS
-requires macOS with Xcode. Before building or running the Android creator, desktop creator or Arcade server, run
-`./kotlin build -m webPlayer -v release` to prepare the player they ship. Repeat after changing the player or its dependencies.
+Prepare the shared browser player before running the Android creator, desktop creator or server. Build it again
+after changes to the player or its dependencies.
 
-| Target | Command |
-|---|---|
-| Creator app (desktop) | `./kotlin run -m desktopApp` |
-| Creator app (web, Wasm) | `./kotlin run -m webApp` |
-| Creator app (Android) | `./kotlin run -m androidApp` (emulator or device) · APK: `./kotlin build -m androidApp` |
-| Creator app (iOS simulator) | `./kotlin run -m iosApp -p iosSimulatorArm64` (macOS with Xcode) |
-| Server | `./kotlin run -m server` |
-| Tests | `./kotlin test -p jvm -p android` |
-| Lint / format | `./kotlin check ktlint` · `./kotlin do ktlintFormat` |
+```sh
+./kotlin build -m webPlayer -v release
+```
 
-During the migration, Gradle (`./gradlew`) still runs the required CI check, Kotlin/JS tests and desktop installers. See
-[Kotlin Toolchain](docs/kotlin-toolchain.md) for the status, verified evidence and Gradle exceptions.
+| Target | Launch |
+| --- | --- |
+| **Desktop (Windows, macOS, Linux)** | Run `./kotlin run -m desktopApp` from a graphical session. Use `./kotlin package -m desktopApp` to build the executable JAR. |
+| **Android** | Install the Android SDK and set `ANDROID_HOME`. Install the SDK platform and build-tools versions pinned in [the Android template](toolchain/android.module-template.yaml). Start an emulator or connect a device with USB debugging, then run `./kotlin run -m androidApp`. Use `./kotlin build -m androidApp` to produce the debug APK. |
+| **iOS simulator** | On macOS, install Xcode with an iOS simulator runtime, then run `./kotlin run -m iosApp -p iosSimulatorArm64`. Add `-d <simulator-udid>` to choose a device. |
+| **Web (WebAssembly)** | Run `./kotlin run -m webApp` and open the local address it prints in a current desktop browser. Choose **Start creating** for the editor. Use `./kotlin build -m webApp -v release` to build a static directory for hosting. |
+| **Arcade server** | Run `./kotlin run -m server` and open `http://localhost:8080/`. The Arcade and its SQLite data run locally. Local email-account testing and optional live AI setup are in the [hosting guide](docs/arcade-hosting.md). |
 
-In the Android or desktop builder, choose **Project → Release game…** to export an offline web ZIP or publish to a
-running Arcade. Players open the game in a browser. See the [release guide](docs/release.md). Compiled store
-releases depend on the planned [build service](docs/design/2026-11-20-release-manager-kotlin-toolchain.md).
+Run `./kotlin check ktlint` and `./kotlin test -p jvm -p android` for the Kotlin Toolchain checks. Gradle runs the
+required GitHub check. [Build details and platform tests](docs/kotlin-toolchain.md).
+
+## Create, test, and release
+
+- The **Add** panel has a Pixel Kit and editable objects. Properties, scene layout, and visual rules all use the same
+  operations as the agent tools. Use **Play** to try changes in a separate play session. [Builder guide](docs/builder.md) ·
+  [Gameplay and views](docs/gameplay.md#movement-physics-and-views-c21).
+- **Project → Release game… → Save web ZIP** on Android or desktop produces a static browser game. Extract the
+  archive and serve the full folder over HTTP. For a local preview, run
+  `python -m http.server 8000 --bind 127.0.0.1 --directory ./unzipped-game` and open `http://localhost:8000/`.
+  The Release Manager can also publish to a configured Arcade.
+  [Release guide](docs/release.md).
+- Signed-in creators can save copies to their account and use live AI when their server provides it. Test ads and
+  purchases use test-mode behavior. Store signing, managed native exports, and marketplace transactions are roadmap
+  items. [Project files](docs/project-persistence.md) · [AI Studio](docs/ai-studio.md) ·
+  [Roadmap](PLANS.md).
+
+## Kotlin Multiplatform
+
+Compose Multiplatform shares the editor and player UI. The runtime, rule interpreter, project editing, graphics and
+gameplay run from common Kotlin sources. Koog connects the builder’s inspection and editing tools to an agent, and
+Ktor runs the Arcade, accounts and hosted AI service. [Architecture](docs/ARCHITECTURE.md).
+
+The checkout has **29,521 nonblank lines of common Kotlin** out of 30,736 across client and engine production sources
+(**96.0%**). Including the JVM server, the common share is **86.7%** of 34,049 lines.
+`python tools/shared-kotlin.py` recounts the tracked sources. It excludes tests, generated output, tooling and
+benchmarks, and counts source sets shared by only a subset of targets in the platform-specific total.
+
+[Contest screencast script and rehearsal](docs/contest/screencast.md) · [Progress](PROGRESS.md).
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](LICENSE) · [Third-party notices](docs/THIRD_PARTY.md)
