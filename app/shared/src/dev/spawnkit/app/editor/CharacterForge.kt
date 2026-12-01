@@ -32,6 +32,7 @@ import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.FilterChip
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.WarningText
 import kotlinx.coroutines.launch
 
 /** The signed-in account, for builder tools that use the server, such as Character Forge (ADR-0013). */
@@ -113,14 +114,14 @@ internal fun CharacterForgeDialog(
                         }
                     }
                     for ((style, reason) in made.refused) {
-                        Text(
+                        WarningText(
                             "${ForgeStyles.firstOrNull { it.first == style }?.second ?: style}: $reason",
-                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
                 if (working) Text("Drawing your characters… this can take a minute.")
-                problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                problem?.let { WarningText(it, style = MaterialTheme.typography.bodyMedium) }
             }
         },
         confirmButton = {

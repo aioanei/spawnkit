@@ -48,6 +48,7 @@ import dev.spawnkit.app.images.rememberImagePicker
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.WarningText
 
 /** Starting points shown in an empty conversation with SpawnKit AI (C13b). */
 internal val Suggestions =
@@ -84,7 +85,7 @@ fun AssistantPanel(
                 assistant.modelLabel,
                 Modifier.weight(1f).testTag("assistant-model"),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.secondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
             )
             TextButton({ settings = !settings }, Modifier.heightIn(min = 48.dp).testTag("assistant-settings")) {
@@ -426,7 +427,7 @@ private fun AttachPhoto(assistant: AssistantState) {
             }
         }
     }
-    problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    problem?.let { WarningText(it) }
 }
 
 /** The assistant asks before the photo leaves the device (ADR-0009, ADR-0013); consent is required to send it. */

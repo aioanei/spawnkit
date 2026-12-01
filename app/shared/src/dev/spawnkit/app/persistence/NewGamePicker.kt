@@ -236,7 +236,7 @@ private fun Labels(
                 "Uses: " + it.joinToString(" · "),
                 Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -261,7 +261,7 @@ private fun Picture(
         }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         if (preview == null) {
-            Text("+", style = MaterialTheme.typography.headlineMedium, color = Color(0x99FFFFFF))
+            Text("+", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val (frame, images) = preview
             // Fit the 9 × 8 unit play area of the presets into the picture.

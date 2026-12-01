@@ -55,6 +55,7 @@ import dev.spawnkit.app.editor.EditorState
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.WarningText
 import dev.spawnkit.editing.AdSettings
 import dev.spawnkit.editing.GamePackage
 import dev.spawnkit.editing.GamePackageCodec
@@ -523,7 +524,7 @@ private fun AdStatistics(
         title = { Text("Ad statistics · ${game.title}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("ad-stats"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                problem?.let { WarningText(it, style = MaterialTheme.typography.bodyMedium) }
                 val current = report
                 if (current == null && problem == null) Text("Loading…")
                 if (current != null) {
@@ -596,11 +597,12 @@ private fun ReleaseProgress(
 
 @Composable
 private fun ResultText(result: ReleaseResult) {
-    Text(
-        result.message,
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        color = if (result.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-    )
+    val text = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    if (result.failed) {
+        WarningText(result.message, textModifier = text, style = MaterialTheme.typography.bodyMedium)
+    } else {
+        Text(result.message, text, color = MaterialTheme.colorScheme.onSurface)
+    }
 }
 
 @Composable

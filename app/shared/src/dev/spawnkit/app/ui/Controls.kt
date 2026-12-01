@@ -1,6 +1,7 @@
 package dev.spawnkit.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChipDefaults
@@ -19,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -181,4 +186,27 @@ internal fun WarningText(
         WarningIcon()
         Text(message, textModifier, style = style, color = MaterialTheme.colorScheme.onSurface)
     }
+}
+
+/**
+ * A colour swatch for game colours (C19). The chosen one has a two-tone ring, a 2 dp ink ring then a 2 dp gap of the
+ * workspace colour, so it reads on white and black swatches alike; the others have a 1 dp outline.
+ */
+@Composable
+internal fun SwatchDot(
+    color: Color,
+    chosen: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Box(
+        modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(if (chosen) scheme.onBackground else scheme.outline)
+            .padding(if (chosen) 2.dp else 1.dp)
+            .background(scheme.background, CircleShape)
+            .padding(if (chosen) 2.dp else 0.dp)
+            .background(color, CircleShape),
+    )
 }

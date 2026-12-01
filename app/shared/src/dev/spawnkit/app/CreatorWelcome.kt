@@ -44,7 +44,11 @@ internal fun CreatorWelcome(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (showBrand) {
-                    Text("noslopify Studio", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "noslopify Studio",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
                 Text(
                     "Start a game",

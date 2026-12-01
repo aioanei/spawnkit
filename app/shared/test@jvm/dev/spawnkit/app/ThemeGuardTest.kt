@@ -42,14 +42,17 @@ class ThemeGuardTest {
         val allowed =
             setOf(
                 "src/dev/spawnkit/app/StudioTheme.kt",
-                // Game content colours the creator picks from, not chrome.
+                // Game content colours the creator picks from (Swatches), not chrome.
                 "src/dev/spawnkit/app/editor/Inspector.kt",
-                // Pending: commit 8 of the C19 plan moves these to theme tokens.
-                "src/dev/spawnkit/app/editor/RulesPanel.kt",
-                "src/dev/spawnkit/app/persistence/NewGamePicker.kt",
             )
         val found = offenders { "Color(0x" in it || Regex("""Color\.(White|Black|Red|Green|Blue|Yellow|Gray)""").containsMatchIn(it) }
         assertEquals(emptySet(), found - allowed, "use MaterialTheme.colorScheme or Grayscale tokens")
+    }
+
+    @Test
+    fun problemsAreWarningsNotAColour() {
+        // In grayscale, error is ink: a problem is the drawn warning shape plus text (WarningText), never a colour alone.
+        assertEquals(emptySet(), offenders { "colorScheme.error" in it }, "show problems with WarningText")
     }
 
     @Test

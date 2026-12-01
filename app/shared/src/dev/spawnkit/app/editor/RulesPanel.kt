@@ -34,12 +34,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.assistant.AskAiButton
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.FilterChip
 import dev.spawnkit.app.ui.OutlinedButton
+import dev.spawnkit.app.ui.SwatchDot
 import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.app.ui.WarningText
 import dev.spawnkit.editing.Parameter
@@ -244,7 +246,7 @@ private fun RuleCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), MaterialTheme.shapes.medium)
+            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -286,7 +288,7 @@ private fun AdvancedCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), MaterialTheme.shapes.medium)
+            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
             .padding(10.dp),
     ) {
         RuleHeader(index, "Advanced rule: $label", actions, titleTag = "rule:$index:advanced")
@@ -295,10 +297,10 @@ private fun AdvancedCard(
 
 @Composable
 private fun PartLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** A tappable block. A problem is shown in red under it, in plain language. */
+/** A tappable block. A problem gets a 2 dp ink border and a warning under it, in plain language. */
 @Composable
 private fun Block(
     text: String,
@@ -312,8 +314,15 @@ private fun Block(
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
-                .then(if (problem != null) Modifier.border(2.dp, MaterialTheme.colorScheme.error, MaterialTheme.shapes.small) else Modifier)
-                .clickable(onClick = onClick)
+                .then(
+                    if (problem !=
+                        null
+                    ) {
+                        Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.small)
+                    } else {
+                        Modifier
+                    },
+                ).clickable(onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 12.dp)
                 .testTag(tag),
             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -529,15 +538,12 @@ private fun ValueField(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (swatch in Swatches) {
                         val chosen = value == swatch
-                        Box(
+                        SwatchDot(
+                            argb(swatch),
+                            chosen,
                             Modifier
-                                .size(32.dp)
-                                .background(argb(swatch), CircleShape)
-                                .border(
-                                    if (chosen) 3.dp else 1.dp,
-                                    if (chosen) MaterialTheme.colorScheme.primary else Color(0x44FFFFFF),
-                                    CircleShape,
-                                ).clickable { onChange(swatch) }
+                                .clickable { onChange(swatch) }
+                                .semantics { selected = chosen }
                                 .testTag("$id:${swatch.toString(16)}"),
                         )
                     }
