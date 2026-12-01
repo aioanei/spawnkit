@@ -1,6 +1,25 @@
 # SpawnKit progress
 
-## Current checkpoint — C21 movement, physics and views (2026-12-01)
+## Current checkpoint — C8 contest rehearsal (2026-12-01)
+
+- **Branch.** `docs/13-contest-submission`, stacked on [C21 PR #123](https://github.com/aioanei/spawnkit/pull/123).
+  [Submission milestone #13](https://github.com/aioanei/spawnkit/issues/13).
+- **Materials.** The [README](README.md) starts with Forest Quest and Tap Targets and explains how to launch the
+  desktop, Android, iOS, Wasm browser and server targets. The [screencast script](docs/contest/screencast.md) covers
+  both demos, labelled AI replay and web export. The [essay draft](docs/contest/essay-draft.md) leaves 38 words
+  for the entrant's own background.
+- **Clean checkout.** On Windows, at `555b4c0`, a fresh GitHub clone built the release browser player, the
+  executable desktop JAR and the Wasm creator. The local Ktor Arcade answered `/health`. Chrome opened guest
+  Studio, reached Win in Forest Quest by keyboard and removed a moving target by click in Tap Targets.
+  Both standalone ZIPs used the shipped web player and opened in Chrome.
+- **Linux and Android evidence.** The [C21 Linux build job](https://github.com/aioanei/spawnkit/actions/runs/46572553284/job/142387104313)
+  passed from a CI checkout. The C21 API 36 rehearsal used touch controls in both Forest Quest camera views.
+- **Shared code.** `python tools/shared-kotlin.py` counts 96.0% common Kotlin by nonblank production source
+  lines without the JVM server and 86.7% with it. Tests and generated output are outside the count.
+- **Release steps.** The owner reviews the essay and any recording, merges the release stack, tags
+  `v0.1.0-contest` and submits the entry. [Official contest rules](https://kotlinconf.com/contest-rules/).
+
+## Previous checkpoint — C21 movement, physics and views (2026-12-01)
 
 - **Branch.** `feat/121-movement-views` ([PR #123](https://github.com/aioanei/spawnkit/pull/123), in review), stacked on
   [C20 PR #122](https://github.com/aioanei/spawnkit/pull/122).
