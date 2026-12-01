@@ -12,10 +12,8 @@ import dev.spawnkit.editing.SceneDoc
 import dev.spawnkit.editing.sceneParameter
 import dev.spawnkit.gameplay.Action
 import dev.spawnkit.gameplay.Condition
-import dev.spawnkit.gameplay.Direction
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
-import dev.spawnkit.gameplay.StandardActions
 import dev.spawnkit.gameplay.Target
 import dev.spawnkit.gameplay.tagName
 import dev.spawnkit.runtime.AuthoringInfo
@@ -94,42 +92,86 @@ public object PixelKit {
                 KitCategory.Characters,
                 KitView.Side,
             ) {
-                val hero = pieceObject(1.0, tag = PLAYER, extra = listOf(ComponentDoc(BODY)))
-                rules(hero, walk(SIDE_WALK, StandardActions.LEFT to Direction.Left, StandardActions.RIGHT to Direction.Right) + jump())
+                pieceObject(1.0, tag = PLAYER, extra = listOf(ComponentDoc(BODY), ComponentDoc(CONTROLS), ComponentDoc(ANIMATE)))
                 camera(down = false)
             },
             recipe(
                 "hero-top",
                 "Top-down hero",
-                "The player seen from above: the arrows walk it four ways and walls stop it. A camera follows it.",
+                "The player seen from above. Move in eight directions. Walls stop it, villagers walk past it, " +
+                    "and a camera follows it.",
                 KitCategory.Characters,
                 KitView.TopDown,
             ) {
-                val hero = pieceObject(1.0, tag = PLAYER, extra = listOf(ComponentDoc(BODY, mapOf("gravity" to 0.0))))
-                rules(
-                    hero,
-                    walk(
-                        TOP_WALK,
-                        StandardActions.LEFT to Direction.Left,
-                        StandardActions.RIGHT to Direction.Right,
-                        StandardActions.UP to Direction.Up,
-                        StandardActions.DOWN to Direction.Down,
-                    ),
+                pieceObject(
+                    1.0,
+                    tag = PLAYER,
+                    extra =
+                        listOf(
+                            ComponentDoc(BODY, mapOf("gravity" to 0.0)),
+                            ComponentDoc(CONTROLS, mapOf("style" to "eight", "speed" to 4.0)),
+                            ComponentDoc(ANIMATE, mapOf("style" to "topdown")),
+                        ),
                 )
                 camera(down = true)
             },
             recipe(
                 "villager",
                 "Villager",
-                "Someone who lives in the village, seen from above. The player cannot walk through them.",
+                "Wanders around the village. The player can walk past them.",
                 KitCategory.Characters,
                 KitView.TopDown,
                 sheet = "villager-top",
-            ) { pieceObject(1.0, tag = "npc", solid = true) },
+            ) {
+                pieceObject(
+                    1.0,
+                    tag = "npc",
+                    extra =
+                        listOf(
+                            ComponentDoc(BODY, mapOf("gravity" to 0.0)),
+                            ComponentDoc(MOVER, mapOf("pattern" to "wander", "speed" to 1.5)),
+                            ComponentDoc(ANIMATE, mapOf("style" to "topdown")),
+                        ),
+                )
+            },
             // Enemies.
-            enemy("slime", "Slime", "A bouncing slime.", KitView.Any),
-            enemy("bat", "Bat", "A flapping bat.", KitView.Any),
-            enemy("ghost", "Ghost", "A floating ghost, seen from above.", KitView.TopDown),
+            enemy(
+                "slime",
+                "Slime",
+                "Patrols between walls and ledges.",
+                KitView.Side,
+                ComponentDoc(BODY),
+                ComponentDoc(MOVER),
+                ComponentDoc(ANIMATE),
+            ),
+            enemy(
+                "slime-top",
+                "Top-down slime",
+                "Patrols back and forth across the floor, turning at walls.",
+                KitView.TopDown,
+                ComponentDoc(BODY, mapOf("gravity" to 0.0)),
+                ComponentDoc(MOVER),
+                // The slime's sheet is one bouncing row, so the side style plays it and mirrors it as it turns.
+                ComponentDoc(ANIMATE),
+                sheet = "slime",
+            ),
+            enemy(
+                "bat",
+                "Bat",
+                "Flies toward a nearby player.",
+                KitView.Any,
+                ComponentDoc(MOVER, mapOf("pattern" to "chase", "range" to 5.0)),
+                ComponentDoc(ANIMATE),
+            ),
+            enemy(
+                "ghost",
+                "Ghost",
+                "Follows a player who comes close.",
+                KitView.TopDown,
+                ComponentDoc(BODY, mapOf("gravity" to 0.0)),
+                ComponentDoc(MOVER, mapOf("pattern" to "chase", "range" to 4.0)),
+                ComponentDoc(ANIMATE),
+            ),
             // Items.
             collectible("coin", "Coin", 0.6, Counter.Score, 1),
             collectible("gem", "Gem", 0.7, Counter.Score, 5),
@@ -159,11 +201,11 @@ public object PixelKit {
             recipe("brick", "Brick", "A solid brick block.", KitCategory.Tiles, KitView.Any) {
                 pieceObject(1.0, repeat = true, solid = true)
             },
-            recipe("plank", "Plank", "A thin wooden platform to jump onto.", KitCategory.Tiles, KitView.Side) {
-                pieceObject(3.0, 0.5, repeat = true, solid = true)
+            recipe("plank", "Plank", "Jump through this platform from below and land on its top.", KitCategory.Tiles, KitView.Side) {
+                pieceObject(3.0, 0.5, repeat = true, extra = listOf(ComponentDoc(SOLID, mapOf("oneWay" to true))))
             },
-            recipe("ladder", "Ladder", "A ladder drawn behind the player.", KitCategory.Tiles, KitView.Side) {
-                pieceObject(1.0, 3.0, layer = -5, repeat = true)
+            recipe("ladder", "Ladder", "Hold Up or Down to climb this ladder.", KitCategory.Tiles, KitView.Side) {
+                pieceObject(1.0, 3.0, layer = -5, repeat = true, extra = listOf(ComponentDoc("gameplay:climbable")))
             },
             recipe(
                 "spikes",
@@ -179,10 +221,23 @@ public object PixelKit {
                 val water = pieceObject(4.0, 1.0, repeat = true, tag = "hazard")
                 rules(water, restart())
             },
-            recipe("crate", "Crate", "A solid wooden crate.", KitCategory.Tiles, KitView.Any) {
-                pieceObject(1.0, solid = true)
+            recipe("crate", "Crate", "Walk into the crate to push it. It falls off ledges.", KitCategory.Tiles, KitView.Side) {
+                pieceObject(1.0, extra = listOf(ComponentDoc(BODY), ComponentDoc(SOLID, mapOf("pushable" to true))))
             },
             // Tiles, top-down.
+            recipe(
+                "crate-top",
+                "Top-down crate",
+                "Walk into the crate to push it across the floor.",
+                KitCategory.Tiles,
+                KitView.TopDown,
+                sheet = "crate",
+            ) {
+                pieceObject(
+                    1.0,
+                    extra = listOf(ComponentDoc(BODY, mapOf("gravity" to 0.0)), ComponentDoc(SOLID, mapOf("pushable" to true))),
+                )
+            },
             recipe("grass-floor", "Grass floor", "A field of grass to walk on.", KitCategory.Tiles, KitView.TopDown) {
                 pieceObject(10.0, layer = FLOOR, repeat = true)
             },
@@ -222,12 +277,12 @@ public object PixelKit {
             },
             // Backgrounds.
             recipe("cloud", "Cloud", "A cloud drifting behind everything.", KitCategory.Backgrounds, KitView.Side) {
-                pieceObject(2.0, 1.0, layer = -50)
+                pieceObject(2.0, 1.0, layer = -50, depth = 0.3)
             },
             recipe(
                 "sky",
                 "Sky",
-                "A blue sky with hills along the bottom, behind everything.",
+                "Distant clouds and nearer hills scroll at different speeds behind the level.",
                 KitCategory.Backgrounds,
                 KitView.Side,
                 sheet = "hills",
@@ -235,9 +290,16 @@ public object PixelKit {
                 val sky = backdrop('c')
                 obj(
                     "Hills",
-                    listOf(at(0.0, BACKDROP_HEIGHT / 2 - 1.0), sprite(piece.sheet, BACKDROP_WIDTH, 2.0, BACKDROP_DETAIL, repeat = true)),
+                    listOf(
+                        at(0.0, 3.0, depth = 0.6),
+                        sprite(piece.sheet, BACKDROP_WIDTH, 2.0, BACKDROP_DETAIL, repeat = true),
+                    ),
                     sky,
                 )
+                val cloud = KitArt.sheet("cloud")
+                for ((name, cloudX) in listOf("Left cloud" to -2.5, "Right cloud" to 3.0)) {
+                    obj(name, listOf(at(cloudX, -2.5, depth = 0.3), sprite(cloud, 2.0, 1.0, -50)), sky)
+                }
             },
             recipe(
                 "night",
@@ -362,14 +424,16 @@ public object PixelKit {
         return recipe
     }
 
-    /** An enemy: touching the player starts the scene again. */
+    /** An enemy drawn with sheet [sheet]: touching the player starts the scene again. */
     private fun enemy(
         id: String,
         name: String,
         looks: String,
         view: KitView,
-    ) = recipe(id, name, "$looks Touching the player starts the scene again.", KitCategory.Enemies, view) {
-        val enemy = pieceObject(1.0, tag = "enemy")
+        vararg components: ComponentDoc,
+        sheet: String = id,
+    ) = recipe(id, name, "$looks Touching the player starts the scene again.", KitCategory.Enemies, view, sheet) {
+        val enemy = pieceObject(1.0, tag = "enemy", extra = components.toList())
         rules(enemy, restart())
     }
 
@@ -406,13 +470,6 @@ public object PixelKit {
         label(counter)
     }
 
-    private fun walk(
-        speed: Double,
-        vararg ways: Pair<String, Direction>,
-    ): List<Rule> = ways.map { (key, direction) -> Rule(Condition.KeyHeld(key), actions = listOf(Action.Move(direction, speed))) }
-
-    private fun jump(): Rule = Rule(Condition.KeyPressed(StandardActions.JUMP), actions = listOf(Action.Jump(SIDE_JUMP)))
-
     /** Touching the player goes to scene [Placing.sceneId] again: the scene starts over. */
     private fun Placing.restart(): List<Rule> = listOf(Rule(Condition.Touching(PLAYER), actions = listOf(Action.GoToScene(sceneId))))
 
@@ -441,6 +498,7 @@ public object PixelKit {
         private var next = project.nextId
         private val taken: Set<String> =
             (project.scenes.map { it.id } + project.scenes.flatMap { s -> s.objects.map { it.id } } + project.images.map { it.id }).toSet()
+        private val imagesByHash = project.images.associate { it.hash to it.id }.toMutableMap()
         val operations = mutableListOf<EditOperation>()
 
         /** Width and height of the piece's own object (the first one placed). */
@@ -461,10 +519,11 @@ public object PixelKit {
             solid: Boolean = false,
             tag: String? = null,
             extra: List<ComponentDoc> = emptyList(),
+            depth: Double = 1.0,
         ): String {
             if (size == null) size = width to height
             val components =
-                listOf(at(x, y), sprite(piece.sheet, width, height, layer, repeat)) +
+                listOf(at(x, y, depth), sprite(piece.sheet, width, height, layer, repeat)) +
                     listOfNotNull(tag?.let(::tagged), if (solid) ComponentDoc(SOLID) else null) + extra
             return obj(numbered(piece.name), components)
         }
@@ -541,7 +600,7 @@ public object PixelKit {
             val components =
                 listOf(
                     at(LABEL_X, counter.labelY),
-                    ComponentDoc(TEXT, mapOf("text" to "${counter.label}: 0", "size" to LABEL_SIZE)),
+                    ComponentDoc(TEXT, mapOf("text" to "${counter.label}: 0", "size" to LABEL_SIZE, "layer" to LABEL_LAYER)),
                     ComponentDoc(NUMBER),
                     tagged(counter.tag),
                 )
@@ -561,9 +620,10 @@ public object PixelKit {
         private fun image(sheet: PixelSheet): String {
             val png = sheet.png()
             val hash = ProjectImages.check(png).hash
-            project.images.firstOrNull { it.hash == hash }?.let { return it.id }
-            operations += EditOperation.AddImage(sheet.name, ProjectImages.encode(png), "Import image ${sheet.name}", PROVENANCE)
-            return fresh("img")
+            return imagesByHash.getOrPut(hash) {
+                operations += EditOperation.AddImage(sheet.name, ProjectImages.encode(png), "Import image ${sheet.name}", PROVENANCE)
+                fresh("img")
+            }
         }
 
         /**
@@ -586,7 +646,15 @@ public object PixelKit {
     private fun at(
         x: Double,
         y: Double,
-    ) = ComponentDoc(TRANSFORM, mapOf("x" to x, "y" to y))
+        depth: Double = 1.0,
+    ) = ComponentDoc(
+        TRANSFORM,
+        buildMap {
+            put("x", x)
+            put("y", y)
+            if (depth != 1.0) put("depth", depth)
+        },
+    )
 
     private fun tagged(tag: String) = ComponentDoc(TAG, mapOf("tag" to tag))
 
@@ -603,9 +671,9 @@ public object PixelKit {
 
     private const val PLAYER = "player"
     private const val PROVENANCE = "SpawnKit pixel kit"
-    private const val SIDE_WALK = 5.0
-    private const val SIDE_JUMP = 15.0
-    private const val TOP_WALK = 4.0
+    private const val CONTROLS = "gameplay:controls"
+    private const val MOVER = "gameplay:mover"
+    private const val ANIMATE = "gameplay:animate"
     private const val FLOOR = -10L
     private const val BACKDROP = -100L
     private const val BACKDROP_DETAIL = -90L
@@ -613,4 +681,5 @@ public object PixelKit {
     private const val BACKDROP_HEIGHT = 24.0
     private const val LABEL_SIZE = 0.6
     private const val LABEL_X = -2.5
+    private const val LABEL_LAYER = 100L
 }

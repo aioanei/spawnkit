@@ -54,12 +54,12 @@ public class StandardEngine(
     /** Transforms, shapes, sprites, text and cameras. */
     public val graphics: Graphics2D = Graphics2D(builder)
 
-    /** Tags, numbers, random numbers, touching and tapping. */
-    public val gameplay: Gameplay = Gameplay(builder, graphics, seed)
-
     /** Standard input actions by ID (see [StandardActions]). */
     public val actions: Map<String, InputAction> =
         StandardActions.ALL.associate { (id, name) -> id to builder.action(id, AuthoringInfo(name, category = "Input")) }
+
+    /** Tags, numbers, random numbers, touching and tapping. */
+    public val gameplay: Gameplay = Gameplay(builder, graphics, seed, actions)
 
     /** Everything rules can read, change and call. */
     public val host: ProgramHost = gameplay.bind(ProgramHostBuilder(limits)).inputs(actions.values.toList()).build()

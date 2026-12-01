@@ -641,6 +641,85 @@ class OperationParityTest {
                 { target("Score") + mapOf("component" to "gameplay:follow", "property" to "down", "value" to false) },
             ),
         )
+        checkPropertyParity("gameplay:body", "friction", 0.5, "inc")
+        checkPropertyParity("gameplay:solid", "oneWay", true, "field")
+        checkPropertyParity("gameplay:solid", "pushable", true, "field")
+    }
+
+    @Test
+    fun movementControlsGiveTheSameResultByHandAndByAgentTool() {
+        for (component in listOf("gameplay:controls", "gameplay:climbable", "gameplay:mover", "gameplay:animate")) {
+            checkParity(
+                "add_component",
+                component,
+                Case(
+                    { select("Player") },
+                    { tap("add-component:$component") },
+                    { target("Player") + ("component" to component) },
+                ),
+            )
+        }
+        checkPropertyParity("gameplay:controls", "style", "eight", "choice", ":eight")
+        checkPropertyParity("gameplay:controls", "speed", 5.5, "inc")
+        checkPropertyParity("gameplay:controls", "acceleration", 0.5, "inc")
+        checkPropertyParity("gameplay:controls", "jump", 15.5, "inc")
+        checkPropertyParity("gameplay:controls", "wallJump", true, "field")
+        checkPropertyParity("gameplay:climbable", "enabled", false, "field")
+    }
+
+    @Test
+    fun moversGiveTheSameResultByHandAndByAgentTool() {
+        checkPropertyParity("gameplay:mover", "pattern", "chase", "choice", ":chase")
+        checkPropertyParity("gameplay:mover", "speed", 2.5, "inc")
+        checkPropertyParity("gameplay:mover", "distance", 3.5, "inc")
+        checkPropertyParity("gameplay:mover", "axis", "updown", "choice", ":updown")
+        checkPropertyParity("gameplay:mover", "target", "rival", "text")
+        checkPropertyParity("gameplay:mover", "range", 6.5, "inc")
+        checkPropertyParity("gameplay:mover", "every", 2.5, "inc")
+        checkPropertyParity("gameplay:mover", "turnAtEdges", false, "field")
+    }
+
+    @Test
+    fun animationGivesTheSameResultByHandAndByAgentTool() {
+        checkPropertyParity("gameplay:animate", "style", "topdown", "choice", ":topdown")
+        checkPropertyParity("gameplay:animate", "fps", 8.5, "inc")
+    }
+
+    @Test
+    fun cameraViewsGiveTheSameResultByHandAndByAgentTool() {
+        checkPropertyParity("graphics:transform", "depth", 0.5, "dec")
+        checkPropertyParity("graphics:camera", "view", "depth", "choice", ":depth")
+    }
+
+    private fun checkPropertyParity(
+        component: String,
+        property: String,
+        value: Any,
+        control: String,
+        suffix: String = "",
+    ) {
+        checkParity(
+            "set_property",
+            "$component/$property",
+            Case(
+                {
+                    select("Player")
+                    if (scene.find(id("Player"))?.component(component) == null) {
+                        apply(EditOperation.AddComponent(sceneId, id("Player"), component))
+                    }
+                },
+                {
+                    val key = "${it.id("Player")}/$component/$property$suffix"
+                    if (control == "text") {
+                        onNodeWithTag("field:$key").performScrollTo().performTextReplacement(value as String)
+                        onNodeWithTag("field:$key").performImeAction()
+                    } else {
+                        tap("$control:$key")
+                    }
+                },
+                { target("Player") + mapOf("component" to component, "property" to property, "value" to value) },
+            ),
+        )
     }
 
     private fun checkParity(

@@ -178,6 +178,11 @@ class GameArchitectTest {
         assertTrue(KoogModel.DEFAULT_MAX_OUTPUT_TOKENS >= 8192, "replies have room for a batch of building steps")
         assertTrue("15 tool calls" in system)
         assertTrue("add_kit_piece" in system, "instructions prefer the pixel kit")
+        assertTrue("Mover" in system, "instructions describe autonomous movement")
+        assertTrue(
+            "In top-down games place slime-top and crate-top, not slime and crate, which fall as side-view pieces do." in system,
+            "instructions name the top-down variants",
+        )
         assertTrue(
             "For characters, items, tiles and backgrounds, prefer add_kit_piece: kit pieces are pixel art that come " +
                 "ready to play (the Hero walks and jumps, a Coin adds to Score). " +

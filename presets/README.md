@@ -13,9 +13,11 @@ project file, the same format the builder saves, embedded into the app by `core/
 | `sky-hopper` | Sky Hopper (complete game, C17): a platformer with three levels, physics, enemies and camera follow |
 | `star-defender` | Star Defender (complete game, C17): shoot spawned invaders across three waves; buy lives in the shop |
 | `toaster-tycoon` | Toaster Tycoon (complete game, C17): tap, buy upgrades, unlock the Bakery, reach 5000 toast in 3 minutes |
+| `forest-quest` | Forest Quest (C21): collect three coins, push a crate, and reach a flag in a top-down forest |
 
 Every preset's title screen has a How it works button. It opens a scene that explains the rules and suggests one
-change to try. `GamePresets` lists the rule blocks each preset uses, and a test checks they are really used.
+change to try. `GamePresets` lists the blocks and gameplay features each example teaches, and a test checks that
+the examples use them.
 
 The files were made with the builder's own calls (object presets, catalog operations, rule operations and "Add
 title screen") in `app/shared/test@jvm/dev/spawnkit/app/presets/PresetRecipes.kt`. The recipe test checks that every

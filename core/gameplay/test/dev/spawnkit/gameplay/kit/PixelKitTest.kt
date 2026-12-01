@@ -52,6 +52,8 @@ class PixelKitTest {
 
     private fun SceneWorld.y(tag: String): Double = world.get(the(tag), engine.graphics.transform)!!.y
 
+    private fun SceneWorld.row(tag: String): Long = world.get(the(tag), engine.graphics.sprite)!!.row
+
     private fun SceneWorld.hold(
         action: String?,
         ticks: Int,
@@ -67,6 +69,80 @@ class PixelKitTest {
         actual: Double,
         message: String,
     ) = assertTrue(abs(expected - actual) < 1e-6, "$message: expected $expected, was $actual")
+
+    @Test
+    fun theSideHeroAnimatesWhileWalking() {
+        put("hero-side", 0.0, 0.0)
+        put("grass-ground", 0.0, 1.0)
+        val play = play().hold(StandardActions.RIGHT, 15)
+
+        assertEquals(SheetRows.SIDE_WALK.toLong(), play.row("player"))
+        assertTrue(play.x("player") > 0.0)
+    }
+
+    @Test
+    fun theTopDownHeroFacesWhereItWalks() {
+        put("hero-top")
+        val play = play().hold(StandardActions.UP, 15)
+
+        assertEquals(SheetRows.TOP_UP.toLong(), play.row("player"))
+    }
+
+    @Test
+    fun aSlimePatrolsWithoutFallingOffItsPlatform() {
+        put("grass-ground", 0.0, 1.0)
+        put("slime")
+        val play = play().hold(null, 85)
+
+        assertNear(0.0, play.y("enemy"), "the slime stays on the grass")
+        assertTrue(play.world.get(play.the("enemy"), engine.gameplay.body)!!.vx < 0.0)
+    }
+
+    @Test
+    fun theHeroPushesACrate() {
+        put("grass-ground", 0.0, 1.0)
+        put("hero-side", -1.0, 0.0)
+        put("crate")
+        val play = play().hold(StandardActions.RIGHT, 20)
+        val crate = objects().single { it.name == "Crate" }
+        val entity = checkNotNull(play.entity(crate.id))
+
+        assertTrue(play.world.get(entity, engine.graphics.transform)!!.x > 1.0)
+    }
+
+    @Test
+    fun noTopDownPieceFalls() {
+        for (piece in PixelKit.pieces.filter { it.view != KitView.Side }) {
+            editor = Editor(engine.runtime, programs = engine.programs)
+            put(piece.id)
+            for (body in objects().mapNotNull { it.component("gameplay:body") }) {
+                assertEquals(0.0, body.values["gravity"], "${piece.id} (${piece.view}) has a Body without gravity")
+            }
+        }
+    }
+
+    @Test
+    fun aTopDownRoomKeepsItsCrateAndSlimeInPlaceAndTheHeroPushesTheCrate() {
+        put("grass-floor")
+        put("hero-top", -2.0, 0.0)
+        put("crate-top", 0.0, 0.0)
+        put("slime-top", -2.0, 3.0)
+        val play = play()
+        val crate = checkNotNull(play.entity(objects().single { it.name == "Top-down crate" }.id))
+
+        fun crateAt() = play.world.get(crate, engine.graphics.transform)!!
+
+        play.hold(null, 120)
+        assertNear(0.0, crateAt().y, "the crate stays where it was put")
+        assertNear(0.0, crateAt().x, "the crate stays where it was put")
+        assertNear(3.0, play.y("enemy"), "the slime patrols across without falling")
+        assertTrue(play.x("enemy") > -2.0, "the slime patrols, was at ${play.x("enemy")}")
+
+        play.hold(StandardActions.RIGHT, 60)
+        assertTrue(crateAt().x > 1.0, "walking into the crate pushes it, was at ${crateAt().x}")
+        assertNear(0.0, crateAt().y, "the pushed crate stays on its row")
+        assertNear(crateAt().x - 1.0, play.x("player"), "the hero stops at the crate's edge")
+    }
 
     @Test
     fun everyPieceApplies() {
@@ -106,6 +182,8 @@ class PixelKitTest {
         put("coin")
         val score = tagged("score").single()
         assertEquals("Score: 0", score.component("graphics:text")!!.values["text"])
+        assertEquals(100L, score.component("graphics:text")!!.values["layer"], "above scenery")
+        assertEquals(0.6, score.component("graphics:text")!!.values["size"])
         assertNotNull(score.component("gameplay:number"))
         assertEquals(mapOf("x" to -2.5, "y" to -4.0), score.component("graphics:transform")!!.values)
 
@@ -224,6 +302,23 @@ class PixelKitTest {
             requested = requested ?: engine.handleRequests(play.world, editor.project, scene)
         }
         assertEquals(scene, requested)
+    }
+
+    @Test
+    fun aChasingGhostReachesTheTopDownHeroAndRestartsTheScene() {
+        for (heroX in listOf(-1.1, 0.0, 0.3, 1.7)) {
+            editor = Editor(engine.runtime, programs = engine.programs)
+            put("hero-top", heroX, 0.0)
+            put("ghost", heroX - 3.0, 0.0)
+
+            val play = play()
+            var requested: String? = null
+            repeat(300) {
+                play.world.step()
+                requested = requested ?: engine.handleRequests(play.world, editor.project, scene)
+            }
+            assertEquals(scene, requested, "the ghost reaches the idle hero at x=$heroX")
+        }
     }
 
     @Test

@@ -366,7 +366,9 @@ public class World internal constructor(
                     tick,
                     slots.map { CapturedSlot(it.generation, it.alive) },
                     freeSlots.toList(),
-                    registeredComponents.map { it.id },
+                    registeredComponents.mapNotNull {
+                        it.id.takeIf { _ -> it.hashWhenEmpty || (columns[it.ordinal]?.size ?: 0) > 0 }
+                    },
                     capturedComponents,
                     capturedSystems,
                     slots.indices.mapNotNull { index -> slots[index].children?.let { index to it.toList() } },

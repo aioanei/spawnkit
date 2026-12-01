@@ -40,11 +40,22 @@ public class RuntimeBuilder {
         id: String,
         authoring: AuthoringInfo,
         checkpoint: StateCodec<T>? = null,
+    ): ComponentType<T> = component(id, authoring, checkpoint, hashWhenEmpty = true)
+
+    /**
+     * Registers a component with explicit fingerprint behavior. Use `hashWhenEmpty = false` for newly installed
+     * capabilities that must preserve existing worlds' fingerprints until an entity actually uses them.
+     */
+    public fun <T : Any> component(
+        id: String,
+        authoring: AuthoringInfo,
+        checkpoint: StateCodec<T>?,
+        hashWhenEmpty: Boolean,
     ): ComponentType<T> {
         check(!built) { "Runtime registration has closed" }
         requireCapabilityId(id)
         require(id !in components) { "Duplicate component '$id'" }
-        return ComponentType<T>(id, authoring, registry, checkpoint, components.size).also { components[id] = it }
+        return ComponentType(id, authoring, registry, checkpoint, components.size, hashWhenEmpty).also { components[id] = it }
     }
 
     /**
