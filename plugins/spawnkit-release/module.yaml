@@ -1,0 +1,11 @@
+product: jvm/amper-plugin
+
+apply:
+  - //toolchain/kotlin.module-template.yaml
+
+dependencies:
+  - //core/editing
+  - //core/gameplay
+
+pluginInfo:
+  settingsClass: dev.spawnkit.build.androidrelease.ReleaseSettings

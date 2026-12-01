@@ -1,0 +1,16 @@
+tasks:
+  prepare:
+    action: !dev.spawnkit.build.androidrelease.prepareRelease
+      game: ${module.rootDir}/game/game.spawnkit.json
+      icon: ${module.rootDir}/game/icon.png
+      appName: ${pluginSettings.appName}
+      resources: ${taskOutputDir}
+      branding: ${module.rootDir}/res
+
+checks:
+  - name: android-release
+    performedBy: prepare
+
+generated:
+  resources:
+    - directory: ${tasks.prepare.action.resources}

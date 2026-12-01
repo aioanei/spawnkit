@@ -1,0 +1,28 @@
+product: android/app
+
+apply:
+  - //toolchain/kotlin.module-template.yaml
+  - //toolchain/android.module-template.yaml
+  - //toolchain/compose.module-template.yaml
+  - //toolchain/lint.module-template.yaml
+
+dependencies:
+  - //player/playerKit
+  - $libs.androidx.activity.compose
+  - $libs.kotlinx.coroutines.core
+
+settings:
+  android:
+    applicationId: {application_id}
+    namespace: dev.spawnkit.player.android
+    targetSdk: 37
+    versionCode: {version_code}
+    versionName: {version_name}
+    resourcePackaging:
+      excludes:
+        - "/META-INF/{{AL2.0,LGPL2.1}}"
+
+plugins:
+  spawnkit-release:
+    enabled: true
+    appName: {name}
