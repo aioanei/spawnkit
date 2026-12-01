@@ -83,7 +83,7 @@ class ProjectUiTest {
                 }
             }
             showPalette()
-            tap("add:Player")
+            tapPiece("add:Player")
             val bounds = onNodeWithTag("play").fetchSemanticsNode().boundsInRoot
             assertTrue(bounds.height <= 60f, "Play must stay on one line")
             assertTrue(bounds.right <= 360f, "Play must fit the phone")
@@ -98,6 +98,12 @@ class ProjectUiTest {
             tap("undo")
             assertEquals(2, session.state.scene.objects.size)
         }
+
+    /** Taps an Add panel piece, scrolling the panel to it: the Kit shelf above the pieces fills a phone's panel. */
+    private fun ComposeUiTest.tapPiece(tag: String) {
+        onNodeWithTag(tag).performScrollTo()
+        tap(tag)
+    }
 
     private fun ComposeUiTest.tap(tag: String) {
         onNodeWithTag(tag).performClick()
@@ -125,7 +131,7 @@ class ProjectUiTest {
         val state = session.state
         setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state, projectSession = session) } }
         showPalette()
-        tap("add:Score")
+        tapPiece("add:Score")
         val score = checkNotNull(state.selection)
         state.setRuleItems(
             score,
@@ -179,7 +185,7 @@ class ProjectUiTest {
             val state = session.state
             setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state, projectSession = session) } }
             showPalette()
-            tap("add:Player")
+            tapPiece("add:Player")
             val expected = state.project
             val undo = state.editor.undoLabel
             menu("project-new")
@@ -232,7 +238,7 @@ class ProjectUiTest {
             assertEquals(expected, session.state.project)
             assertTrue(session.dirty)
             showPalette()
-            tap("add:Coin")
+            tapPiece("add:Coin")
             mainClock.advanceTimeBy(600)
             waitForIdle()
             val edited = session.state.project

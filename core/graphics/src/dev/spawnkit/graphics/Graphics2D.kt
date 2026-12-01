@@ -70,6 +70,18 @@ public data class Sprite2D(
     public val visible: Boolean = true,
     /** Whether the image is drawn without smoothing, so pixel art stays crisp. */
     public val pixelated: Boolean = false,
+    /** Cells across the image when it is a sprite sheet; 1 for a plain picture. */
+    public val columns: Long = 1,
+    /** Cells down the image when it is a sprite sheet; 1 for a plain picture. */
+    public val rows: Long = 1,
+    /** Which column of the sheet is shown; counts past [columns] wrap around. */
+    public val frame: Long = 0,
+    /** Which row of the sheet is shown; counts past [rows] wrap around. */
+    public val row: Long = 0,
+    /** Whether the picture is mirrored left to right, so it faces the other way. */
+    public val flipX: Boolean = false,
+    /** Whether the cell is tiled at its own size (16 pixels to a world unit) to fill the size, instead of stretched. */
+    public val repeat: Boolean = false,
 )
 
 /** A line of text centred on the object's origin, such as a score or a label. */
@@ -222,6 +234,59 @@ public class Graphics2D(
                 { it.pixelated },
                 { s, v -> s.copy(pixelated = v) },
             )
+            property(
+                "columns",
+                SHEET_CELLS,
+                AuthoringInfo("Columns", "How many pictures the image holds across, when it is a sheet of frames."),
+                1L,
+                { it.columns },
+                { s, v -> s.copy(columns = v) },
+                Visibility.Advanced,
+            )
+            property(
+                "rows",
+                SHEET_CELLS,
+                AuthoringInfo("Rows", "How many pictures the image holds down, when it is a sheet of frames."),
+                1L,
+                { it.rows },
+                { s, v -> s.copy(rows = v) },
+                Visibility.Advanced,
+            )
+            property(
+                "frame",
+                SHEET_INDEX,
+                AuthoringInfo("Frame", "The column of the sheet that is shown."),
+                0L,
+                { it.frame },
+                { s, v -> s.copy(frame = v) },
+            )
+            property(
+                "row",
+                SHEET_INDEX,
+                AuthoringInfo("Row", "The row of the sheet that is shown."),
+                0L,
+                { it.row },
+                { s, v -> s.copy(row = v) },
+            )
+            property(
+                "flipX",
+                ValueKind.YesNo,
+                AuthoringInfo("Mirror", "Faces the other way."),
+                false,
+                { it.flipX },
+                { s, v -> s.copy(flipX = v) },
+            )
+            property(
+                "repeat",
+                ValueKind.YesNo,
+                AuthoringInfo(
+                    "Repeat as tiles",
+                    "Draws the picture again and again at its own size, 16 pixels to a unit, to fill the size.",
+                ),
+                false,
+                { it.repeat },
+                { s, v -> s.copy(repeat = v) },
+            )
         }
 
     /** Descriptor of [text]. */
@@ -267,6 +332,8 @@ public class Graphics2D(
     private companion object {
         val SIZE = ValueKind.Decimal(0.0, 1e6)
         val LAYER = ValueKind.WholeNumber(-1_000, 1_000)
+        val SHEET_CELLS = ValueKind.WholeNumber(1, 64)
+        val SHEET_INDEX = ValueKind.WholeNumber(0, 1_000)
     }
 }
 
@@ -332,8 +399,17 @@ private object SpriteCodec : StateCodec<Sprite2D> {
                 "tint" to StateValue.Integer(value.tint),
                 "layer" to StateValue.Integer(value.layer),
                 "visible" to StateValue.Flag(value.visible),
-                // Written only when on, so checkpoints and hashes of existing sprites are unchanged.
-            ) + if (value.pixelated) mapOf("pixelated" to StateValue.Flag(true)) else emptyMap(),
+            ) +
+                // Written only when they differ from the defaults, so checkpoints and hashes of existing sprites are unchanged.
+                listOfNotNull(
+                    if (value.pixelated) "pixelated" to StateValue.Flag(true) else null,
+                    if (value.columns != 1L) "columns" to StateValue.Integer(value.columns) else null,
+                    if (value.rows != 1L) "rows" to StateValue.Integer(value.rows) else null,
+                    if (value.frame != 0L) "frame" to StateValue.Integer(value.frame) else null,
+                    if (value.row != 0L) "row" to StateValue.Integer(value.row) else null,
+                    if (value.flipX) "flipX" to StateValue.Flag(true) else null,
+                    if (value.repeat) "repeat" to StateValue.Flag(true) else null,
+                ),
         )
 
     override fun restore(
@@ -349,6 +425,12 @@ private object SpriteCodec : StateCodec<Sprite2D> {
             integer(f, "layer"),
             flag(f, "visible"),
             f["pixelated"] != null && flag(f, "pixelated"),
+            if (f["columns"] != null) integer(f, "columns") else 1L,
+            if (f["rows"] != null) integer(f, "rows") else 1L,
+            if (f["frame"] != null) integer(f, "frame") else 0L,
+            if (f["row"] != null) integer(f, "row") else 0L,
+            f["flipX"] != null && flag(f, "flipX"),
+            f["repeat"] != null && flag(f, "repeat"),
         )
     }
 }

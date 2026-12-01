@@ -182,6 +182,25 @@ class OperationParityTest {
                     { tap("image-remove:Logo") },
                     { mapOf("image" to project.images.single().id) },
                 ),
+            "add_kit_piece" to
+                Case(
+                    // The Kit shelf (C20, Task 5) calls the same catalog entry; until it exists, the builder's path is
+                    // EditorState.applyCatalog.
+                    ui = { state ->
+                        runOnIdle {
+                            state.applyCatalog(
+                                "add_kit_piece",
+                                mapOf(
+                                    "scene" to state.sceneId,
+                                    "piece" to "hero-side",
+                                    "x" to 2.0,
+                                    "y" to 0.0,
+                                ),
+                            )
+                        }
+                    },
+                    tool = { mapOf("scene" to sceneId, "piece" to "hero-side", "x" to 2.0, "y" to 0.0) },
+                ),
             "move_into" to
                 Case(
                     { select("Coin") },
@@ -549,6 +568,30 @@ class OperationParityTest {
                 { target("Picture") + mapOf("component" to "graphics:sprite", "property" to "pixelated", "value" to true) },
             ),
         )
+    }
+
+    @Test
+    fun theSpriteSheetPropertiesGiveTheSameResultByHandAndByAgentTool() {
+        fun sheetCase(
+            property: String,
+            value: Any,
+            tapTag: String,
+            advanced: Boolean = false,
+        ) = Case(
+            {
+                showAdvanced = advanced
+                apply(EditOperation.AddObject(sceneId, "Picture", components = listOf(ComponentDoc("graphics:sprite"))))
+                select("Picture")
+            },
+            { tap("$tapTag:${it.id("Picture")}/graphics:sprite/$property") },
+            { target("Picture") + mapOf("component" to "graphics:sprite", "property" to property, "value" to value) },
+        )
+        checkParity("set_property", "Columns", sheetCase("columns", 2L, "inc", advanced = true))
+        checkParity("set_property", "Rows", sheetCase("rows", 2L, "inc", advanced = true))
+        checkParity("set_property", "Frame", sheetCase("frame", 1L, "inc"))
+        checkParity("set_property", "Row", sheetCase("row", 1L, "inc"))
+        checkParity("set_property", "Mirror", sheetCase("flipX", true, "field"))
+        checkParity("set_property", "Repeat as tiles", sheetCase("repeat", true, "field"))
     }
 
     @Test

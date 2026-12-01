@@ -228,6 +228,16 @@ class EditorTest {
     }
 
     @Test
+    fun theCatalogContextCountsIdsRetiredByUndo() {
+        val fixture = Fixture()
+        val editor = fixture.editor
+        fixture.add("First")
+        editor.undo()
+        val predicted = "obj-${editor.catalogContext().project.nextId}"
+        assertEquals(predicted, fixture.add("Second"), "catalog operations can predict the IDs of what they add")
+    }
+
+    @Test
     fun idsAreNeverReusedAfterUndoOrWithAStaleCounter() {
         val fixture = Fixture()
         val editor = fixture.editor

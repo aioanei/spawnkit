@@ -1,6 +1,28 @@
 # SpawnKit progress
 
-## Current checkpoint — Apache-2.0 or MIT libraries only (2026-11-29)
+## Current checkpoint — C20 the pixel kit (2026-11-30)
+
+- **Branch.** `feat/120-pixel-kit`, stacked on `chore/apache-mit-only`
+  ([plan](docs/plans/2026-11-30-c20-c21-pixel-kit-movement.md), issue [#120](https://github.com/aioanei/spawnkit/issues/120),
+  [docs](docs/gameplay.md#pixel-kit-c20)).
+- **Added.** A deterministic PNG writer (`PixelPng`); sprite sheets, Mirror and Repeat as tiles on `Sprite2D` (written
+  only when not default, so old saves and hashes are unchanged); 34 original pixel-art sheets on the "SpawnKit 16"
+  palette ([contact sheet](docs/media/kit-contact-sheet.png)); 35 ready-to-play pieces and the `add_kit_piece`
+  operation (one undo step, image reuse by SHA-256, Score/Lives/Keys labels, a following camera for heroes); the Kit
+  shelf in the Add panel (view filter, category chips, thumbnails); and a line in the AI instructions that prefers kit
+  pieces. Also fixed: place, undo, place reused an ID (`catalogContext()` now uses the saved ID counter).
+- **Evidence.** New tests: `PixelPngTest` 4, `PixelPngDecodeTest` 3, `SpriteSheetTest` 3, `SpriteSheetRulesTest` 1,
+  `RuntimeCanvasRenderTest` +3, `PixelSheetTest` 7, `KitContactSheetTest` 1, `PixelKitTest` 13, `KitUiTest` 6,
+  parity case, `GameArchitectTest` assertion. On the API 36 emulator `tools/android-kit-smoke.py` adds grass, the
+  hero and a coin from the shelf with real taps, plays, jumps, then holds Right so the
+  hero walks to the coin and Score reads "Score: 1" ([shelf](docs/media/android-kit-added.png),
+  [play](docs/media/android-kit-play.png), [jump](docs/media/android-kit-jump.png),
+  [score](docs/media/android-kit-score.png)).
+- **Limits.** The shelf places a piece at the middle of the view, stepping right past tagged objects already there (solid tiles, floors and backgrounds stay at the middle; move a piece afterwards); the Android check ran on one
+  emulator (API 36, phone).
+- **Next.** C21 movement, physics and views.
+
+## Previous checkpoint — Apache-2.0 or MIT libraries only (2026-11-29)
 
 - **Branch.** `chore/apache-mit-only`, stacked on `feat/76-deployment` (PR #112).
 - **Owner decision.** Shipped libraries, fonts and media must be Apache-2.0 or MIT (for the contest). Replaced:

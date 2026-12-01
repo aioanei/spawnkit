@@ -118,6 +118,18 @@ public sealed interface DrawItem {
         public val tint: Long,
         /** Whether to draw without smoothing (pixel art). */
         public val pixelated: Boolean = false,
+        /** Cells across the image. */
+        public val columns: Long = 1,
+        /** Cells down the image. */
+        public val rows: Long = 1,
+        /** Column shown, already wrapped into `0 until columns`. */
+        public val frame: Long = 0,
+        /** Row shown, already wrapped into `0 until rows`. */
+        public val row: Long = 0,
+        /** Whether the picture is mirrored left to right. */
+        public val flipX: Boolean = false,
+        /** Whether the cell is tiled at its own size, 16 pixels to a world unit, across the size. */
+        public val repeat: Boolean = false,
     ) : DrawItem
 
     /** A line of text; [width] is estimated from its length (see [Text2D.ESTIMATED_ADVANCE]) and [height] is its size. */
@@ -238,7 +250,26 @@ public fun Graphics2D.renderList(world: World): RenderList {
             items += DrawItem.Shape(entity, placed, it.layer, it.width, it.height, it.form, it.color)
         }
         world.get(entity, sprite)?.takeIf { it.visible }?.let {
-            items += DrawItem.Sprite(entity, placed, it.layer, it.width, it.height, it.asset, it.tint, it.pixelated)
+            // Values set natively bypass descriptor ranges, so a sheet is always at least one cell.
+            val columns = it.columns.coerceAtLeast(1)
+            val rows = it.rows.coerceAtLeast(1)
+            items +=
+                DrawItem.Sprite(
+                    entity,
+                    placed,
+                    it.layer,
+                    it.width,
+                    it.height,
+                    it.asset,
+                    it.tint,
+                    it.pixelated,
+                    columns,
+                    rows,
+                    it.frame.mod(columns),
+                    it.row.mod(rows),
+                    it.flipX,
+                    it.repeat,
+                )
         }
         world.get(entity, text)?.takeIf { it.visible && it.text.isNotEmpty() }?.let {
             val width = it.size * Text2D.ESTIMATED_ADVANCE * it.text.length

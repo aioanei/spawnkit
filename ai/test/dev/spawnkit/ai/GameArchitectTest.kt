@@ -177,5 +177,12 @@ class GameArchitectTest {
         assertTrue(AgentSession.DEFAULT_MAX_STEPS >= 60)
         assertTrue(KoogModel.DEFAULT_MAX_OUTPUT_TOKENS >= 8192, "replies have room for a batch of building steps")
         assertTrue("15 tool calls" in system)
+        assertTrue("add_kit_piece" in system, "instructions prefer the pixel kit")
+        assertTrue(
+            "For characters, items, tiles and backgrounds, prefer add_kit_piece: kit pieces are pixel art that come " +
+                "ready to play (the Hero walks and jumps, a Coin adds to Score). " +
+                "Use plain shapes only for what the kit lacks." in system,
+            "the kit sentence reaches the model verbatim",
+        )
     }
 }

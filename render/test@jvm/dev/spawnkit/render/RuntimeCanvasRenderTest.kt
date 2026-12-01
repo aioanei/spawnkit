@@ -102,6 +102,71 @@ class RuntimeCanvasRenderTest {
         assertTrue(spriteColorLeftOfCentre(pixelated = false) != 0xFFFF0000.toInt(), "smoothed images blend near the edge")
     }
 
+    /** Renders [sprite] (by default a 2 × 1 red/blue image) at the centre of a 640 × 360 view, 40 pixels per unit. */
+    private fun renderSprite(
+        sprite: Sprite2D,
+        image: androidx.compose.ui.graphics.ImageBitmap = redBlue(),
+    ): Bitmap {
+        val builder = RuntimeBuilder()
+        val graphics = Graphics2D(builder)
+        val world = builder.build().createWorld()
+        val picture = world.spawn()
+        world.set(picture, graphics.transform, Transform2D())
+        world.set(picture, graphics.sprite, sprite)
+        val frame = graphics.renderList(world)
+        val scene =
+            ImageComposeScene(width = 640, height = 360, density = Density(1f)) {
+                RuntimeCanvas(frame, Modifier.fillMaxSize(), pixelsPerUnit = 40f, images = mapOf("img-1" to image))
+            }
+        val bitmap = Bitmap.makeFromImage(scene.render())
+        scene.close()
+        return bitmap
+    }
+
+    private val red = 0xFFFF0000.toInt()
+    private val blue = 0xFF0000FF.toInt()
+
+    @Test
+    fun drawsOnlyTheChosenCell() {
+        val bitmap = renderSprite(Sprite2D("img-1", width = 4.0, height = 2.0, pixelated = true, columns = 2, frame = 1))
+        assertEquals(blue, bitmap.getColor(250, 180), "the whole sprite shows the right-hand cell")
+        assertEquals(blue, bitmap.getColor(390, 180))
+    }
+
+    @Test
+    fun mirroringFlipsTheCell() {
+        val bitmap = renderSprite(Sprite2D("img-1", width = 4.0, height = 2.0, pixelated = true, flipX = true))
+        assertEquals(blue, bitmap.getColor(300, 180), "the left half is now blue")
+        assertEquals(red, bitmap.getColor(340, 180), "the right half is now red")
+    }
+
+    /** A 32 × 16 PNG, one hills-sized cell: red on its left half, blue on its right half. */
+    private fun wideCell(): androidx.compose.ui.graphics.ImageBitmap {
+        val image = java.awt.image.BufferedImage(32, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        for (x in 0 until 32) for (y in 0 until 16) image.setRGB(x, y, if (x < 16) red else blue)
+        val bytes =
+            java.io
+                .ByteArrayOutputStream()
+                .also { javax.imageio.ImageIO.write(image, "png", it) }
+                .toByteArray()
+        return bytes.decodeToImageBitmap()
+    }
+
+    @Test
+    fun repeatTilesAtTheCellsPixelSize() {
+        // A 32 × 16 cell is 2 × 1 units: a 4 × 1 sprite (pixels 240..400 across) shows two unstretched cells.
+        val bitmap = renderSprite(Sprite2D("img-1", width = 4.0, height = 1.0, pixelated = true, repeat = true), wideCell())
+        for (tile in 0 until 2) {
+            assertEquals(red, bitmap.getColor(240 + tile * 80 + 20, 180), "tile $tile left half")
+            assertEquals(blue, bitmap.getColor(240 + tile * 80 + 60, 180), "tile $tile right half")
+        }
+        // A 3 × 1 sprite (pixels 260..380) cuts its second cell short: only that cell's red half shows.
+        val cut = renderSprite(Sprite2D("img-1", width = 3.0, height = 1.0, pixelated = true, repeat = true), wideCell())
+        assertEquals(blue, cut.getColor(330, 180), "the first cell is whole")
+        assertEquals(red, cut.getColor(370, 180), "the last cell shows only its left part")
+        assertTrue(cut.getColor(390, 180) != blue, "nothing is drawn past the sprite")
+    }
+
     @Test
     fun textRendersCentredOnItsObjectInLayerOrder() {
         val builder = RuntimeBuilder()

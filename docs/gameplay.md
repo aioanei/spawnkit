@@ -292,6 +292,48 @@ On the Android API 36 emulator, `tools/android-physics-smoke.py` builds the same
 player stands on the platform and jumps. Screenshots: [rules](media/android-physics-rules.png),
 [playing](media/android-physics-play.png), [jumping](media/android-physics-jump.png).
 
+## Pixel kit (C20)
+
+Tracked by [issue #120](https://github.com/aioanei/spawnkit/issues/120). A creator can add a character, an item, a
+tile or a background that is pixel art and already plays, without drawing or wiring anything.
+
+- **Art.** 34 original pixel-art sheets on one 16-colour palette, "SpawnKit 16" (`KitPalette`), drawn as text rows
+  (`SheetRows`, `PixelSheet`, `KitArt`) in `core/gameplay/src/dev/spawnkit/gameplay/kit/`. `.` is transparent. 16 px
+  is 1 world unit and kit sprites are always `pixelated`. All art is original to SpawnKit (Apache-2.0,
+  [THIRD_PARTY](THIRD_PARTY.md)). Contact sheet: ![the kit](media/kit-contact-sheet.png)
+- **Pieces.** `PixelKit` lists 35 ready-to-play pieces in categories (Tiles, Characters, Items, and more), each for
+  the Side view or the Top-down view. A piece is a bundle of components and rules; the hero walks and jumps, a Coin
+  adds to Score, and so on.
+- **Operation `add_kit_piece`** (scene, piece, x, y): one undo step. It reuses an image already in the game (matched
+  by SHA-256) rather than adding a copy. It adds the Score, Lives and Keys labels a piece needs (stacked at x -2.5 and y -4.0,
+  -3.3 and -2.6, text size 0.6, inside the first camera when there is one), and a following camera for a hero when the scene has
+  none. If the object ID counter is stale it refuses plainly instead of reusing an ID.
+- **Fixed on the way.** `Editor.catalogContext()` and `StagedChanges.catalogContext()` now take the ID counter from
+  `saveSnapshot()`, so place, undo, place no longer reuses an ID (regression tests in `EditorTest` and
+  `StagedChangesTest`).
+- **Kit shelf.** In the Add panel (`app/shared/.../editor/KitShelf.kt`): a view filter (All, Side, Top-down), one
+  scrolling row of category chips, and a 4-column grid of thumbnails. Tapping one calls `EditorState.addKitPiece`. It starts at the view centre and steps right (piece width + 0.5) until its box touches no tagged piece (ground and scenery are ignored; spikes and water are tagged `hazard` and the flag `goal`, so they count); a piece dropped on solid ground is raised to rest on top of it and steps again, at most 10 steps in all, so an enemy never lands on the hero. Solid tiles (grass ground, dirt, brick, plank, wall, fence, pond), floors and backgrounds never step: they stay at the centre, so ground laid after a hero lies under it and physics lifts the hero onto it. Agents pass their own x and y.
+  On desktop the side column splits the palette and the scene list 50/50.
+
+### Evidence (C20)
+
+| Test | Count | Covers |
+|---|---|---|
+| `PixelPngTest` (`core/editing`) | 4 | the PNG is accepted by `ProjectImages.check`, the same pixels give the same bytes, the CRC-32 check value is right, a wrong pixel count is rejected |
+| `PixelPngDecodeTest` | 3 | the PNG decodes back to the same pixels: indexed with transparent, opaque and half-transparent pixels, more than 256 colours, and an image larger than one stored deflate block |
+| `SpriteSheetTest` (`core/graphics`) | 3 | a sprite without sheet fields keeps its old state hash, the sheet fields round-trip through the codec, and a frame or row outside the sheet wraps |
+| `SpriteSheetRulesTest` (`core/gameplay`) | 1 | a rule can write `sprite_frame` |
+| `RuntimeCanvasRenderTest` (`render`) | 6 (3 new) | only the chosen cell is drawn, mirroring flips the cell, and Repeat tiles at the cell's pixel size with the last tile clipped |
+| `PixelSheetTest` | 7 | every sheet is a well-formed grid, sheet IDs are unique, every sheet is a small valid PNG, character sheets follow the row conventions, recolouring changes only the swapped colours, animated frames are distinct, and pixels are laid out row-major with transparent dots |
+| `KitContactSheetTest` | 1 | writes the contact sheet (`build/kit/contact-sheet.png`, copied to `docs/media`) |
+| `PixelKitTest` | 13 | every piece has a unique ID, applies as one undo step and plays without rule problems; a second coin reuses the image; a coin brings a Score label, labels stack and sit inside the camera; one undo removes everything; the side hero lands, walks and jumps; the top-down hero walks four ways and stops at walls; a coin adds to Score; water is tagged `hazard` and the flag `goal`; spikes restart the scene; an unknown piece and a stale ID counter are refused plainly |
+| `KitUiTest` (`app/shared`) | 6 | on a phone (412x915) and a desktop (1440x900): build a level from the shelf (ground, hero, coin, camera, Score label), play it and check the hero rests on the ground; the view filter hides top-down pieces; water placed after the hero steps clear of it; a hero placed after water and the flag lands on neither; ground placed after the hero goes at the centre and the hero stands on it after a second of Play |
+| `OperationParityTest` | `add_kit_piece` case, sprite sheet case | `add_kit_piece` and all six sheet properties (Columns, Rows, Frame, Row, Mirror, Repeat as tiles) give the same result by hand and by the agent tool |
+
+Android: [`tools/android-kit-smoke.py`](../tools/android-kit-smoke.py) adds grass, the Side-view hero and a coin from
+the shelf with real taps, plays, jumps and walks right to the coin ([play](media/android-kit-play.png),
+[score](media/android-kit-score.png)).
+
 ## Catalog and rule operations (C7a)
 
 [`RuleBlockCatalog`](operation-catalog.md#rule-block-catalog-coregameplay-ruleblockcatalog) describes every block:

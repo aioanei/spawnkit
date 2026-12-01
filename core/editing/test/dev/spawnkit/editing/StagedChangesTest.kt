@@ -71,6 +71,16 @@ class StagedChangesTest {
     }
 
     @Test
+    fun theStagedCatalogContextCountsIdsRetiredByUndo() {
+        val fixture = Fixture()
+        val staged = StagedChanges(fixture.editor)
+        fixture.add(staged::apply, "First")
+        staged.undoLast()
+        val predicted = "obj-${staged.catalogContext().project.nextId}"
+        assertEquals(predicted, fixture.add(staged::apply, "Second"), "catalog operations can predict the IDs of what they add")
+    }
+
+    @Test
     fun stagedIdsMatchTheWorkspaceEvenAfterUndoRetiredIds() {
         val fixture = Fixture()
         val editor = fixture.editor
