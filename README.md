@@ -72,8 +72,8 @@ Compose Multiplatform shares the editor and player UI. The runtime, rule interpr
 gameplay run from common Kotlin sources. Koog connects the builder’s inspection and editing tools to an agent, and
 Ktor runs the Arcade, accounts and hosted AI service. [Architecture](docs/ARCHITECTURE.md).
 
-The checkout has **29,289 nonblank lines of common Kotlin** out of 30,504 across client and engine production sources
-(**96.0%**). Including the JVM server, the common share is **86.6%** of 33,817 lines.
+The checkout has **29,521 nonblank lines of common Kotlin** out of 30,736 across client and engine production sources
+(**96.0%**). Including the JVM server, the common share is **86.7%** of 34,049 lines.
 `python tools/shared-kotlin.py` recounts the tracked sources. It excludes tests, generated output, tooling and
 benchmarks, and counts source sets shared by only a subset of targets in the platform-specific total.
 

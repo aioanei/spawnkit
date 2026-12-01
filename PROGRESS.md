@@ -12,10 +12,10 @@
   executable desktop JAR and the Wasm creator. The local Ktor Arcade answered `/health`. Chrome opened guest
   Studio, reached Win in Forest Quest by keyboard and removed a moving target by click in Tap Targets.
   Both standalone ZIPs used the shipped web player and opened in Chrome.
-- **Linux and Android evidence.** The [C21 Linux build job](https://github.com/aioanei/spawnkit/actions/runs/46523594834/job/142218603329)
+- **Linux and Android evidence.** The [C21 Linux build job](https://github.com/aioanei/spawnkit/actions/runs/46572553284/job/142387104313)
   passed from a CI checkout. The C21 API 36 rehearsal used touch controls in both Forest Quest camera views.
 - **Shared code.** `python tools/shared-kotlin.py` counts 96.0% common Kotlin by nonblank production source
-  lines without the JVM server and 86.6% with it. Tests and generated output are outside the count.
+  lines without the JVM server and 86.7% with it. Tests and generated output are outside the count.
 - **Release steps.** The owner reviews the essay and any recording, merges the release stack, tags
   `v0.1.0-contest` and submits the entry. [Official contest rules](https://kotlinconf.com/contest-rules/).
 
