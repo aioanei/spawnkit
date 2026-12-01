@@ -38,8 +38,8 @@ import kotlin.math.sqrt
 
 /** Visual options for drawing a [RenderList]; editors enable the grid and selection outlines, players do not. */
 data class CanvasStyle(
-    /** Clear color behind the scene. */
-    val background: Color = Color(0xFF1B1D23),
+    /** Clear color behind the scene: the grayscale workspace base (C19), in the editor and in players alike. */
+    val background: Color = Grayscale.Base,
     /** Whether to draw a one-unit grid. */
     val showGrid: Boolean = false,
     /** Grid line color. */
@@ -48,6 +48,10 @@ data class CanvasStyle(
     val selectionColor: Color = Color.White,
     /** Selection outline width in pixels; pass a density-scaled value on high-density screens. */
     val selectionWidthPx: Float = 2f,
+    /** A second, contrasting colour drawn on both sides of the outline, so it reads over light and dark art. */
+    val selectionHalo: Color? = null,
+    /** Width of the halo on each side of the outline, in pixels. */
+    val selectionHaloPx: Float = 2f,
 )
 
 /**
@@ -113,6 +117,10 @@ fun DrawScope.drawRenderList(
             }
             if (item.entity in selection) {
                 val pixelScale = sqrt(abs(screen.a * screen.d - screen.b * screen.c)).coerceAtLeast(1e-6)
+                style.selectionHalo?.let { halo ->
+                    val width = (style.selectionWidthPx + 2 * style.selectionHaloPx) / pixelScale
+                    drawRect(halo, topLeft, box, style = Stroke(width = width.toFloat()))
+                }
                 drawRect(style.selectionColor, topLeft, box, style = Stroke(width = (style.selectionWidthPx / pixelScale).toFloat()))
             }
         }

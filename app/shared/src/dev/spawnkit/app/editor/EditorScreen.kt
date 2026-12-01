@@ -239,7 +239,7 @@ private fun ExpandedLayout(
                 TextButton({ scenePanelOpen = true }, Modifier.heightIn(min = 48.dp)) { Text("Scene tools") }
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Viewport(state, Modifier.weight(1f).fillMaxWidth())
+                Stage(compact = false, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) { Viewport(state) }
                 StatusBar(state, session)
             }
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -299,7 +299,9 @@ private fun CompactLayout(
         val panelHeight = (maxHeight * 0.40f).coerceAtMost(if (tab == 0) 360.dp else 280.dp)
         Column(Modifier.fillMaxSize()) {
             Toolbar(state, compact = true, session, onAccount, onRelease)
-            Viewport(state, Modifier.weight(1f).fillMaxWidth(), touchControls = true)
+            Stage(compact = true, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) {
+                Viewport(state, touchControls = true)
+            }
             StatusBar(state, session)
             if (state.play == null) {
                 Panel(Modifier.fillMaxWidth()) {

@@ -1,5 +1,6 @@
 package dev.spawnkit.app.editor
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -222,19 +223,28 @@ private fun ViewportContent(
             pixelsPerUnit = pixelsPerUnit.toFloat(),
             images = images,
             selection = setOfNotNull(selected),
-            style = CanvasStyle(showGrid = true, selectionWidthPx = selectionPx),
+            // A two-tone ring: ink on a base-coloured halo reads over light and dark art alike (C19).
+            style =
+                CanvasStyle(
+                    showGrid = true,
+                    selectionColor = MaterialTheme.colorScheme.onBackground,
+                    selectionWidthPx = selectionPx,
+                    selectionHalo = MaterialTheme.colorScheme.background,
+                    selectionHaloPx = selectionPx * 0.8f,
+                ),
         )
         if (preview != null) {
             Surface(
                 Modifier.align(Alignment.TopCenter).padding(8.dp).testTag("assistant-preview"),
-                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.9f),
+                color = MaterialTheme.colorScheme.surface,
                 shape = MaterialTheme.shapes.small,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Text(
                     "Preview of the assistant's changes · applied when it finishes",
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSecondary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
