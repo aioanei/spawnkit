@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +33,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.spawnkit.app.account.AccountIntent
 import dev.spawnkit.app.editor.StudioIcon
 import dev.spawnkit.app.editor.ToolIcon
+import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.editing.EditOperation
 import dev.spawnkit.editing.OperationResult
 import dev.spawnkit.editing.RecoveryResult

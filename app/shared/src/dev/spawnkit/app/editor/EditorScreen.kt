@@ -24,18 +24,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +60,7 @@ import dev.spawnkit.ai.AccountClient
 import dev.spawnkit.ai.AccountService
 import dev.spawnkit.ai.AgentModel
 import dev.spawnkit.ai.KoogModel
+import dev.spawnkit.app.StudioTheme
 import dev.spawnkit.app.account.AccountIntent
 import dev.spawnkit.app.account.AccountScreen
 import dev.spawnkit.app.account.AccountState
@@ -83,6 +81,9 @@ import dev.spawnkit.app.persistence.ProjectSession
 import dev.spawnkit.app.release.ReleaseManager
 import dev.spawnkit.app.release.ReleasePlatform
 import dev.spawnkit.app.release.rememberReleasePlatform
+import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.OutlinedButton
+import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.editing.ImageAsset
 import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.presets.GamePresets
@@ -152,50 +153,52 @@ fun EditorScreen(
             assistant.ask()
         }
     }
-    CompositionLocalProvider(LocalAccounts provides accounts, LocalCloudProjects provides cloud) {
-        BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-            if (maxWidth < CompactWidth) {
-                CompactLayout(
-                    state,
-                    projectSession,
-                    assistant,
-                    assistantFocus,
-                    openAccount,
-                    openRelease,
-                    signInForAi,
-                    assets = launch == "assets",
-                    startWithTools = initialTemplate == null,
-                )
-            } else {
-                ExpandedLayout(state, projectSession, assistant, assistantFocus, openAccount, openRelease, signInForAi)
+    StudioTheme {
+        CompositionLocalProvider(LocalAccounts provides accounts, LocalCloudProjects provides cloud) {
+            BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                if (maxWidth < CompactWidth) {
+                    CompactLayout(
+                        state,
+                        projectSession,
+                        assistant,
+                        assistantFocus,
+                        openAccount,
+                        openRelease,
+                        signInForAi,
+                        assets = launch == "assets",
+                        startWithTools = initialTemplate == null,
+                    )
+                } else {
+                    ExpandedLayout(state, projectSession, assistant, assistantFocus, openAccount, openRelease, signInForAi)
+                }
             }
         }
-    }
-    if (projectSession != null) {
-        ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = { openAccount(AccountIntent.Generate) }))
-    }
-    cloud?.let { AccountProjectsDialog(it) }
-    if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
-    accountIntent?.let { intent ->
-        val next: (() -> Unit)? =
-            when (intent) {
-                AccountIntent.SaveProject -> cloud?.let { { it.save() } }
-                AccountIntent.OpenProject -> cloud?.let { { it.choose() } }
-                AccountIntent.Release -> ({ releasing = true })
-                else -> null
-            }
-        AccountScreen(
-            accounts,
-            if (secrets.persistent) secrets.where else "memory until you close Studio",
-            intent,
-            onContinue =
-                next?.let { action ->
-                    {
-                        accountIntent = null
-                        action()
-                    }
-                },
-        ) { accountIntent = null }
+        if (projectSession != null) {
+            ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = { openAccount(AccountIntent.Generate) }))
+        }
+        cloud?.let { AccountProjectsDialog(it) }
+        if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
+        accountIntent?.let { intent ->
+            val next: (() -> Unit)? =
+                when (intent) {
+                    AccountIntent.SaveProject -> cloud?.let { { it.save() } }
+                    AccountIntent.OpenProject -> cloud?.let { { it.choose() } }
+                    AccountIntent.Release -> ({ releasing = true })
+                    else -> null
+                }
+            AccountScreen(
+                accounts,
+                if (secrets.persistent) secrets.where else "memory until you close Studio",
+                intent,
+                onContinue =
+                    next?.let { action ->
+                        {
+                            accountIntent = null
+                            action()
+                        }
+                    },
+            ) { accountIntent = null }
+        }
     }
 }
 
@@ -364,7 +367,7 @@ private fun Toolbar(
     onAccount: (AccountIntent) -> Unit,
     onRelease: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -765,7 +768,7 @@ private fun Panel(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    Surface(modifier, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) { content() }
+    Surface(modifier, color = MaterialTheme.colorScheme.surface) { content() }
 }
 
 /** Status while playing: a rule problem naming its object, or how to stop. Re-read on every presented frame. */

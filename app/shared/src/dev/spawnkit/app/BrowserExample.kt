@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.editor.EditorState
 import dev.spawnkit.app.editor.Viewport
+import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.presets.GamePresets
 
 /** Plays a fresh copy of a built-in template without opening or changing the browser's saved draft. */
@@ -41,7 +41,7 @@ fun BrowserExample(
                 }.getOrNull()
             }
         }
-    MaterialTheme(colorScheme = SpawnKitColors) {
+    StudioTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             if (preset == null || state == null) {
                 Text("This example couldn't be opened. Return to Templates to choose another game.", Modifier.padding(24.dp))

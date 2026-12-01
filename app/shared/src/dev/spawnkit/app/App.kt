@@ -1,6 +1,5 @@
 package dev.spawnkit.app
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +60,7 @@ private fun CreatorApp(
         selection = destination
         showWelcome = false
     }
-    MaterialTheme(colorScheme = SpawnKitColors) {
+    StudioTheme {
         if (showWelcome) {
             CreatorWelcome(onChoose = ::enter, openFile = files.picker != null, showBrand = !browser)
         } else {
