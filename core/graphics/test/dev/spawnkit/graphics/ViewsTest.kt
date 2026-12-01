@@ -31,6 +31,7 @@ class ViewsTest {
 
     @Test
     fun oldTransformsAndCamerasCaptureAsBefore() {
+        // Recorded on pre-C21 code: a default Transform2D and Camera2D must keep this hash. Never re-record it.
         camera(10.0, "flat")
         assertEquals(-5201722810160606632L, world.stateHash())
     }
@@ -99,6 +100,35 @@ class ViewsTest {
             assertEquals(x, actualX, 1e-9)
             assertEquals(y, actualY, 1e-9)
         }
+    }
+
+    @Test
+    fun theCamerasLabelsKeepTheirPlaceAndSizeInIsometricView() {
+        val camera = camera(10.0, "isometric")
+        world.set(camera, graphics.transform, Transform2D(x = 10.0, y = 4.0))
+        val score = world.spawn()
+        world.set(score, graphics.transform, Transform2D(x = -2.5, y = -4.0))
+        world.set(score, graphics.text, Text2D("Score: 0", size = 0.6))
+        world.setParent(score, camera)
+        val tree = box(x = 12.0, y = 6.0)
+        val frame = graphics.renderList(world)
+        val view = ViewTransform(checkNotNull(frame.camera), 400.0, 300.0, 10.0)
+        val screen = view.worldToScreen * frame.items.single { it.entity == score }.transform
+
+        assertEquals(175.0, screen.tx, 1e-9, "the label keeps its offset across from the camera")
+        assertEquals(110.0, screen.ty, 1e-9, "the label keeps its offset down from the camera")
+        assertEquals(Affine2D(10.0, 0.0, 0.0, 10.0, screen.tx, screen.ty), screen, "drawn upright at its own size")
+
+        val (x, y) = view.toWorld(176.0, 111.0)
+        assertEquals(score, frame.hitTest(x, y), "tapped where it is drawn")
+        val (worldX, worldY) = frame.toWorld(view, 176.0, 111.0)
+        assertEquals(7.6, worldX, 1e-9, "a tap on the label lands on the label in the world")
+        assertEquals(0.1, worldY, 1e-9)
+        val (treeX, treeY) = view.worldToScreen.apply(12.0, 6.0)
+        val (groundX, groundY) = frame.toWorld(view, treeX, treeY)
+        assertEquals(tree, frame.hitTest(groundX, groundY), "the ground is still tapped through the projection")
+        assertEquals(12.0, groundX, 1e-9)
+        assertEquals(6.0, groundY, 1e-9)
     }
 
     @Test

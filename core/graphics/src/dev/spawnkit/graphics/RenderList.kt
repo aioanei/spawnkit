@@ -217,6 +217,9 @@ public data class ViewTransform(
 /**
  * Everything visible in a world, in draw order: ascending layer, then scene order (parents before children, siblings
  * in order, roots by slot). Build one per frame with [Graphics2D.renderList].
+ *
+ * Objects inside the active camera (its descendants, such as score labels) are its heads-up display: in isometric
+ * view they keep their offset from the camera and are drawn upright at their own size, not projected.
  */
 public class RenderList internal constructor(
     private val sceneItems: List<DrawItem>,
@@ -224,13 +227,36 @@ public class RenderList internal constructor(
     public val camera: CameraView?,
     private val worldTransforms: Map<EntityHandle, Affine2D>,
     private val depths: Map<EntityHandle, Double>,
+    private val hud: Set<EntityHandle> = emptySet(),
+    /** The scene's active camera, which the heads-up display stays with whatever camera views the frame. */
+    private val sceneCamera: CameraView? = camera,
 ) {
-    /** Items in draw order, with transforms ready for this camera's [ViewTransform]. */
-    public val items: List<DrawItem> = present(sceneItems, camera ?: CameraView(), depths)
+    /** Items in draw order, with transforms ready for this camera's [ViewTransform]. Worked out on first use. */
+    public val items: List<DrawItem> by lazy { present(sceneItems, camera ?: CameraView(), depths, hud, sceneCamera) }
 
     /** Prepares the same scene for a different camera, such as the editor's viewport. */
     public fun forCamera(view: CameraView): RenderList =
-        if (view == (camera ?: CameraView())) this else RenderList(sceneItems, view, worldTransforms, depths)
+        if (view == (camera ?: CameraView())) this else RenderList(sceneItems, view, worldTransforms, depths, hud, sceneCamera)
+
+    /**
+     * The world point a pointer at screen pixel ([x], [y]) of [view] touches, for gameplay taps. It is [ViewTransform.toWorld],
+     * except on a heads-up display item drawn upright in isometric view, where it is the point of that item as it lies in
+     * the world, so buttons and labels held by the camera are tapped where they are drawn.
+     */
+    public fun toWorld(
+        view: ViewTransform,
+        x: Double,
+        y: Double,
+    ): Pair<Double, Double> {
+        val point = view.toWorld(x, y)
+        val anchor = sceneCamera
+        if (view.camera.mode != ViewMode.Isometric || hud.isEmpty() || anchor == null) return point
+        val hit = forCamera(view.camera).hitTest(point.first, point.second)
+        if (hit == null || hit !in hud) return point
+        val (shownX, shownY) = ISOMETRIC.apply(point.first, point.second)
+        val (anchorX, anchorY) = ISOMETRIC.apply(anchor.centerX, anchor.centerY)
+        return (shownX - anchorX + anchor.centerX) to (shownY - anchorY + anchor.centerY)
+    }
 
     /** World transform of [entity] as resolved for this frame (identity when it has no placement). */
     public fun worldTransform(entity: EntityHandle): Affine2D = worldTransforms[entity] ?: Affine2D.IDENTITY
@@ -262,7 +288,18 @@ private fun present(
     items: List<DrawItem>,
     camera: CameraView,
     depths: Map<EntityHandle, Double>,
+    hud: Set<EntityHandle>,
+    sceneCamera: CameraView?,
 ): List<DrawItem> {
+    val isometric = camera.mode == ViewMode.Isometric
+    // In isometric view, the heads-up display is shifted so the projection puts it at its flat offset from the camera.
+    val hudShift =
+        if (isometric && sceneCamera != null) {
+            val (x, y) = ISOMETRIC.apply(sceneCamera.centerX, sceneCamera.centerY)
+            (x - sceneCamera.centerX) to (y - sceneCamera.centerY)
+        } else {
+            null
+        }
     val ordered =
         when (camera.mode) {
             ViewMode.Flat -> items.sortedBy { it.layer }
@@ -273,9 +310,11 @@ private fun present(
         val parallax = 1.0 - (depths[item.entity] ?: 1.0)
         val at = item.transform
         val drawn = if (parallax == 0.0) at else at.copy(tx = at.tx + camera.centerX * parallax, ty = at.ty + camera.centerY * parallax)
-        val upright = camera.mode == ViewMode.Isometric && (item is DrawItem.Text || (item is DrawItem.Sprite && !item.repeat))
+        val upright = isometric && (item is DrawItem.Text || (item is DrawItem.Sprite && !item.repeat))
         val transform =
-            if (upright) {
+            if (hudShift != null && item.entity in hud) {
+                INVERSE_ISOMETRIC * drawn.copy(tx = drawn.tx + hudShift.first, ty = drawn.ty + hudShift.second)
+            } else if (upright) {
                 val (footX, footY) = drawn.apply(0.0, item.height / 2)
                 val (projectedX, projectedY) = ISOMETRIC.apply(footX, footY)
                 INVERSE_ISOMETRIC * drawn.copy(tx = drawn.tx + projectedX - footX, ty = drawn.ty + projectedY - footY)
@@ -321,6 +360,7 @@ public fun Graphics2D.renderList(world: World): RenderList {
 
     val items = ArrayList<DrawItem>()
     var activeCamera: CameraView? = null
+    var cameraEntity: EntityHandle? = null
     for (entity in order) {
         val placed = transforms.getValue(entity)
         world.get(entity, shape)?.takeIf { it.visible }?.let {
@@ -362,10 +402,19 @@ public fun Graphics2D.renderList(world: World): RenderList {
                         else -> ViewMode.Flat
                     }
                 activeCamera = CameraView(placed.tx, placed.ty, it.zoom.coerceIn(MIN_ZOOM, MAX_ZOOM), mode)
+                cameraEntity = entity
             }
         }
     }
-    return RenderList(items, activeCamera, transforms, depths)
+    val hud =
+        cameraEntity?.takeIf { world.children(it).isNotEmpty() }?.let { held ->
+            order.filterTo(HashSet()) { entity ->
+                var parent = world.parent(entity)
+                while (parent != null && parent != held) parent = world.parent(parent)
+                parent == held
+            }
+        } ?: emptySet()
+    return RenderList(items, activeCamera, transforms, depths, hud)
 }
 
 private const val MIN_ZOOM = 0.01
