@@ -54,8 +54,9 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   dependencies stay Apache-2.0 or MIT ([ADR-0010](docs/adr/0010-accounts-on-ktor.md#update-2026-11-29-email-only)).
 - **Now:** C8 release steps, which are the owner's: review the essay and any recording, tag `v0.1.0-contest` and
   submit ([contest delivery track](docs/plans/2026-11-20-engine-foundation-revision.md#contest-delivery-track)).
-  C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) is the owner's, with their own design
-  tools. Track K: K3 iOS app (PR #126) and K5 Android release workspace (PR #127) are in review; K4, retiring Gradle,
+  Done: C19 grayscale ([#98](https://github.com/aioanei/spawnkit/issues/98), PR #129): the owner's grayscale
+  direction in the builder, player chrome and Arcade ([design](docs/design/2026-12-01-c19-grayscale.md)). Then
+  sign-in that stays signed in (PR #130, [design](docs/design/2026-12-01-sign-in.md)). Track K: K3 iOS app (PR #126) and K5 Android release workspace (PR #127) are in review; K4, retiring Gradle,
   waits until after the contest. Check the latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.
@@ -93,6 +94,7 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
 |---|---|---|
 | `project.yaml`, `toolchain/` | Kotlin Toolchain | module list and module templates (`kotlin`, `android`, `core-library`, `compose`, `compose-library`, `lint`) |
 | `plugins/embedded-templates`, `plugins/ktlint` | Toolchain local plugins | generated `EmbeddedTemplates`; `ktlint` check and `ktlintFormat` command |
+| `plugins/spawnkit-release`, `tools/android-release` | Android release workspace (K5) | `android-release` check: validates the game and writes the launcher name and icon; `workspace.py` assembles a standalone player workspace from one commit ([README](tools/android-release/README.md)) |
 | `build-logic/` | Gradle included build (coexistence) | convention plugins `spawnkit.kmp.core`, `spawnkit.kmp.client`, `spawnkit.kmp.compose`, `spawnkit.quality`; read the Toolchain layout |
 | `core/model` | KMP, all targets | existing v1 document schema, IDs, serialization and migrations; legacy import boundary in the target design |
 | `core/templates` | KMP, all targets | existing embedded template fixtures; preserve during migration |
@@ -162,6 +164,9 @@ unavailable on most machines. Use the aggregates above.
 
 ## Conventions
 
+- Builder UI uses `StudioTheme` tokens and the `dev.spawnkit.app.ui` controls (`Button`, `OutlinedButton`,
+  `TextButton`, `FilterChip`, `StudioTabs`, `listRow`, `WarningText`), never Material's controls, colour literals,
+  tonal elevation or colour emoji; `ThemeGuardTest` enforces it ([C19](docs/design/2026-12-01-c19-grayscale.md)).
 - Root package `dev.spawnkit`; Kotlin official code style enforced by ktlint (`.editorconfig`) through the
   Toolchain `ktlint` plugin and Spotless.
 - Both builds use the Kotlin Toolchain source layout: `src/`, `src@jvm/`, `src@android/`, `src@ios/`,

@@ -68,7 +68,7 @@ internal fun Application.spawnkit(config: ServerConfig) {
             call.respondText(status.toString(), ContentType.Application.Json)
         }
     }
-    authRoutes(accounts)
+    authRoutes(accounts, config.local)
     arcade(
         ArcadeStore(config.arcadeDirectory),
         WebPlayerBundle { ArcadeStore::class.java.getResourceAsStream("/spawnkit/web-player.zip") },

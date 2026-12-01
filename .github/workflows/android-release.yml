@@ -1,0 +1,73 @@
+name: android-release
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/android-release.yml"
+      - "tools/android-release/**"
+      - "plugins/spawnkit-release/**"
+      - "plugins/embedded-templates/**"
+      - "plugins/ktlint/**"
+      - "core/**"
+      - "player/playerKit/**"
+      - "render/**"
+      - "presets/tap-targets/**"
+      - "templates/**"
+      - "toolchain/**"
+      - "gradle/libs.versions.toml"
+      - "kotlin"
+      - "kotlin.bat"
+      - ".editorconfig"
+      - "LICENSE"
+      - "docs/THIRD_PARTY.md"
+  workflow_dispatch:
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      KOTLIN_CLI_NO_WELCOME_BANNER: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'gradle/libs.versions.toml', '**/module.yaml', 'toolchain/*.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      - name: Assemble a standalone player workspace
+        run: python3 tools/android-release/smoke.py prepare "$RUNNER_TEMP/standalone-player"
+
+      - name: Validate the game and build the APK and AAB
+        working-directory: ${{ runner.temp }}/standalone-player
+        run: |
+          ./kotlin check android-release -m player-android
+          ./kotlin check ktlint -m player-android
+          ./kotlin build -m player-android
+          ./kotlin package -m player-android
+
+      - name: Verify the embedded game and Android identity
+        run: python3 tools/android-release/smoke.py verify "$RUNNER_TEMP/standalone-player"
+
+      - name: Reject a damaged game before packaging
+        working-directory: ${{ runner.temp }}/standalone-player
+        run: |
+          printf '{}' > player-android/game/game.spawnkit.json
+          if ./kotlin check android-release -m player-android > "$RUNNER_TEMP/release-validation.log" 2>&1; then
+            echo "The release check accepted a damaged game."
+            exit 1
+          fi
+          if ! grep -F 'Choose a SpawnKit game package' "$RUNNER_TEMP/release-validation.log"; then
+            cat "$RUNNER_TEMP/release-validation.log"
+            exit 1
+          fi

@@ -1,5 +1,6 @@
 package dev.spawnkit.app.persistence
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -12,17 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +38,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.spawnkit.ai.WholeGameReplay
+import dev.spawnkit.app.editor.StudioIcon
+import dev.spawnkit.app.editor.ToolIcon
+import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.OutlinedButton
+import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.editing.buildSceneWorld
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.graphics.CameraView
@@ -92,7 +96,7 @@ fun NewGamePicker(
         Surface(
             Modifier.padding(16.dp).widthIn(max = 760.dp).testTag("new-game-picker"),
             shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             BoxWithConstraints {
                 val columns = if (maxWidth >= 560.dp) 2 else 1
@@ -160,7 +164,11 @@ private fun Describe(
                     { session.describe(BuildRequest(text.trim())) },
                     Modifier.heightIn(min = 48.dp).testTag("new-build"),
                     enabled = text.isNotBlank(),
-                ) { Text("✨ Build it") }
+                ) {
+                    StudioIcon(ToolIcon.Sparkle)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Build it")
+                }
             } else {
                 Text(
                     "Building with AI needs a free SpawnKit account, so everyone's limits work.",
@@ -228,7 +236,7 @@ private fun Labels(
                 "Uses: " + it.joinToString(" · "),
                 Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -253,7 +261,7 @@ private fun Picture(
         }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         if (preview == null) {
-            Text("+", style = MaterialTheme.typography.headlineMedium, color = Color(0x99FFFFFF))
+            Text("+", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val (frame, images) = preview
             // Fit the 9 × 8 unit play area of the presets into the picture.

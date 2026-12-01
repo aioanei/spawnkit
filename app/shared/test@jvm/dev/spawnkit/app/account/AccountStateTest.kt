@@ -12,9 +12,11 @@ import dev.spawnkit.ai.ProjectConflict
 import dev.spawnkit.ai.ServerStatus
 import dev.spawnkit.app.assistant.MemorySecretStore
 import dev.spawnkit.editing.ProjectCodec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -117,6 +119,145 @@ class AccountStateTest {
         }
 
     @Test
+    fun aSavedSignInShowsBeforeTheServerAnswers() =
+        runTest {
+            val first = accounts()
+            first.address = "https://arcade.example.org"
+            first.signIn("ada@example.com", "correct horse")
+            advanceUntilIdle()
+
+            val next = accounts()
+            next.start()
+
+            assertTrue(next.signedIn, "signed in from the saved profile, without waiting for the server")
+            assertEquals("Ada", next.account?.displayName)
+            assertFalse(FakeAccountService.TOKEN in secrets.read(AccountState.PROFILE_NAME).orEmpty())
+        }
+
+    @Test
+    fun anUnreachableServerKeepsTheSavedSignIn() =
+        runTest {
+            val first = accounts()
+            first.address = "https://arcade.example.org"
+            first.signIn("ada@example.com", "correct horse")
+            advanceUntilIdle()
+            server.meFailure = AccountException("Unable to reach the SpawnKit server. Check its address and your connection.", 0)
+
+            val next = accounts()
+            next.start()
+            advanceUntilIdle()
+
+            assertTrue(next.signedIn)
+            assertEquals(FakeAccountService.TOKEN, secrets.read(AccountState.TOKEN_NAME))
+            assertContains(next.notice.orEmpty(), "still signed in")
+        }
+
+    @Test
+    fun signingOutForgetsTheSavedProfile() =
+        runTest {
+            val accounts = accounts()
+            accounts.address = "https://arcade.example.org"
+            accounts.signIn("ada@example.com", "correct horse")
+            advanceUntilIdle()
+            assertNotNull(secrets.read(AccountState.PROFILE_NAME))
+
+            accounts.signOut()
+            advanceUntilIdle()
+
+            assertNull(secrets.read(AccountState.PROFILE_NAME))
+            val next = accounts()
+            next.start()
+            assertFalse(next.signedIn)
+        }
+
+    @Test
+    fun aBuiltInServerNeedsNoAddress() =
+        runTest {
+            val builtIn = AccountState(secrets, this, service = { server }, defaultServer = "https://noslopify.com")
+            assertTrue(builtIn.fixedServer)
+            assertEquals("https://noslopify.com", builtIn.address)
+            assertFalse(accounts().fixedServer)
+        }
+
+    @Test
+    fun signingOutWhileTheStartCheckRunsStaysSignedOut() =
+        runTest {
+            val first = accounts()
+            first.address = "https://arcade.example.org"
+            first.signIn("ada@example.com", "correct horse")
+            advanceUntilIdle()
+            val gate = CompletableDeferred<Unit>()
+            server.meGate = gate
+
+            val next = accounts()
+            next.start()
+            runCurrent()
+            next.signOut()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertFalse(next.signedIn, "the late answer is for a session that is gone")
+            assertNull(secrets.read(AccountState.PROFILE_NAME))
+        }
+
+    @Test
+    fun aLate401DoesNotEndANewerSession() =
+        runTest {
+            secrets.write(AccountState.SERVER_NAME, "https://arcade.example.org")
+            secrets.write(AccountState.TOKEN_NAME, "revoked")
+            server.meFailure = AccountException("Sign in to do this. Your session may have ended.", 401)
+            val gate = CompletableDeferred<Unit>()
+            server.meGate = gate
+            val accounts = accounts()
+            accounts.start()
+            runCurrent()
+
+            accounts.signIn("ada@example.com", "correct horse")
+            runCurrent()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(accounts.signedIn)
+            assertEquals(FakeAccountService.TOKEN, secrets.read(AccountState.TOKEN_NAME))
+        }
+
+    @Test
+    fun aServerErrorIsNotCalledOffline() =
+        runTest {
+            val first = accounts()
+            first.address = "https://arcade.example.org"
+            first.signIn("ada@example.com", "correct horse")
+            advanceUntilIdle()
+            server.meFailure = AccountException("The SpawnKit server could not do that (HTTP 500).", 500)
+
+            val next = accounts()
+            next.start()
+            advanceUntilIdle()
+
+            assertTrue(next.signedIn)
+            assertEquals("The SpawnKit server could not do that (HTTP 500).", next.notice)
+        }
+
+    @Test
+    fun aBuiltInServerReplacesAnAddressSavedBefore() =
+        runTest {
+            secrets.write(AccountState.SERVER_NAME, "http://localhost:8080")
+            secrets.write(AccountState.TOKEN_NAME, "old-server-token")
+            val builtIn =
+                AccountState(secrets, this, service = { address ->
+                    addresses += address
+                    server
+                }, defaultServer = "https://noslopify.com")
+
+            assertEquals("https://noslopify.com", builtIn.address)
+            builtIn.start()
+            advanceUntilIdle()
+            assertFalse(builtIn.signedIn, "a session on another server is not used")
+            assertNull(secrets.read(AccountState.TOKEN_NAME))
+            assertFalse("http://localhost:8080" in addresses)
+        }
+
+    @Test
     fun refusalsBecomePlainNotices() =
         runTest {
             server.signInFailure = AccountException("Email or password is not right.", 401)
@@ -200,6 +341,9 @@ class AccountStateTest {
 /** A SpawnKit server in memory. */
 internal class FakeAccountService : AccountService {
     var meFailure: AccountException? = null
+
+    /** When set, `me` waits for it, so a test can act while the start check is running. */
+    var meGate: CompletableDeferred<Unit>? = null
     var signInFailure: AccountException? = null
     var publishFailure: AccountException? = null
     val signedOut = mutableListOf<String>()
@@ -250,6 +394,7 @@ internal class FakeAccountService : AccountService {
     ) = AccountSession(TOKEN, profile)
 
     override suspend fun me(token: String): AccountProfile {
+        meGate?.await()
         meFailure?.let { throw it }
         return profile
     }

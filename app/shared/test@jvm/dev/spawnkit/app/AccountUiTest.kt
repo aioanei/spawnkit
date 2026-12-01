@@ -1,9 +1,15 @@
 package dev.spawnkit.app
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,6 +21,8 @@ import dev.spawnkit.app.account.FakeAccountService
 import dev.spawnkit.app.assistant.MemorySecretStore
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.persistence.ProjectSession
+import java.io.File
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -25,11 +33,17 @@ class AccountUiTest {
     private val secrets = MemorySecretStore()
     private val server = FakeAccountService()
 
-    private fun ComposeUiTest.openAccount() {
+    private fun ComposeUiTest.openAccount(defaultServer: String = "") {
         val session = ProjectSession(TestProjectFiles())
         setContent {
             MaterialTheme(colorScheme = SpawnKitColors) {
-                EditorScreen(session.state, projectSession = session, secrets = secrets, accountService = { server })
+                EditorScreen(
+                    session.state,
+                    projectSession = session,
+                    secrets = secrets,
+                    accountService = { server },
+                    defaultServer = defaultServer,
+                )
             }
         }
         onNodeWithTag("project-menu").performClick()
@@ -75,7 +89,7 @@ class AccountUiTest {
             onNodeWithText("SpawnKit AI is available.").assertIsDisplayed()
 
             tap("account-sign-out")
-            onNodeWithTag("account-tab-sign-in").assertIsDisplayed()
+            onNodeWithTag("account-sign-in").assertIsDisplayed()
             assertNull(secrets.read(AccountState.TOKEN_NAME))
         }
 
@@ -125,4 +139,52 @@ class AccountUiTest {
 
             onNodeWithText("Signed in as Ada", substring = true).assertIsDisplayed()
         }
+
+    @Test
+    fun aBuiltInServerSignsInWithJustEmailAndPassword() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+            openAccount(defaultServer = "https://noslopify.com")
+            onNodeWithTag("account-address").assertDoesNotExist()
+            onNodeWithText("noslopify.com", substring = true).assertDoesNotExist()
+            capture("account-sign-in-desktop")
+
+            type("account-email", "ada@example.com")
+            type("account-password", "correct horse")
+            tap("account-sign-in")
+
+            onNodeWithText("Signed in as Ada", substring = true).assertIsDisplayed()
+            onNodeWithText("noslopify.com", substring = true).assertDoesNotExist()
+            capture("account-signed-in-desktop")
+        }
+
+    @Test
+    fun thePasswordCanBeShownWhileTyping() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            openAccount(defaultServer = "https://noslopify.com")
+            type("account-password", "correct horse")
+
+            onNodeWithContentDescription("Show password").performClick()
+            onNodeWithContentDescription("Hide password").assertIsDisplayed()
+            onNodeWithTag("account-password").assert(hasText("correct horse"))
+            capture("account-sign-in-phone")
+        }
+
+    @Test
+    fun signInCreateAndResetAreClearChoices() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            openAccount(defaultServer = "https://noslopify.com")
+            tap("account-tab-create")
+            onNodeWithTag("account-name").assertIsDisplayed()
+            tap("account-tab-sign-in")
+            tap("account-tab-reset")
+            onNodeWithTag("account-send-code").assertIsDisplayed()
+            tap("account-tab-sign-in")
+            onNodeWithTag("account-sign-in").assertIsDisplayed()
+        }
+
+    private fun ComposeUiTest.capture(name: String) {
+        val destination = File("build/screenshots").apply { mkdirs() }.resolve("$name.png")
+        // The account screen is a dialog: a second semantics root in the same offscreen scene; the first captures all.
+        ImageIO.write(onAllNodes(isRoot())[0].captureToImage().toAwtImage(), "png", destination)
+    }
 }

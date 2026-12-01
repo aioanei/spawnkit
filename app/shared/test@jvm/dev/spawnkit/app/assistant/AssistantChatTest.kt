@@ -89,6 +89,21 @@ class AssistantChatTest {
         }
 
     @Test
+    fun appliedChangesCarryCardsWithTheRuleThatChanged() =
+        runTest {
+            val assistant = assistant()
+            assistant.prompt = DemoModel.PROMPTS[0]
+
+            assistant.ask()
+            advanceUntilIdle()
+
+            val applied = assertIs<ChatEntry.Applied>(assistant.chat[1])
+            val card = applied.changes.single()
+            assertEquals("Coin · ${editor.scene.name}", card.title)
+            assertEquals("When", card.rule.first().part)
+        }
+
+    @Test
     fun revertUndoesTheAssistantsStep() =
         runTest {
             val assistant = assistant()

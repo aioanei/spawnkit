@@ -40,7 +40,9 @@ without a history fallback.
 To connect accounts and the public Arcade, set the built distribution's `spawnkit-server` meta tag in
 `index.html` to the Arcade origin. For example, serve the creator distribution at `/studio/` on the Arcade host
 and use `content="/"`. Keep the Arcade at `/` and pass the rest of its existing routes to Ktor. This shares an
-origin with the API and avoids browser cross-origin requirements. With an empty value the page links to a bundled
+origin with the API and avoids browser cross-origin requirements. The Studio's session is then an HttpOnly cookie set by the server, so
+creators stay signed in across reloads ([sign-in design](design/2026-12-01-sign-in.md)); a server on another origin
+cannot use it. With an empty value the page links to a bundled
 Coin Dash demo, and account sign-in lets the creator enter an address. See the existing [Arcade host setup](arcade-hosting.md).
 
 

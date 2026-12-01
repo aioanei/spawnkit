@@ -12,12 +12,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +23,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.OutlinedButton
+import dev.spawnkit.app.ui.TextButton
 
 @Composable
 internal fun CreatorWelcome(
@@ -44,7 +44,11 @@ internal fun CreatorWelcome(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (showBrand) {
-                    Text("noslopify Studio", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "noslopify Studio",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
                 Text(
                     "Start a game",

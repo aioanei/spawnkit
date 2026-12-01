@@ -1,6 +1,7 @@
 package dev.spawnkit
 
 import io.ktor.http.ContentType
+import io.ktor.http.CookieEncoding
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -53,12 +54,27 @@ internal fun ApplicationCall.clientAddress(): String {
     return chain.lastOrNull { it !in trusted } ?: remote
 }
 
-/** The token from `Authorization: Bearer <token>`, or `null` when the request has none. */
+/**
+ * The request's session token: from `Authorization: Bearer <token>`, or, for the web Studio, from the HttpOnly session
+ * cookie when the request also carries [STUDIO_HEADER]. Other sites can make a browser send the cookie but cannot add
+ * a custom header without a CORS preflight, which this server never allows, so a cookie alone signs nothing in.
+ * `null` when the request has neither.
+ */
 internal fun ApplicationCall.bearerToken(): String? {
-    val header = request.headers[HttpHeaders.Authorization] ?: return null
-    if (!header.startsWith("Bearer ", ignoreCase = true)) return null
-    return header.substring("Bearer ".length).trim().ifEmpty { null }
+    val header = request.headers[HttpHeaders.Authorization]
+    if (header != null) {
+        if (!header.startsWith("Bearer ", ignoreCase = true)) return null
+        return header.substring("Bearer ".length).trim().ifEmpty { null }
+    }
+    if (!wantsCookieSession()) return null
+    return request.cookies[SESSION_COOKIE, CookieEncoding.RAW]?.takeIf { it.isNotBlank() }
 }
+
+/** The header the web Studio sends to use the session cookie (the builder's `AccountClient.STUDIO_HEADER`). */
+internal const val STUDIO_HEADER: String = "X-SpawnKit-Studio"
+
+/** Whether the request comes from the web Studio asking for a cookie session. */
+internal fun ApplicationCall.wantsCookieSession(): Boolean = request.headers[STUDIO_HEADER] == "cookie"
 
 /** Reads a UTF-8 body of at most [maxBytes], refusing larger, slower or non-UTF-8 bodies with [tooLarge]'s problem. */
 internal suspend fun ApplicationCall.readLimitedText(

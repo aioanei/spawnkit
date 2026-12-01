@@ -18,13 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,10 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.assistant.AskAiButton
+import dev.spawnkit.app.ui.FilterChip
+import dev.spawnkit.app.ui.OutlinedButton
+import dev.spawnkit.app.ui.SwatchDot
+import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.WarningText
 import dev.spawnkit.editing.EditOperation
 import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.editing.OperationResult
@@ -48,26 +52,6 @@ import dev.spawnkit.runtime.ComponentDescriptor
 import dev.spawnkit.runtime.PropertyDescriptor
 import dev.spawnkit.runtime.ValueKind
 import dev.spawnkit.runtime.Visibility
-
-/**
- * Colors offered by color controls, in the inspector and in generated rule-block controls: large touch targets
- * rather than a fiddly picker.
- */
-internal val Swatches =
-    listOf(
-        0xFFF44336,
-        0xFFFF9800,
-        0xFFFFC107,
-        0xFF4CAF50,
-        0xFF00BCD4,
-        0xFF2196F3,
-        0xFF3F51B5,
-        0xFF9C27B0,
-        0xFF8D6E63,
-        0xFF607D8B,
-        0xFFFFFFFF,
-        0xFF212121,
-    )
 
 /**
  * Property inspector generated from component descriptors: every installed component, including extension
@@ -100,10 +84,7 @@ fun Inspector(
                 state.engine.runtime.catalog
                     .firstOrNull { it.component.id == doc.componentId }
             if (descriptor == null) {
-                Text(
-                    "${doc.componentId} is not installed. Its data is kept; install its extension to play.",
-                    color = MaterialTheme.colorScheme.error,
-                )
+                WarningText("${doc.componentId} is not installed. Its data is kept; install its extension to play.")
                 continue
             }
             if (descriptor.visibility == Visibility.Advanced && !state.showAdvanced) continue
@@ -193,10 +174,8 @@ private fun ComponentSection(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                MaterialTheme.shapes.medium,
-            ).padding(10.dp),
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+            .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -342,15 +321,12 @@ private fun PropertyControl(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (swatch in Swatches) {
                         val chosen = value == swatch
-                        Box(
+                        SwatchDot(
+                            argb(swatch),
+                            chosen,
                             Modifier
-                                .size(32.dp)
-                                .background(argb(swatch), CircleShape)
-                                .border(
-                                    if (chosen) 3.dp else 1.dp,
-                                    if (chosen) MaterialTheme.colorScheme.primary else Color(0x44FFFFFF),
-                                    CircleShape,
-                                ).clickable { set(swatch) }
+                                .clickable { set(swatch) }
+                                .semantics { selected = chosen }
                                 .testTag("swatch:$key:${swatch.toString(16)}"),
                         )
                     }

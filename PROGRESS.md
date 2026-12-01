@@ -1,5 +1,64 @@
 # SpawnKit progress
 
+## Current checkpoint — sign-in that stays signed in (2026-12-01)
+
+- **Branch.** `feat/sign-in-session`, stacked on `feat/98-grayscale` (C19). Design:
+  [sign-in](docs/design/2026-12-01-sign-in.md).
+- **Added.**
+  - **Web.** The Studio's session is an HttpOnly cookie, so it survives reloads. Requests carry `X-SpawnKit-Studio`.
+  - **Every platform.** The builder remembers who is signed in and shows it from the first frame. Only a 401 signs
+    out.
+  - **iOS.** The session and keys go in the Keychain.
+  - **Server.** The apps use `https://noslopify.com` by default, so there is no address to type.
+  - **Screen.** A grayscale sign-in screen with Show/Hide password and one form at a time.
+- **Evidence.**
+  - `AccountClientTest` +2, `AccountStateTest` +4, `BrowserSessionStoreTest` 3, `AccountUiTest` +3.
+  - iOS Keychain: CI only.
+- **Next.** K4 Gradle removal on a branch (merged after the contest tag), then new game-making tools.
+
+## Current checkpoint — C19 grayscale (2026-12-01)
+
+- **Branch.** `feat/98-grayscale`, from `main` after the C8 rehearsal.
+  - Design: [C19 grayscale](docs/design/2026-12-01-c19-grayscale.md), part of
+    [#98](https://github.com/aioanei/spawnkit/issues/98).
+  - The owner chose their own grayscale direction and asked for the builder to match its mockups, with the
+    Arcade in the light palette, ahead of the sign-in work.
+- **Added.**
+  - **Theme.** `StudioTheme` maps every Material role to the `Grayscale` tokens. The `dev.spawnkit.app.ui`
+    controls give 6 dp corners, 48 dp targets and a focus ring.
+  - **Builder layout.**
+    - Drawn icons instead of colour emoji.
+    - A 64 dp top bar with the game's name, and underlined tabs (`StudioTabs`).
+    - A framed stage with corner marks and a two-tone selection ring.
+    - The 208 dp left column with an even Add objects tray and selected rows.
+  - **AI panel.** Change cards with before and after values and "See the rule", and the signed-out example.
+  - **Warnings.** Every problem is a warning shape plus text, and swatches get a two-tone ring.
+  - **Player.** Square grayscale touch controls (still over the game) and grayscale messages. The empty canvas is
+    `#121212`.
+  - **Arcade.** The pages are in the light palette with an inline mark.
+- **Evidence.**
+  - **New tests:**
+    - `StudioThemeTest` 6, `ThemeGuardTest` 6, `StudioIconTest` 3
+    - `StudioLayoutUiTest` 5, `StageUiTest` 2, `StudioRowsUiTest` 3, `SwatchUiTest` 1
+    - `ChangeCardsTest` 6, `AiChangeUiTest` 3, `AssistantChatTest` +1
+    - `RuntimeCanvasRenderTest` +1, `GamePlayerUiTest` +2, `ArcadePageTest` +1
+  - **Totals:** app/shared 195, render 25, playerKit 17, server 95.
+  - **Gates.**
+    - Gradle `spotlessCheck allJvmAndWebTests` passes; Toolchain `check ktlint` and `test -p jvm -p android` pass.
+    - A first Toolchain run ran out of native memory with the emulator up. After stopping the Gradle daemons, a
+      rerun passed.
+  - **Android API 36.** `tools/android-kit-smoke.py` built a kit level with real taps and played it to "Score: 1".
+    The Arcade page fits Chrome on the phone.
+    - `tools/android-rules-smoke.py` no longer starts: it predates the AI tab opening first on phones (C13b), so it
+      is stale.
+  - [Screenshots](docs/design/2026-12-01-c19-grayscale.md#screenshots).
+- **Calls.**
+  - Icons are drawn by us: Lucide, used in the mockups, is ISC.
+  - Where the mockup and the app differ, the app's actions and test tags win. The only new tag name is
+    `game-name`.
+- **Next.** Sign-in that stays signed in (the web and iOS builders keep the session only in memory) and a better
+  sign-in screen.
+
 ## Current checkpoint — C8 contest rehearsal (2026-12-01)
 
 - **Branch.** `docs/13-contest-submission`, stacked on [C21 PR #123](https://github.com/aioanei/spawnkit/pull/123).

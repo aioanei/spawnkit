@@ -1,6 +1,7 @@
 # Release Manager build architecture with the Kotlin Toolchain
 
-Date: 2026-11-20. Status: **accepted direction, not implemented.** Decision: [ADR-0008](../adr/0008-kotlin-toolchain.md),
+Date: 2026-11-20. The [Android release workspace](../../tools/android-release/README.md) is the first K5 increment.
+Decision: [ADR-0008](../adr/0008-kotlin-toolchain.md),
 extending [ADR-0007](../adr/0007-mobile-builder-and-in-builder-release.md). Toolchain facts: [Kotlin Toolchain](../kotlin-toolchain.md).
 
 ## 1. Requirements carried forward
@@ -44,6 +45,8 @@ release-<job>/
 - **Engine and extensions.** Player modules depend on the published SpawnKit runtime and player libraries at the
   exact versions in the game's lock. Trusted compiled extensions become module dependencies. Portable programs
   need no compilation.
+  The first Android workspace builds from a pinned SpawnKit Git revision. Its lock records the source commit and hashes
+  of the game and icon files.
 - **Identity, versioning and branding** come from a release profile stored in the project. It holds only non-secret
   fields: display name, `applicationId` / bundle ID, version name, icon, splash colour and orientation.
   - The service owns version codes and build numbers, so store uploads never collide.

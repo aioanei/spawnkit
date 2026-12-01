@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,27 +20,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -50,6 +46,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -63,6 +62,8 @@ import dev.spawnkit.ai.AccountClient
 import dev.spawnkit.ai.AccountService
 import dev.spawnkit.ai.AgentModel
 import dev.spawnkit.ai.KoogModel
+import dev.spawnkit.app.StudioDimens
+import dev.spawnkit.app.StudioTheme
 import dev.spawnkit.app.account.AccountIntent
 import dev.spawnkit.app.account.AccountScreen
 import dev.spawnkit.app.account.AccountState
@@ -83,6 +84,12 @@ import dev.spawnkit.app.persistence.ProjectSession
 import dev.spawnkit.app.release.ReleaseManager
 import dev.spawnkit.app.release.ReleasePlatform
 import dev.spawnkit.app.release.rememberReleasePlatform
+import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.OutlinedButton
+import dev.spawnkit.app.ui.StudioTabs
+import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.app.ui.WarningIcon
+import dev.spawnkit.app.ui.listRow
 import dev.spawnkit.editing.ImageAsset
 import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.presets.GamePresets
@@ -105,7 +112,8 @@ fun EditorScreen(
     releasePlatform: ReleasePlatform = rememberReleasePlatform(),
     secrets: SecretStore = rememberSecretStore(),
     liveModel: (String) -> AgentModel = { KoogModel.anthropic(it) },
-    accountService: (String) -> AccountService = { AccountClient(it, sharedHttpClient) },
+    // null: the real client. The web Studio shares its server's origin, so its session is an HttpOnly cookie.
+    accountService: ((String) -> AccountService)? = null,
     launch: String = "",
     initialTemplate: String? = null,
     initialAccount: AccountIntent? = null,
@@ -115,7 +123,12 @@ fun EditorScreen(
     var releasing by remember { mutableStateOf(false) }
     var accountIntent by remember { mutableStateOf(initialAccount) }
     val scope = rememberCoroutineScope()
-    val accounts = remember(secrets) { AccountState(secrets, scope, accountService, defaultServer = defaultServer) }
+    // A saved sign-in shows from the first frame; the server check runs after.
+    val accounts =
+        remember(secrets) {
+            val service = accountService ?: { address: String -> AccountClient(address, sharedHttpClient, cookieSession = browser) }
+            AccountState(secrets, scope, service, defaultServer = defaultServer)
+        }
     LaunchedEffect(accounts) { accounts.start() }
     val assistant =
         remember(state, secrets) { AssistantState(state, secrets, scope, liveModel, accounts::hostedChoice, accounts::photoForge) }
@@ -152,50 +165,56 @@ fun EditorScreen(
             assistant.ask()
         }
     }
-    CompositionLocalProvider(LocalAccounts provides accounts, LocalCloudProjects provides cloud) {
-        BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-            if (maxWidth < CompactWidth) {
-                CompactLayout(
-                    state,
-                    projectSession,
-                    assistant,
-                    assistantFocus,
-                    openAccount,
-                    openRelease,
-                    signInForAi,
-                    assets = launch == "assets",
-                    startWithTools = initialTemplate == null,
-                )
-            } else {
-                ExpandedLayout(state, projectSession, assistant, assistantFocus, openAccount, openRelease, signInForAi)
+    StudioTheme {
+        CompositionLocalProvider(LocalAccounts provides accounts, LocalCloudProjects provides cloud) {
+            BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                if (maxWidth < CompactWidth) {
+                    CompactLayout(
+                        state,
+                        projectSession,
+                        assistant,
+                        assistantFocus,
+                        openAccount,
+                        openRelease,
+                        signInForAi,
+                        assets = launch == "assets",
+                        startWithTools = initialTemplate == null,
+                    )
+                } else {
+                    ExpandedLayout(state, projectSession, assistant, assistantFocus, openAccount, openRelease, signInForAi)
+                }
             }
         }
-    }
-    if (projectSession != null) {
-        ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = { openAccount(AccountIntent.Generate) }))
-    }
-    cloud?.let { AccountProjectsDialog(it) }
-    if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
-    accountIntent?.let { intent ->
-        val next: (() -> Unit)? =
-            when (intent) {
-                AccountIntent.SaveProject -> cloud?.let { { it.save() } }
-                AccountIntent.OpenProject -> cloud?.let { { it.choose() } }
-                AccountIntent.Release -> ({ releasing = true })
-                else -> null
-            }
-        AccountScreen(
-            accounts,
-            if (secrets.persistent) secrets.where else "memory until you close Studio",
-            intent,
-            onContinue =
-                next?.let { action ->
-                    {
-                        accountIntent = null
-                        action()
-                    }
+        if (projectSession != null) {
+            ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = { openAccount(AccountIntent.Generate) }))
+        }
+        cloud?.let { AccountProjectsDialog(it) }
+        if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
+        accountIntent?.let { intent ->
+            val next: (() -> Unit)? =
+                when (intent) {
+                    AccountIntent.SaveProject -> cloud?.let { { it.save() } }
+                    AccountIntent.OpenProject -> cloud?.let { { it.choose() } }
+                    AccountIntent.Release -> ({ releasing = true })
+                    else -> null
+                }
+            AccountScreen(
+                accounts,
+                when {
+                    browser -> "a secure browser cookie that page scripts can't read"
+                    secrets.persistent -> secrets.where
+                    else -> "memory until you close Studio"
                 },
-        ) { accountIntent = null }
+                intent,
+                onContinue =
+                    next?.let { action ->
+                        {
+                            accountIntent = null
+                            action()
+                        }
+                    },
+            ) { accountIntent = null }
+        }
     }
 }
 
@@ -214,24 +233,39 @@ private fun ExpandedLayout(
         Toolbar(state, compact = false, session, onAccount, onRelease)
         Row(Modifier.weight(1f)) {
             if (scenePanelOpen) {
-                Panel(Modifier.width(260.dp).fillMaxHeight()) {
+                Panel(Modifier.width(StudioDimens.LeftColumn).fillMaxHeight().testTag("scene-tools")) {
                     Column {
-                        TextButton({ scenePanelOpen = false }, Modifier.heightIn(min = 48.dp)) { Text("Hide scene tools") }
-                        SectionTitle("Add objects")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SectionTitle("Add objects", Modifier.weight(1f))
+                            ToolButton(ToolIcon.ChevronLeft, "Hide scene tools", enabled = true, tag = "scene-tools-hide") {
+                                scenePanelOpen = false
+                            }
+                        }
                         Palette(state, Modifier.weight(0.5f))
-                        Column(Modifier.weight(0.5f)) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(Modifier.weight(0.5f).verticalScroll(rememberScrollState())) {
                             SectionTitle("Scenes")
-                            SceneList(state, Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
+                            SceneList(state, Modifier.padding(horizontal = 6.dp))
+                            HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                             SectionTitle("In this scene")
-                            Hierarchy(state, Modifier.weight(1f))
+                            Hierarchy(state, Modifier.padding(horizontal = 6.dp), scrolls = false)
                         }
                     }
                 }
             } else {
-                TextButton({ scenePanelOpen = true }, Modifier.heightIn(min = 48.dp)) { Text("Scene tools") }
+                Panel(Modifier.fillMaxHeight()) {
+                    ToolButton(ToolIcon.ChevronRight, "Show scene tools", enabled = true, tag = "scene-tools-show") {
+                        scenePanelOpen = true
+                    }
+                }
             }
-            Viewport(state, Modifier.weight(1f).fillMaxHeight())
-            Panel(Modifier.width(312.dp).fillMaxHeight()) {
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Stage(compact = false, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) { Viewport(state) }
+                StatusBar(state, session)
+            }
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Panel(Modifier.width(StudioDimens.RightPanel).fillMaxHeight()) {
                 var panel by remember { mutableStateOf(SidePanel.Assistant) }
                 // Selecting an object opens its properties, so manual editing works as before (C13b).
                 LaunchedEffect(state.selection) { if (state.selection != null) panel = SidePanel.Properties }
@@ -241,25 +275,29 @@ private fun ExpandedLayout(
                     panel = SidePanel.Assistant
                 }
                 Column {
-                    Row(Modifier.padding(start = 4.dp, top = 4.dp)) {
-                        SidePanel.entries.forEach { entry ->
-                            TextButton({ panel = entry }, Modifier.testTag("panel:${entry.name}")) {
-                                Text(
-                                    if (entry == SidePanel.Assistant) "AI" else entry.name,
-                                    fontWeight = if (panel == entry) FontWeight.Bold else FontWeight.Normal,
-                                )
-                            }
-                        }
-                    }
+                    StudioTabs(
+                        SidePanel.entries.map { if (it == SidePanel.Assistant) "AI" else it.name },
+                        panel.ordinal,
+                        { panel = SidePanel.entries[it] },
+                        SidePanel.entries.map { "panel:${it.name}" },
+                        Modifier.fillMaxWidth(),
+                    )
                     when (panel) {
-                        SidePanel.Properties -> Inspector(state, Modifier.weight(1f), onAskAi = askAi)
-                        SidePanel.Rules -> RulesPanel(state, Modifier.weight(1f), onAskAi = askAi)
-                        SidePanel.Assistant -> AssistantPanel(assistant, Modifier.weight(1f), signInForAi)
+                        SidePanel.Properties -> {
+                            Inspector(state, Modifier.weight(1f), onAskAi = askAi)
+                        }
+
+                        SidePanel.Rules -> {
+                            RulesPanel(state, Modifier.weight(1f), onAskAi = askAi)
+                        }
+
+                        SidePanel.Assistant -> {
+                            AssistantPanel(assistant, Modifier.weight(1f), signInForAi) { onAccount(AccountIntent.Generate) }
+                        }
                     }
                 }
             }
         }
-        StatusBar(state, session)
     }
 }
 
@@ -291,26 +329,24 @@ private fun CompactLayout(
         val panelHeight = (maxHeight * 0.40f).coerceAtMost(if (tab == 0) 360.dp else 280.dp)
         Column(Modifier.fillMaxSize()) {
             Toolbar(state, compact = true, session, onAccount, onRelease)
-            Viewport(state, Modifier.weight(1f).fillMaxWidth(), touchControls = true)
+            Stage(compact = true, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) {
+                Viewport(state, touchControls = true)
+            }
             StatusBar(state, session)
             if (state.play == null) {
                 Panel(Modifier.fillMaxWidth()) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TabRow(tab, Modifier.weight(1f)) {
-                                CompactTabs.forEachIndexed { index, title ->
-                                    Tab(
-                                        tab == index,
-                                        {
-                                            tab = index
-                                            expanded = true
-                                        },
-                                        Modifier.testTag("tab:$title"),
-                                    ) {
-                                        Text(title, Modifier.padding(horizontal = 4.dp, vertical = 12.dp), maxLines = 1, softWrap = false)
-                                    }
-                                }
-                            }
+                            StudioTabs(
+                                CompactTabs,
+                                tab,
+                                {
+                                    tab = it
+                                    expanded = true
+                                },
+                                CompactTabs.map { "tab:$it" },
+                                Modifier.weight(1f),
+                            )
                             TextButton(
                                 { expanded = !expanded },
                                 Modifier.size(48.dp).testTag("panel-toggle").semantics {
@@ -324,7 +360,9 @@ private fun CompactLayout(
                             Box(Modifier.height(panelHeight).fillMaxWidth()) {
                                 when (tab) {
                                     0 -> {
-                                        AssistantPanel(assistant, Modifier.fillMaxSize(), signInForAi)
+                                        AssistantPanel(assistant, Modifier.fillMaxSize(), signInForAi) {
+                                            onAccount(AccountIntent.Generate)
+                                        }
                                     }
 
                                     1 -> {
@@ -335,7 +373,7 @@ private fun CompactLayout(
                                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                                             SceneList(state)
                                             SectionTitle("In this scene")
-                                            Hierarchy(state, Modifier.heightIn(max = 400.dp))
+                                            Hierarchy(state, scrolls = false)
                                         }
                                     }
 
@@ -364,24 +402,24 @@ private fun Toolbar(
     onAccount: (AccountIntent) -> Unit,
     onRelease: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+    val divider = MaterialTheme.colorScheme.outlineVariant
+    Surface(Modifier.testTag("toolbar"), color = MaterialTheme.colorScheme.surface) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = StudioDimens.TopBar)
+                .drawBehind {
+                    val line = 1.dp.toPx()
+                    drawRect(divider, Offset(0f, size.height - line), Size(size.width, line))
+                }.padding(horizontal = if (compact) 8.dp else 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
         ) {
             if (session != null) ProjectMenu(session, compact, onRelease, onAccount)
             Text(
-                if (compact && session != null) {
-                    ""
-                } else if (compact) {
-                    "Studio"
-                } else {
-                    "Studio · ${state.project.name}"
-                },
+                state.project.name,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(horizontal = if (compact) 6.dp else 12.dp).testTag("game-name"),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -409,9 +447,10 @@ private fun Toolbar(
                         .heightIn(
                             min = 48.dp,
                         ).testTag("play"),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
                 ) {
                     StudioIcon(ToolIcon.Play)
+                    Spacer(Modifier.width(7.dp))
                     Text("Play", maxLines = 1, softWrap = false)
                 }
             } else {
@@ -423,9 +462,10 @@ private fun Toolbar(
                         .heightIn(
                             min = 48.dp,
                         ).testTag("stop"),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
                 ) {
                     StudioIcon(ToolIcon.Stop)
+                    Spacer(Modifier.width(7.dp))
                     Text("Stop", maxLines = 1, softWrap = false)
                 }
             }
@@ -493,14 +533,28 @@ private fun Palette(
     var renaming by remember { mutableStateOf<ImageAsset?>(null) }
     val accounts = LocalAccounts.current
     var forging by remember { mutableStateOf(false) }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         KitShelf(state, enabled = editing)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (preset in DefaultPresets) {
-                OutlinedButton({ state.add(preset) }, Modifier.testTag("add:${preset.name}"), enabled = editing) {
-                    Text(preset.name)
+        // The design's tray: two even columns of 48 dp outlined buttons (C19).
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in DefaultPresets.chunked(2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (preset in row) {
+                        OutlinedButton(
+                            { state.add(preset) },
+                            Modifier.weight(1f).testTag("add:${preset.name}"),
+                            enabled = editing,
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                        ) { Text(preset.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (picker != null) {
                 // The Image piece: choose a picture on this device, then it appears in the scene (C15b).
                 OutlinedButton(
@@ -602,6 +656,7 @@ private fun RenameImage(
 private fun Hierarchy(
     state: EditorState,
     modifier: Modifier = Modifier,
+    scrolls: Boolean = true,
 ) {
     val rows = remember(state.revision, state.sceneId) { flatten(state.scene.objects) }
     if (rows.isEmpty()) {
@@ -640,51 +695,48 @@ private fun Hierarchy(
         }
     }
     val target = over()
-    LazyColumn(modifier.testTag("hierarchy")) {
-        items(rows, key = { it.first.id }) { (obj, depth) ->
-            val selected = obj.id == state.selection
-            val color =
-                when {
-                    obj.id == target?.id -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)
-                    obj.id == dragging -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
-                    selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                    else -> MaterialTheme.colorScheme.surface
-                }
-            Text(
-                obj.name,
-                Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned {
-                        val top = it.positionInRoot().y
-                        bounds[obj.id] = top to top + it.size.height
-                    }.pointerInput(obj.id) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { at ->
-                                dragging = obj.id
-                                pointerY = (bounds[obj.id]?.first ?: 0f) + at.y
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                pointerY += amount.y
-                            },
-                            onDragEnd = { drop() },
-                            onDragCancel = { dragging = null },
-                        )
-                    }.background(color)
-                    .clickable { state.selection = obj.id }
-                    .padding(start = (12 + depth * 16).dp, top = 12.dp, bottom = 12.dp, end = 12.dp)
-                    .testTag("object:${obj.name}"),
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            )
+    // On phones the list sits inside the Scene tab's own scroll, so it does not scroll by itself: one scroll, and every
+    // row can be scrolled into view.
+    val scrolling = if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier
+    Column(modifier.then(scrolling).testTag("hierarchy")) {
+        rows.forEach { (obj, depth) ->
+            key(obj.id) {
+                val selected = obj.id == state.selection
+                Text(
+                    obj.name,
+                    Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned {
+                            val top = it.positionInRoot().y
+                            bounds[obj.id] = top to top + it.size.height
+                        }.pointerInput(obj.id) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { at ->
+                                    dragging = obj.id
+                                    pointerY = (bounds[obj.id]?.first ?: 0f) + at.y
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    pointerY += amount.y
+                                },
+                                onDragEnd = { drop() },
+                                onDragCancel = { dragging = null },
+                            )
+                        }.listRow(selected, dropTarget = obj.id == target?.id, dragging = obj.id == dragging)
+                        .heightIn(min = 48.dp)
+                        .clickable { state.selection = obj.id }
+                        .padding(start = (12 + depth * 16).dp, top = 12.dp, bottom = 12.dp, end = 12.dp)
+                        .testTag("object:${obj.name}"),
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
         }
-        item {
-            Text(
-                "Hold and drag an object onto another to group them.",
-                Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            "Hold and drag an object onto another to group them.",
+            Modifier.padding(12.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -710,39 +762,46 @@ private fun StatusBar(
     state: EditorState,
     session: ProjectSession?,
 ) {
+    val problem = if (state.play != null) playProblem(state) else state.message
     val text =
         when {
-            state.play != null -> playStatus(state)
-            state.message != null -> "⚠ ${state.message}"
+            state.play != null -> problem ?: "Playing — press Stop to return to editing. Changes made while playing are not kept."
+            state.message != null -> state.message.orEmpty()
             state.selection != null -> "Drag to move · pinch or scroll to zoom · drag empty space to pan"
             else -> "Tap an object to select it · ${state.scene.objects.size} objects in ${state.scene.name}"
         }
-    Text(
-        text,
+    val divider = MaterialTheme.colorScheme.outlineVariant
+    Row(
         Modifier
             .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surface,
-            ).padding(horizontal = 12.dp, vertical = 6.dp)
-            .testTag("status"),
-        style = MaterialTheme.typography.bodySmall,
-        color =
-            if (state.message != null &&
-                state.play == null
-            ) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        maxLines = 2,
-    )
+            .background(MaterialTheme.colorScheme.surface)
+            .drawBehind {
+                val line = 1.dp.toPx()
+                drawRect(divider, Offset.Zero, Size(size.width, line))
+                if (session == null) drawRect(divider, Offset(0f, size.height - line), Size(size.width, line))
+            }.padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (problem != null) WarningIcon()
+        Text(
+            text,
+            Modifier.weight(1f).testTag("status"),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (problem != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+        )
+    }
     if (session != null) {
         Text(
             session.status,
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .drawBehind {
+                    val line = 1.dp.toPx()
+                    drawRect(divider, Offset(0f, size.height - line), Size(size.width, line))
+                }.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
                 .testTag("project-status"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -751,12 +810,15 @@ private fun StatusBar(
 }
 
 @Composable
-private fun SectionTitle(title: String) {
+private fun SectionTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         title,
-        Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 7.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
     )
 }
 
@@ -765,12 +827,11 @@ private fun Panel(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    Surface(modifier, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) { content() }
+    Surface(modifier, color = MaterialTheme.colorScheme.surface) { content() }
 }
 
-/** Status while playing: a rule problem naming its object, or how to stop. Re-read on every presented frame. */
-private fun playStatus(state: EditorState): String {
+/** A rule problem while playing, naming its object. Re-read on every presented frame. */
+private fun playProblem(state: EditorState): String? {
     state.play?.frame
-    return state.playProblem()?.let { "⚠ $it" }
-        ?: "Playing — press Stop to return to editing. Changes made while playing are not kept."
+    return state.playProblem()
 }

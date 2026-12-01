@@ -42,7 +42,8 @@ class RuntimeCanvasRenderTest {
         val bitmap = Bitmap.makeFromImage(image)
 
         assertEquals(0xFF3B8A64.toInt(), bitmap.getColor(240, 120))
-        assertEquals(0xFF1B1D23.toInt(), bitmap.getColor(240, 145))
+        // The empty canvas is the grayscale base (C19), the same in the editor and in exported players.
+        assertEquals(0xFF121212.toInt(), bitmap.getColor(240, 145))
         assertEquals(0xFFFF0000.toInt(), bitmap.getColor(135, 105))
         assertEquals(0xFF0000FF.toInt(), bitmap.getColor(151, 105))
         val out = File("build/screenshots").apply { mkdirs() }.resolve("isometric-canvas.png")
@@ -227,5 +228,42 @@ class RuntimeCanvasRenderTest {
             rows.first() >= 130 && rows.last() <= 230,
             "Text is vertically centred on its object (rows ${rows.first()}..${rows.last()})",
         )
+    }
+
+    @Test
+    fun aSelectionHaloKeepsTheRingVisibleOnAnyArt() {
+        val builder = RuntimeBuilder()
+        val graphics = Graphics2D(builder)
+        val world = builder.build().createWorld()
+        val box = world.spawn()
+        world.set(box, graphics.shape, Shape2D(width = 4.0, height = 4.0, color = 0xFF8D6E63))
+        val scene =
+            ImageComposeScene(width = 640, height = 360, density = Density(1f)) {
+                RuntimeCanvas(
+                    graphics.renderList(world),
+                    Modifier.fillMaxSize(),
+                    pixelsPerUnit = 40f,
+                    selection = setOf(box),
+                    style =
+                        CanvasStyle(
+                            background =
+                                androidx.compose.ui.graphics
+                                    .Color(0xFF000080),
+                            selectionColor = Grayscale.Ink,
+                            selectionHalo = Grayscale.Base,
+                            selectionWidthPx = 2f,
+                            selectionHaloPx = 2f,
+                        ),
+                )
+            }
+        val bitmap = Bitmap.makeFromImage(scene.render())
+        scene.close()
+        // The box spans x 240..400 at y 180. The ink ring covers 239..241, the halo 2 px more on each side.
+        assertEquals(0xFF121212.toInt(), bitmap.getColor(238, 180), "halo outside the edge")
+        assertEquals(0xFFF5F5F5.toInt(), bitmap.getColor(239, 180), "ink on the edge")
+        assertEquals(0xFFF5F5F5.toInt(), bitmap.getColor(240, 180), "ink on the edge")
+        assertEquals(0xFF121212.toInt(), bitmap.getColor(242, 180), "halo inside the edge")
+        assertEquals(0xFF8D6E63.toInt(), bitmap.getColor(250, 180), "the art itself")
+        assertEquals(0xFF000080.toInt(), bitmap.getColor(230, 180), "the background beyond the halo")
     }
 }
