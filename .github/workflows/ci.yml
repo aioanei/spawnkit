@@ -50,6 +50,14 @@ jobs:
       - name: Tests (JVM, Node.js JS/Wasm, linuxX64, Android host, server)
         run: ./gradlew --console=plain allJvmAndWebTests
 
+      - name: Upload Gradle test results for Toolchain comparison
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: gradle-test-results
+          path: "**/build/test-results/*/TEST-*.xml"
+          retention-days: 7
+
       - name: Build apps (Android, desktop, web)
         run: >-
           ./gradlew --console=plain
@@ -100,8 +108,14 @@ jobs:
       - name: Build the universal player for the creator and Arcade
         run: ./kotlin build -m webPlayer -v release
 
-      - name: Tests (JVM, Android host, linuxX64)
-        run: ./kotlin test -p jvm -p android -p linuxX64
+      - name: Tests (JVM)
+        run: ./kotlin test -p jvm
+
+      - name: Tests (Android host)
+        run: ./kotlin test -p android
+
+      - name: Tests (linuxX64)
+        run: ./kotlin test -p linuxX64
 
       - name: Tests (Wasm, headless browser)
         run: ./kotlin test -p wasmJs

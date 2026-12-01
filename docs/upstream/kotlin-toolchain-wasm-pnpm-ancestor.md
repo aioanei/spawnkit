@@ -11,9 +11,40 @@
 
 ## Steps to reproduce
 
-1. Create a directory holding a `package.json`, for example `~/some-node-project/package.json`, and inside it (at any
-   depth) a Toolchain project with a `wasmJs` target and one common test.
-2. Run `./kotlin test -p wasmJs` in the Toolchain project.
+1. In a disposable directory, create `package.json` containing `{"name":"unrelated-node-project","private":true}`.
+   Create a child directory named `repro` and place the Toolchain 0.14.1 wrappers in it.
+2. Create `repro/project.yaml`:
+
+   ```yaml
+   modules: [probe]
+   ```
+
+3. Create `repro/probe/module.yaml`:
+
+   ```yaml
+   product:
+     type: kmp/lib
+     platforms: [wasmJs]
+   ```
+
+4. Create `repro/probe/test/ProbeTest.kt`:
+
+   ```kotlin
+   import kotlin.test.Test
+   import kotlin.test.assertEquals
+
+   class ProbeTest {
+       @Test
+       fun runsInBrowser() {
+           assertEquals("Wasm", "Was" + "m")
+       }
+   }
+   ```
+
+5. From `repro`, run `kotlin.bat test -p wasmJs` on Windows or `./kotlin test -p wasmJs` on Unix.
+   Compare the parent `package.json` and the files next to it before and after the command.
+
+The original observation used SpawnKit. The fixture above reduces the setup to one module and one test.
 
 ## Expected
 
