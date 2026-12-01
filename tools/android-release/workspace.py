@@ -52,6 +52,8 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
     """Write a new workspace from the selected, trusted SpawnKit Git revision."""
     if not ANDROID_ID.fullmatch(application_id) or len(application_id) > 255:
         raise ValueError("Choose an Android application ID such as com.example.mygame")
+    if application_id == "dev.spawnkit":
+        raise ValueError("Choose an application ID other than the SpawnKit creator's ID")
     if not 1 <= version_code <= 2_100_000_000:
         raise ValueError("Choose a version code from 1 to 2100000000")
     name = clean_label(name, 80, "App name")
