@@ -10,6 +10,7 @@ import dev.spawnkit.editing.BuildResult
 import dev.spawnkit.editing.ComponentDoc
 import dev.spawnkit.editing.EditOperation
 import dev.spawnkit.editing.Editor
+import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.editing.OperationResult
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.ProjectImages
@@ -18,13 +19,16 @@ import dev.spawnkit.editing.capabilityProblems
 import dev.spawnkit.gameplay.Action
 import dev.spawnkit.gameplay.BlockLocation
 import dev.spawnkit.gameplay.BlockPart
+import dev.spawnkit.gameplay.Bounds
 import dev.spawnkit.gameplay.Condition
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
 import dev.spawnkit.gameplay.StandardEngine
+import dev.spawnkit.gameplay.kit.PixelKit
 import dev.spawnkit.graphics.CameraView
 import dev.spawnkit.graphics.RenderList
+import dev.spawnkit.graphics.Text2D
 import dev.spawnkit.graphics.renderList
 import dev.spawnkit.player.PlaySession
 import dev.spawnkit.player.playSession
@@ -32,6 +36,7 @@ import dev.spawnkit.program.Handler
 import dev.spawnkit.program.PrepareResult
 import dev.spawnkit.program.Program
 import dev.spawnkit.program.prepareProgram
+import kotlin.math.abs
 
 /**
  * A ready-made object the creator can drop into the scene. It may bring [children] (name and components, placed
@@ -164,6 +169,18 @@ private fun shape(
     layer: Long = 0,
 ) = ComponentDoc("graphics:shape", mapOf("form" to form, "width" to width, "height" to height, "color" to color, "layer" to layer))
 
+/** Most steps right, before and after the lift together, that [EditorState.addKitPiece] takes looking for free room. */
+private const val KIT_STEPS = 10
+
+/** Layer at or below which a shape or sprite is a floor or backdrop that other pieces may stand on. */
+private const val KIT_BACKDROP_LAYER = -10.0
+
+/** Solid repeat tiles, which may be laid beside, over or under anything, so they never step aside or lift. */
+private val KIT_TILES = setOf("grass-ground", "dirt", "brick", "plank", "wall", "fence", "pond")
+
+/** Kit pieces that are floors or backgrounds and always start at the centre of the view. */
+private val KIT_BACKDROPS = setOf("grass-floor", "stone-floor", "path", "sky", "night", "cloud")
+
 private fun text(
     value: String,
     size: Double,
@@ -264,20 +281,116 @@ class EditorState(
         if (apply(EditOperation.Batch(batch.operations, "Add $name")) is OperationResult.Applied) selection = id
     }
 
-    /** Adds kit piece [pieceId] at the centre of the view (`add_kit_piece`, C20) and selects the piece itself. */
+    /**
+     * Adds kit piece [pieceId] near the centre of the view (`add_kit_piece`, C20) and selects the piece itself. Pieces that
+     * would stand on something (heroes, enemies, coins, spikes, water...) start at the centre and step right by their width
+     * plus half a unit until their box touches no tagged object's box; one dropped on solid ground is raised to rest on top
+     * of it, then steps again (at most [KIT_STEPS] steps in all). Solid tiles, floors and backgrounds stay at the centre.
+     */
     fun addKitPiece(pieceId: String) {
-        val result =
-            applyCatalog(
-                "add_kit_piece",
-                mapOf(
-                    "scene" to sceneId,
-                    "piece" to pieceId,
-                    "x" to round(camera.centerX),
-                    "y" to round(camera.centerY),
-                ),
-            )
+        val piece = PixelKit.piece(pieceId)
+        val startX = round(camera.centerX)
+        val baseY = round(camera.centerY)
+        var x = startX
+        var y = baseY
+        // Solid tiles, floors and backdrops always go at the centre of the view: ground laid after a hero lies under it,
+        // and physics lifts the hero onto it.
+        if (piece != null && pieceId !in KIT_BACKDROPS && pieceId !in KIT_TILES) {
+            // Only tagged pieces (player, npcs, enemies, collectibles, spikes, water and the flag) are obstacles: ground
+            // and scenery are not. HUD labels (children of a camera) are ignored too.
+            val loose = scene.objects.filter { !isHudChild(it) }
+            val boxes = loose.filter { it.component("gameplay:tag") != null }.mapNotNull { objectBox(it) }
+            val solids =
+                loose
+                    .filter {
+                        it.component(
+                            "gameplay:tag",
+                        ) == null && it.component("gameplay:solid") != null
+                    }.mapNotNull { objectBox(it) }
+            val step = piece.width + 0.5
+
+            fun clear(
+                at: Double,
+                height: Double,
+            ) = boxes.none {
+                at - piece.width / 2 <= it.right && it.left <= at + piece.width / 2 &&
+                    height - piece.height / 2 <= it.bottom && it.top <= height + piece.height / 2
+            }
+
+            // One budget of KIT_STEPS steps, shared by the steps before and after the lift.
+            var tries = 0
+
+            fun stepFrom(height: Double) {
+                while (!clear(x, height) && tries < KIT_STEPS) {
+                    tries++
+                    x = startX + step * tries
+                }
+            }
+            stepFrom(y)
+            // Dropped on ground, a piece rests on top of it, then steps past tagged pieces at that height.
+            val under =
+                solids.filter {
+                    x - piece.width / 2 < it.right && it.left < x + piece.width / 2 &&
+                        y - piece.height / 2 < it.bottom && it.top < y + piece.height / 2
+                }
+            if (under.isNotEmpty()) {
+                y = under.minOf { it.top } - piece.height / 2
+                stepFrom(y)
+            }
+        }
+        val result = applyCatalog("add_kit_piece", mapOf("scene" to sceneId, "piece" to pieceId, "x" to round(x), "y" to round(y)))
         // The piece's own object is the first object created (its picture may come first); its camera and labels follow.
         if (result is OperationResult.Applied) selection = result.createdIds.firstOrNull { it.startsWith("obj-") }
+    }
+
+    private fun isHudChild(obj: ObjectDoc) = obj.parent?.let { scene.find(it)?.component("graphics:camera") } != null
+
+    /** The world box of [obj] from its transforms (up its parents) and its shape, sprite or text; `null` without a size or for a floor or backdrop. */
+    private fun objectBox(obj: ObjectDoc): Bounds? {
+        fun number(
+            values: Map<String, Any>,
+            key: String,
+            default: Double,
+        ) = (values[key] as? Number)?.toDouble() ?: default
+        val visual = obj.component("graphics:shape") ?: obj.component("graphics:sprite")
+        val text = obj.component("graphics:text")
+        val (width, height) =
+            when {
+                visual != null -> {
+                    number(visual.values, "width", 1.0) to number(visual.values, "height", 1.0)
+                }
+
+                text != null -> {
+                    val label = text.values["text"] as? String ?: ""
+                    if (label.isEmpty()) return null
+                    val size = number(text.values, "size", 1.0)
+                    size * Text2D.ESTIMATED_ADVANCE * label.length to size
+                }
+
+                else -> {
+                    return null
+                }
+            }
+        if (visual != null && number(visual.values, "layer", 0.0) <= KIT_BACKDROP_LAYER) return null
+        var x = 0.0
+        var y = 0.0
+        var scaleX = 1.0
+        var scaleY = 1.0
+        var current: ObjectDoc? = obj
+        while (current != null) {
+            current.component("graphics:transform")?.values?.let {
+                val scaleOfX = number(it, "scaleX", 1.0)
+                val scaleOfY = number(it, "scaleY", 1.0)
+                x = number(it, "x", 0.0) + scaleOfX * x
+                y = number(it, "y", 0.0) + scaleOfY * y
+                scaleX *= scaleOfX
+                scaleY *= scaleOfY
+            }
+            current = current.parent?.let { scene.find(it) }
+        }
+        val halfWidth = abs(width * scaleX) / 2
+        val halfHeight = abs(height * scaleY) / 2
+        return Bounds(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight)
     }
 
     /**

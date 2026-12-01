@@ -59,7 +59,7 @@ adapts in powers of ten with a bounded line count.
 
 ## Sprite sheets, mirroring and tiles (C20)
 
-`Sprite2D` gained five properties, each written by its codec only when it differs from its default, so earlier saves
+`Sprite2D` gained six properties, each written by its codec only when it differs from its default, so earlier saves
 and state hashes are unchanged:
 
 | Property | Default | Meaning |

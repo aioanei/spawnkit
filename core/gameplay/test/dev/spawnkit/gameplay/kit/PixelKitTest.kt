@@ -125,6 +125,12 @@ class PixelKitTest {
             assertIs<OperationResult.Applied>(put(piece.id, 1.0, 2.0), piece.id)
             assertEquals("Add ${piece.name}", editor.undoLabel, piece.id)
             assertEquals(emptyMap(), play().diagnostics, "${piece.id}: its rules have no problems")
+            val sprite =
+                objects().first { it.component("graphics:sprite") != null }.component("graphics:sprite")!!.values
+            assertEquals(true, sprite["pixelated"], "${piece.id}: pixelated")
+            assertEquals(piece.sheet.columns.toLong(), sprite["columns"], "${piece.id}: columns")
+            assertEquals(piece.sheet.rows.toLong(), sprite["rows"], "${piece.id}: rows")
+            assertTrue(piece.width > 0 && piece.height > 0, "${piece.id}: has a size")
         }
     }
 
@@ -142,9 +148,10 @@ class PixelKitTest {
         put("coin")
         val score = tagged("score").single()
         assertEquals("Score: 0", score.component("graphics:text")!!.values["text"])
-        assertEquals(100L, score.component("graphics:text")!!.values["layer"])
+        assertEquals(100L, score.component("graphics:text")!!.values["layer"], "above scenery")
+        assertEquals(0.6, score.component("graphics:text")!!.values["size"])
         assertNotNull(score.component("gameplay:number"))
-        assertEquals(mapOf("x" to -3.0, "y" to -4.0), score.component("graphics:transform")!!.values)
+        assertEquals(mapOf("x" to -2.5, "y" to -4.0), score.component("graphics:transform")!!.values)
 
         put("coin", 2.0, 0.0)
         assertEquals(1, tagged("score").size, "a second coin adds no label")
@@ -157,8 +164,8 @@ class PixelKitTest {
 
         val score = tagged("score").single().component("graphics:transform")!!.values
         val lives = tagged("lives").single().component("graphics:transform")!!.values
-        assertEquals(mapOf("x" to -3.0, "y" to -4.0), score)
-        assertEquals(mapOf("x" to -3.0, "y" to -3.2), lives, "Lives sits below Score")
+        assertEquals(mapOf("x" to -2.5, "y" to -4.0), score)
+        assertEquals(mapOf("x" to -2.5, "y" to -3.3), lives, "Lives sits below Score")
         assertEquals("Lives: 0", tagged("lives").single().component("graphics:text")!!.values["text"])
     }
 
@@ -170,7 +177,7 @@ class PixelKitTest {
         val camera = objects().single { it.component("graphics:camera") != null }
         val score = tagged("score").single()
         assertEquals(camera.id, score.parent)
-        assertEquals(mapOf("x" to -3.0, "y" to -4.0), score.component("graphics:transform")!!.values)
+        assertEquals(mapOf("x" to -2.5, "y" to -4.0), score.component("graphics:transform")!!.values)
     }
 
     @Test
@@ -238,6 +245,15 @@ class PixelKitTest {
         assertEquals(1L, play.world.get(score, engine.gameplay.number)!!.value)
         assertEquals("Score: 1", play.world.get(score, engine.graphics.text)!!.text)
         assertTrue(engine.gameplay.tagged(play.world, "coin").isEmpty(), "the coin is gone")
+    }
+
+    @Test
+    fun waterIsAHazardAndTheFlagIsTheGoal() {
+        put("water")
+        put("flag", 6.0, 0.0)
+
+        assertEquals(listOf("Water"), tagged("hazard").map { it.name }, "water is tagged like spikes")
+        assertEquals(listOf("Flag"), tagged("goal").map { it.name })
     }
 
     @Test

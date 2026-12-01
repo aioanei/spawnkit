@@ -67,7 +67,14 @@ public class KitPiece(
     public val view: KitView,
     /** Its picture and thumbnail; Sky shows its hills and Night sky its stars. */
     public val sheet: PixelSheet,
-)
+    private val sizeOf: () -> Pair<Double, Double>,
+) {
+    /** Width of the placed piece in world units (the main object's sprite or backdrop, before the camera or labels join). */
+    public val width: Double get() = sizeOf().first
+
+    /** Height of the placed piece in world units. */
+    public val height: Double get() = sizeOf().second
+}
 
 /**
  * The pixel kit's pieces and the one operation that places them, `add_kit_piece`, used by the builder's Kit shelf and by
@@ -163,11 +170,11 @@ public object PixelKit {
             recipe(
                 "flag",
                 "Flag",
-                "The goal: touching it takes the player to the next scene.",
+                "The goal: touching it takes the player to the next scene. Add another scene first when the game has only one.",
                 KitCategory.Items,
                 KitView.Any,
             ) {
-                val flag = pieceObject(1.0)
+                val flag = pieceObject(1.0, tag = "goal")
                 nextScene()?.let { rules(flag, listOf(Rule(Condition.Touching(PLAYER), actions = listOf(Action.GoToScene(it))))) }
             },
             recipe("chest", "Chest", "A treasure chest the player cannot walk through.", KitCategory.Items, KitView.Any) {
@@ -200,7 +207,7 @@ public object PixelKit {
                 rules(spikes, restart())
             },
             recipe("water", "Water", "Deep water: falling in starts the scene again.", KitCategory.Tiles, KitView.Side) {
-                val water = pieceObject(4.0, 1.0, repeat = true)
+                val water = pieceObject(4.0, 1.0, repeat = true, tag = "hazard")
                 rules(water, restart())
             },
             recipe("crate", "Crate", "Walk into the crate to push it.", KitCategory.Tiles, KitView.Any) {
@@ -359,7 +366,15 @@ public object PixelKit {
     private class Recipe(
         val piece: KitPiece,
         val build: Placing.() -> Unit,
-    )
+    ) {
+        /** The piece's size, found by placing it once into an empty game. */
+        val size: Pair<Double, Double> by lazy {
+            val project = Project.blank()
+            val placing = Placing(project, project.scenes.single(), piece, 0.0, 0.0)
+            build(placing)
+            checkNotNull(placing.size) { "${piece.id} places no object" }
+        }
+    }
 
     private fun recipe(
         id: String,
@@ -369,7 +384,21 @@ public object PixelKit {
         view: KitView,
         sheet: String = id,
         build: Placing.() -> Unit,
-    ) = Recipe(KitPiece(id, name, help, category, view, KitArt.sheet(sheet)), build)
+    ) = lateinitRecipe(id, name, help, category, view, sheet, build)
+
+    private fun lateinitRecipe(
+        id: String,
+        name: String,
+        help: String,
+        category: KitCategory,
+        view: KitView,
+        sheet: String,
+        build: Placing.() -> Unit,
+    ): Recipe {
+        lateinit var recipe: Recipe
+        recipe = Recipe(KitPiece(id, name, help, category, view, KitArt.sheet(sheet)) { recipe.size }, build)
+        return recipe
+    }
 
     /** An enemy: touching the player starts the scene again. */
     private fun enemy(
@@ -426,8 +455,8 @@ public object PixelKit {
         val labelY: Double,
     ) {
         Score("score", "Score", -4.0),
-        Lives("lives", "Lives", -3.2),
-        Keys("keys", "Keys", -2.4),
+        Lives("lives", "Lives", -3.3),
+        Keys("keys", "Keys", -2.6),
     }
 
     /**
@@ -447,6 +476,10 @@ public object PixelKit {
         private val imagesByHash = project.images.associate { it.hash to it.id }.toMutableMap()
         val operations = mutableListOf<EditOperation>()
 
+        /** Width and height of the piece's own object (the first one placed). */
+        var size: Pair<Double, Double>? = null
+            private set
+
         val sceneId: String get() = scene.id
 
         /**
@@ -463,6 +496,7 @@ public object PixelKit {
             extra: List<ComponentDoc> = emptyList(),
             depth: Double = 1.0,
         ): String {
+            if (size == null) size = width to height
             val components =
                 listOf(at(x, y, depth), sprite(piece.sheet, width, height, layer, repeat)) +
                     listOfNotNull(tag?.let(::tagged), if (solid) ComponentDoc(SOLID) else null) + extra
@@ -470,8 +504,9 @@ public object PixelKit {
         }
 
         /** A [BACKDROP_WIDTH] × [BACKDROP_HEIGHT] backdrop of palette colour [color] at (x, y), far behind everything. */
-        fun backdrop(color: Char): String =
-            obj(
+        fun backdrop(color: Char): String {
+            if (size == null) size = BACKDROP_WIDTH to BACKDROP_HEIGHT
+            return obj(
                 numbered(piece.name),
                 listOf(
                     at(x, y),
@@ -486,6 +521,7 @@ public object PixelKit {
                     ),
                 ),
             )
+        }
 
         /** Adds an object and returns the ID it will get. */
         fun obj(
@@ -539,7 +575,7 @@ public object PixelKit {
             val components =
                 listOf(
                     at(LABEL_X, counter.labelY),
-                    ComponentDoc(TEXT, mapOf("text" to "${counter.label}: 0", "layer" to LABEL_LAYER)),
+                    ComponentDoc(TEXT, mapOf("text" to "${counter.label}: 0", "size" to LABEL_SIZE, "layer" to LABEL_LAYER)),
                     ComponentDoc(NUMBER),
                     tagged(counter.tag),
                 )
@@ -618,6 +654,7 @@ public object PixelKit {
     private const val BACKDROP_DETAIL = -90L
     private const val BACKDROP_WIDTH = 40.0
     private const val BACKDROP_HEIGHT = 24.0
-    private const val LABEL_X = -3.0
+    private const val LABEL_SIZE = 0.6
+    private const val LABEL_X = -2.5
     private const val LABEL_LAYER = 100L
 }

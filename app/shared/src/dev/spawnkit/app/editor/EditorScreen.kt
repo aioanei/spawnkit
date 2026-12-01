@@ -215,18 +215,15 @@ private fun ExpandedLayout(
         Row(Modifier.weight(1f)) {
             if (scenePanelOpen) {
                 Panel(Modifier.width(260.dp).fillMaxHeight()) {
-                    BoxWithConstraints {
-                        val listHeight = (maxHeight * 0.34f).coerceAtMost(280.dp)
-                        Column {
-                            TextButton({ scenePanelOpen = false }, Modifier.heightIn(min = 48.dp)) { Text("Hide scene tools") }
-                            SectionTitle("Add objects")
-                            Palette(state, Modifier.weight(0.5f))
-                            Column(Modifier.weight(0.5f)) {
-                                SectionTitle("Scenes")
-                                SceneList(state, Modifier.heightIn(max = listHeight).verticalScroll(rememberScrollState()))
-                                SectionTitle("In this scene")
-                                Hierarchy(state, Modifier.weight(1f))
-                            }
+                    Column {
+                        TextButton({ scenePanelOpen = false }, Modifier.heightIn(min = 48.dp)) { Text("Hide scene tools") }
+                        SectionTitle("Add objects")
+                        Palette(state, Modifier.weight(0.5f))
+                        Column(Modifier.weight(0.5f)) {
+                            SectionTitle("Scenes")
+                            SceneList(state, Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
+                            SectionTitle("In this scene")
+                            Hierarchy(state, Modifier.weight(1f))
                         }
                     }
                 }

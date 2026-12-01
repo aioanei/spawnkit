@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
+import dev.spawnkit.gameplay.StandardActions
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,6 +50,89 @@ class KitUiTest {
             assertEquals(0, onAllNodesWithTag("kit:hero-side").fetchSemanticsNodes().size)
         }
 
+    /** The world box of the first object named [name]: x, y, width and height of its sprite. */
+    private fun EditorState.box(name: String): List<Double> =
+        scene.objects.first { it.name.startsWith(name) }.let {
+            val at = it.component("graphics:transform")!!.values
+            val sprite = it.component("graphics:sprite")!!.values
+            listOf(at["x"] as Double, at["y"] as Double, sprite["width"] as Double, sprite["height"] as Double)
+        }
+
+    @Test
+    fun waterPlacedAfterTheHeroStepsAwayFromIt() =
+        runDesktopComposeUiTest(width = 1440, height = 900) {
+            val state = EditorState()
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
+            tap("kit-view:Side")
+            tap("kit-cat:Characters")
+            tap("kit:hero-side")
+            tap("kit-cat:Tiles")
+            tap("kit:water")
+            val (heroX, heroY, heroWidth) = state.box("Side-view hero")
+            val (waterX, waterY, waterWidth) = state.box("Water")
+            assertEquals(heroY, waterY, "the water stays at the same height")
+            assertTrue(waterX - waterWidth / 2 > heroX + heroWidth / 2, "the water steps right, clear of the hero: $waterX vs $heroX")
+        }
+
+    @Test
+    fun aHeroPlacedAfterWaterAndTheFlagDoesNotLandOnThem() =
+        runDesktopComposeUiTest(width = 1440, height = 900) {
+            val state = EditorState()
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
+            tap("kit-view:Side")
+            tap("kit-cat:Tiles")
+            tap("kit:water")
+            tap("kit-cat:Items")
+            tap("kit:flag")
+            tap("kit-cat:Characters")
+            tap("kit:hero-side")
+
+            fun apart(
+                a: String,
+                b: String,
+            ) {
+                val (ax, _, aw) = state.box(a)
+                val (bx, _, bw) = state.box(b)
+                assertTrue(ax + aw / 2 < bx - bw / 2 || bx + bw / 2 < ax - aw / 2, "$a at $ax and $b at $bx do not overlap")
+            }
+            apart("Flag", "Water")
+            apart("Side-view hero", "Water")
+            apart("Side-view hero", "Flag")
+        }
+
+    @Test
+    fun groundPlacedAfterTheHeroLiesUnderIt() =
+        runDesktopComposeUiTest(width = 1440, height = 900) {
+            val state = EditorState()
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
+            tap("kit-view:Side")
+            tap("kit-cat:Characters")
+            tap("kit:hero-side")
+            val hero = assertNotNull(state.selection)
+            tap("kit-cat:Tiles")
+            tap("kit:grass-ground")
+            val (heroX, heroY, _, heroHeight) = state.box("Side-view hero")
+            val (groundX, groundY, _, groundHeight) = state.box("Grass")
+            assertEquals(heroX to heroY, groundX to groundY, "the ground does not step: it goes at the centre of the view")
+
+            mainClock.autoAdvance = false
+            onNodeWithTag("play").performClick()
+            mainClock.advanceTimeBy(1_000)
+            val session = assertNotNull(state.play)
+            val entity = assertNotNull(session.scene.entity(hero))
+
+            fun y() = assertNotNull(session.scene.world.get(entity, state.engine.graphics.transform)).y
+            val top = groundY - groundHeight / 2
+            assertTrue(abs(y() + heroHeight / 2 - top) < 0.01, "after a second the hero stands on the ground: ${y()} vs top $top")
+            val rested = y()
+            mainClock.advanceTimeBy(500)
+            assertTrue(abs(y() - rested) < 1e-6, "and rests there")
+            assertNull(state.playProblem())
+            onNodeWithTag("stop").performClick()
+            mainClock.advanceTimeBy(100)
+            mainClock.autoAdvance = true
+        }
+
     private fun check(compact: Boolean) =
         runDesktopComposeUiTest(width = if (compact) 412 else 1440, height = if (compact) 915 else 900) {
             val state = EditorState()
@@ -69,6 +153,20 @@ class KitUiTest {
             )
             tap("kit-cat:Items")
             tap("kit:coin")
+            val coin =
+                state.scene.objects
+                    .first { it.name.startsWith("Coin") }
+                    .id
+
+            fun top(name: String) =
+                state.scene.objects.first { it.name.startsWith(name) }.let {
+                    val values = it.component("graphics:transform")!!.values
+                    val height = it.component("graphics:sprite")!!.values["height"] as Double
+                    (values["y"] as Double) to height
+                }
+            val (groundY, groundHeight) = top("Grass")
+            val (coinY, coinHeight) = top("Coin")
+            assertTrue(abs(coinY + coinHeight / 2 - (groundY - groundHeight / 2)) < 0.01, "the coin's bottom rests on the grass")
             screenshot(if (compact) "kit-phone-shelf.png" else "kit-desktop-shelf.png")
 
             val objects = state.scene.objects
@@ -87,10 +185,23 @@ class KitUiTest {
 
             fun y() = assertNotNull(world.get(entity, state.engine.graphics.transform)).y
             val before = y()
+            mainClock.advanceTimeBy(1_000)
+            assertNotNull(session.scene.entity(coin), "the coin is still there after a second with no input")
+            val scoreLabel =
+                state.scene.objects
+                    .first { it.name == "Score" }
+                    .id
+            val score = assertNotNull(session.scene.entity(scoreLabel))
+            assertEquals("Score: 0", assertNotNull(world.get(score, state.engine.graphics.text)).text, "no score yet")
             mainClock.advanceTimeBy(500)
             assertTrue(abs(y() - before) < 1e-6, "the hero rests on the ground: $before vs ${y()}")
             assertNull(state.playProblem())
             screenshot(if (compact) "kit-phone.png" else "kit-desktop.png")
+            // Walk right with no dragging: the hero reaches the coin and Score reads 1.
+            session.press(StandardActions.RIGHT, "touch")
+            mainClock.advanceTimeBy(1_500)
+            session.release(StandardActions.RIGHT, "touch")
+            assertEquals("Score: 1", assertNotNull(world.get(score, state.engine.graphics.text)).text, "walking right collects the coin")
             onNodeWithTag("stop").performClick()
             mainClock.advanceTimeBy(100)
             mainClock.autoAdvance = true
