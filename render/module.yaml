@@ -26,5 +26,5 @@ settings:
     namespace: dev.spawnkit.render
   compose:
     resources:
-      # Same package as the Compose Gradle plugin generated (root project "SpawnKit", module ":render").
+      # Same package the former Compose Gradle plugin generated (root project "SpawnKit", module ":render").
       packageName: spawnkit.render.generated.resources

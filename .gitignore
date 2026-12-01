@@ -1,6 +1,5 @@
 *.iml
 .kotlin
-.gradle
 **/build/
 xcuserdata
 !src/**/build/
@@ -44,3 +43,4 @@ bin/
 # JVM crash logs
 hs_err_pid*.log
 replay_pid*.log
+__pycache__/

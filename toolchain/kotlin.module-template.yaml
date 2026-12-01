@@ -1,5 +1,4 @@
-# Applied by every SpawnKit module (replaces the Kotlin/JDK parts of build-logic). Keep versions aligned with
-# gradle/libs.versions.toml while Gradle and the Kotlin Toolchain coexist (issue #58).
+# Applied by every SpawnKit module: the single source of the Kotlin and JDK versions.
 settings:
   kotlin:
     version: 2.4.21
