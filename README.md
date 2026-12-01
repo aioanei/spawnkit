@@ -44,12 +44,12 @@ after changes to the player or its dependencies.
 | --- | --- |
 | **Desktop (Windows, macOS, Linux)** | Run `./kotlin run -m desktopApp` from a graphical session. Use `./kotlin package -m desktopApp` to build the executable JAR. |
 | **Android** | Install the Android SDK and set `ANDROID_HOME`. Install the SDK platform and build-tools versions pinned in [the Android template](toolchain/android.module-template.yaml). Start an emulator or connect a device with USB debugging, then run `./kotlin run -m androidApp`. Use `./kotlin build -m androidApp` to produce the debug APK. |
-| **iOS simulator** | On macOS, install Xcode with an iOS simulator runtime and make JDK 21 available to Gradle. Run `open app/iosApp/iosApp.xcodeproj`, select the `iosApp` scheme and an iPhone simulator, then press Run. Xcode’s build phase uses the Gradle wrapper to supply the Kotlin framework. |
+| **iOS simulator** | On macOS, install Xcode with an iOS simulator runtime, then run `./kotlin run -m iosApp -p iosSimulatorArm64`. Add `-d <simulator-udid>` to choose a device. |
 | **Web (WebAssembly)** | Run `./kotlin run -m webApp` and open the local address it prints in a current desktop browser. Choose **Start creating** for the editor. Use `./kotlin build -m webApp -v release` to build a static directory for hosting. |
 | **Arcade server** | Run `./kotlin run -m server` and open `http://localhost:8080/`. The Arcade and its SQLite data run locally. Local email-account testing and optional live AI setup are in the [hosting guide](docs/arcade-hosting.md). |
 
 Run `./kotlin check ktlint` and `./kotlin test -p jvm -p android` for the Kotlin Toolchain checks. Gradle runs the
-required GitHub check and supplies the existing iOS integration. [Build details and platform tests](docs/kotlin-toolchain.md).
+required GitHub check. [Build details and platform tests](docs/kotlin-toolchain.md).
 
 ## Create, test, and release
 

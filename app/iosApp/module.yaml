@@ -1,0 +1,9 @@
+product: ios/app
+
+apply:
+  - //toolchain/kotlin.module-template.yaml
+  - //toolchain/compose.module-template.yaml
+  - //toolchain/lint.module-template.yaml
+
+dependencies:
+  - //app/shared

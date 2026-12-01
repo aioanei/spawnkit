@@ -34,7 +34,8 @@ Facts established with Toolchain 0.14.1 are in [Kotlin Toolchain](../kotlin-tool
   - Sources move once to the Toolchain layout, and Gradle reads the same directories while both builds coexist.
   - Gradle remains the required CI check until the Toolchain job matches its coverage on `main`.
   - Gradle files are deleted gate by gate.
-  - Remaining Gradle uses are numbered exceptions with revisit triggers (G1–G8).
+  - Remaining Gradle uses are numbered exceptions with revisit triggers (G1–G8; G5, the iOS Xcode app, closed
+    with K3).
 - **Release Manager build engine.** Releases that cannot be served by the universal player and package (ADR-0007)
   are built by the Kotlin Toolchain. That covers per-game identity, store formats, native SDKs such as AdMob, and
   compiled extensions.
@@ -60,8 +61,8 @@ Facts established with Toolchain 0.14.1 are in [Kotlin Toolchain](../kotlin-tool
 - The Release Manager depends on remote infrastructure for compiled releases: workers, secret storage and
   queueing. The universal-player paths (web export, Arcade, Android repack) stay available without it, so local
   creation and play never require an account or network.
-- Kotlin/JS tests, the JS web bundle, desktop installers, the existing iOS Xcode app and the benchmark executables
-  stay on Gradle until their recorded triggers are met.
+- Kotlin/JS tests, the JS web bundle, desktop installers and the benchmark executables stay on Gradle until their
+  recorded triggers are met. The iOS creator is a Toolchain module since K3.
 - Contest positioning: SpawnKit demonstrates KMP, Compose Multiplatform, Koog, Ktor and the Kotlin Toolchain
   together. The Toolchain is also what lets non-programmers ship their own multiplatform games. Claims are limited
   to verified capabilities.

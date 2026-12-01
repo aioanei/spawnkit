@@ -24,7 +24,7 @@ Windows, use `.\kotlin.bat`. Set `KOTLIN_CLI_NO_WELCOME_BANNER=1` in scripts.
 | Lint | `./kotlin check ktlint` | `./gradlew spotlessCheck` |
 | Tests per platform | `./kotlin test -p jvm -p android` · `-p mingwX64` (Windows) · `-p linuxX64` (Linux) · `-p iosSimulatorArm64` (macOS) | `./gradlew allJvmAndWebTests`, `localNativeTests` |
 | One module | `./kotlin test -m runtime -p jvm` (module name = directory name) | `./gradlew :core:runtime:jvmTest` |
-| Creator apps | `./kotlin run -m desktopApp` · `run -m webApp` · `run -m androidApp` | `:app:desktopApp:run` etc. |
+| Creator apps | `./kotlin run -m desktopApp` · `run -m webApp` · `run -m androidApp` · `run -m iosApp -p iosSimulatorArm64` (macOS) | `:app:desktopApp:run` etc. |
 | Packages | `./kotlin build -m androidApp` (debug APK) · `package -m androidApp` (release AAB) · `package -m desktopApp` / `-m server` (executable JAR) | `assembleDebug` etc. |
 | Server | `./kotlin run -m server` | `./gradlew :server:run` |
 
@@ -78,7 +78,7 @@ which have the environment requirements described below.
 | Kotlin/JS tests | **Not supported** in 0.14.1 | `kotlin test -p js`: "No test tasks were found for platforms: JS". Exception G1. |
 | Wasm tests | **Supported in a headless browser via Playwright** (Gradle uses Node). Must not run on hosts with an ancestor `package.json` (known issue 1). | Browser tests pass on `main`. See [K2 evidence](#k2-ci-parity). |
 | linuxX64 / iOS simulator tests | **Supported** | CI (PR #65): linuxX64 231/231 on the Linux runner; `kotlin test -p iosSimulatorArm64` 248/248 on the macOS runner |
-| iOS framework for `app/iosApp` | **Different model.** The Toolchain builds iOS apps from an `ios/app` module and generates its own Xcode project; a `kmp/lib` does not export frameworks to an external Xcode project. | Exception G5 |
+| iOS creator app | **Supported** as an `ios/app` module with a Toolchain-generated Xcode project. | [Run the iOS creator](#ios-creator) |
 | Desktop installers (MSI, DMG, DEB) | **Not supported** (package formats: `jar`, `executable-jar`, `aab`, `maven-central-bundle`, `ipa`) | Exception G4 |
 | Multi-target benchmark executables | Application products are single-platform, and JS applications cannot run | Exception G6 |
 | Koog | Not in the repository yet; the `ai` module arrives with C7. Koog is a plain multiplatform library with no build plugin, so `$libs` dependencies suffice. | To be verified in the C7 PR |
@@ -138,10 +138,22 @@ The K2 plan calls for both workflows to pass on five consecutive pushes to `main
 | G2 | Wasm tests under Node (`wasmJsNodeTest`) | Toolchain's browser step is green on `main`; it exercises Chromium while Gradle exercises Node | When Node is supported by the Toolchain or the project drops Node coverage for Wasm |
 | G3 | Kotlin/JS creator bundle (`app/webApp` JS target) | `js/app` cannot run or package | When `js/app` leaves preview; the Wasm creator is the primary web target |
 | G4 | Desktop installers (`compose.desktop.nativeDistributions`) | No installer formats | Replace with a `jpackage` local plugin per OS worker (Release Manager K6) |
-| G5 | iOS framework for `app/iosApp` (`linkDebugFrameworkIosSimulatorArm64`) | Toolchain iOS apps use an `ios/app` module with a generated Xcode project | K3, on macOS, with a self-contained `Info.plist` |
 | G6 | `benchmarks/runtimeStorage` multi-target executables | Single-platform app products; JS apps cannot run | When restructured into per-platform app modules, or when the Toolchain adds multi-platform runnable products |
 | G7 | Required CI check `build` | Toolchain parity must be proven on `main` first | K2 exit criteria in the [plan](plans/2026-11-20-engine-foundation-revision.md#kotlin-toolchain-track-k) |
 | G8 | Spotless for `build-logic`, `*.gradle.kts` and the local plugin sources (`plugins/*`) | Gradle-only files; the `lint` template is not applied to plugin modules themselves | K4: delete the Gradle files and lint `plugins/*` from the Toolchain (for example an aggregate ktlint task) before removing Spotless |
+
+## iOS creator
+
+On macOS with Xcode and an installed iOS simulator runtime, use `./kotlin build -m iosApp -p iosSimulatorArm64`
+or `./kotlin run -m iosApp -p iosSimulatorArm64`. Add `-d <simulator-udid>` to choose a device. CI launches the
+app and uploads a screenshot to the `spawnkit-ios-simulator` artifact.
+
+The project in `app/iosApp/module.xcodeproj` comes from the pinned Toolchain's project generator. It keeps the
+SpawnKit bundle identifier, app icon, accent color and iOS 18.2 minimum deployment version. The `ios/app` module
+depends on `app/shared` and uses `KotlinModules` to call the existing Compose entry point.
+
+The creator keeps recovery drafts on iOS. Project file picking and release from iOS await platform implementations.
+Signing a device build or IPA needs an Apple development team configured in Xcode.
 
 ## Known issues
 
@@ -202,7 +214,6 @@ The K2 plan calls for both workflows to pass on five consecutive pushes to `main
   - Skills and MCP were configured.
 - **Remaining:**
   - K2: Toolchain becomes the required CI check.
-  - K3: `ios/app`.
   - K4: Gradle removal, except recorded exceptions.
   - K5–K6: Release Manager build service.
 

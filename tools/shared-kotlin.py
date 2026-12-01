@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_GROUPS = {"ai", "app", "core", "player", "render", "server"}
-COMMON_MODULES = {"ai", "app/shared", "player/playerKit", "player/shared", "render"}
+COMMON_MODULES = {"ai", "app/shared", "player/playerKit", "render"}
 
 
 def main():

@@ -4,6 +4,7 @@ modules:
   - ai
   - app/androidApp
   - app/desktopApp
+  - app/iosApp
   - app/shared
   - app/webApp
   - core/editing
