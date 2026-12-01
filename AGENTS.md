@@ -36,23 +36,27 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   ground, Jump, Set speed, riding moving platforms) and camera follow, each with catalog parity and phone/desktop
   builder tests ([gameplay](docs/gameplay.md#platform-physics-and-camera-follow-c14b)).
 - **Done:** C15 home screen kit and images, C12 test ads and purchases, and C17 complete-game templates (PRs #99–#103).
-- **In review:** C16 Character Forge (PRs #104, #105), live Anthropic tool calls (#106), C13a Game Architect (#107) and
+- **Done:** C16 Character Forge (PRs #104, #105), live Anthropic tool calls (#106), C13a Game Architect (#107) and
   C13b AI-first builder: the chat first, changes applied right away with Revert, prompt-first New game and the labelled
-  whole-game replay ([AI Studio](docs/ai-studio.md#ai-first-builder-c13b)), with C13c's live whole game on Android.
-- **In review:** C11c sync: Save to my account and Open from my account, with revisions
-  ([project files](docs/project-persistence.md)), the Arcade page with likes and My played games, and the deploy
-  steps with trusted-proxy addresses ([hosting](docs/arcade-hosting.md#deploy-c11c)).
-- **In review:** C20 pixel kit (PR #122): sprite sheets, 34 original pixel-art sheets, 35 ready-to-play pieces, `add_kit_piece` and the
-  Kit shelf ([gameplay](docs/gameplay.md#pixel-kit-c20)), on `feat/120-pixel-kit`.
-- **In review:** C21 movement, physics and views (PR #123, on `feat/121-movement-views`, stacked on C20): Controls,
-  Mover, Animate, upgraded physics, camera views, top-down kit variants and the Forest Quest preset
+  whole-game replay ([AI Studio](docs/ai-studio.md#ai-first-builder-c13b)), with C13c's live whole game on Android (#108).
+- **Done:** C11c sync: Save to my account and Open from my account, with revisions
+  ([project files](docs/project-persistence.md)), the Arcade page with likes and My played games, and deployment with
+  trusted-proxy addresses ([hosting](docs/arcade-hosting.md#deploy-c11c)) (PRs #109–#112, #116). The Arcade is live
+  on the owner's domain (PR #117).
+- **Done:** C20 pixel kit (PR #122): sprite sheets, 34 original pixel-art sheets, 35 ready-to-play pieces,
+  `add_kit_piece` and the Kit shelf ([gameplay](docs/gameplay.md#pixel-kit-c20)).
+- **Done:** C21 movement, physics and views (PR #123): Controls, Mover, Animate, upgraded physics, camera views
+  (which cover the C18 stretch), top-down kit variants and the Forest Quest preset
   ([gameplay](docs/gameplay.md#movement-physics-and-views-c21)).
+- **Done:** K2, the Kotlin Toolchain test parity evidence (PR #125), and the C8 rehearsal: README, screencast script
+  and essay draft (PR #124).
 - **Dropped (owner, 2026-11-29):** Google and Apple sign-in. Email and password accounts are the login, and
   dependencies stay Apache-2.0 or MIT ([ADR-0010](docs/adr/0010-accounts-on-ktor.md#update-2026-11-29-email-only)).
-- **Now:** C11c deployment on Azure, C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) and C8 (owner decisions 2026-11-22 and 23, [design](docs/design/2026-11-22-title-screens-presets-accounts-ads.md),
-  [ADR-0010](docs/adr/0010-accounts-on-ktor.md), [ADR-0011](docs/adr/0011-hosted-ai-model-proxy.md)), in the
-  [contest delivery track](docs/plans/2026-11-20-engine-foundation-revision.md#contest-delivery-track). Track K
-  continues alongside. Check the latest checkpoint in `PROGRESS.md` before continuing.
+- **Now:** C8 release steps, which are the owner's: review the essay and any recording, tag `v0.1.0-contest` and
+  submit ([contest delivery track](docs/plans/2026-11-20-engine-foundation-revision.md#contest-delivery-track)).
+  C19 visual redesign ([#98](https://github.com/aioanei/spawnkit/issues/98)) is the owner's, with their own design
+  tools. Track K: K3 iOS app (PR #126) and K5 Android release workspace (PR #127) are in review; K4, retiring Gradle,
+  waits until after the contest. Check the latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.
 - **Preserve:** completed work and player checkpoint `b2bf830` on `feat/6-player-shells`.
