@@ -261,9 +261,17 @@ private fun ExpandedLayout(
                         Modifier.fillMaxWidth(),
                     )
                     when (panel) {
-                        SidePanel.Properties -> Inspector(state, Modifier.weight(1f), onAskAi = askAi)
-                        SidePanel.Rules -> RulesPanel(state, Modifier.weight(1f), onAskAi = askAi)
-                        SidePanel.Assistant -> AssistantPanel(assistant, Modifier.weight(1f), signInForAi)
+                        SidePanel.Properties -> {
+                            Inspector(state, Modifier.weight(1f), onAskAi = askAi)
+                        }
+
+                        SidePanel.Rules -> {
+                            RulesPanel(state, Modifier.weight(1f), onAskAi = askAi)
+                        }
+
+                        SidePanel.Assistant -> {
+                            AssistantPanel(assistant, Modifier.weight(1f), signInForAi) { onAccount(AccountIntent.Generate) }
+                        }
                     }
                 }
             }
@@ -330,7 +338,9 @@ private fun CompactLayout(
                             Box(Modifier.height(panelHeight).fillMaxWidth()) {
                                 when (tab) {
                                     0 -> {
-                                        AssistantPanel(assistant, Modifier.fillMaxSize(), signInForAi)
+                                        AssistantPanel(assistant, Modifier.fillMaxSize(), signInForAi) {
+                                            onAccount(AccountIntent.Generate)
+                                        }
                                     }
 
                                     1 -> {

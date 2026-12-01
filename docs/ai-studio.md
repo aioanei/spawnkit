@@ -425,7 +425,25 @@ for what the kit lacks." `GameArchitectTest` asserts the prompt names `add_kit_p
 the same prompt (`HostedAi.kt`), so `:server:test` still passes. The tool itself is derived from the operation
 catalog ([operation-catalog.md](operation-catalog.md#pixel-kit-operation-c20)).
 
-## Evidence
+## Change cards in the chat (C19)
+
+The AI tab follows the grayscale design (issue [#98](https://github.com/aioanei/spawnkit/issues/98)). The
+creator's prompt is a quote block. What it changed hangs off it on a thin rule that ends in a square marker.
+
+- **Cards.** An applied change keeps cards, built from the staged changes before they are accepted
+  (`changeCards` in `app/shared/.../assistant/ChangeCards.kt`):
+  - **One card per property whose value changed.** It is titled "object · scene" and shows the value before and
+    after in the inspector's words: numbers, Yes/No, colour hex, choice labels and object names.
+  - **One card per object whose rules changed.** "See the rule" opens its When / And if / Do blocks, and a single
+    changed block is shown before and after.
+- **Limits.**
+  - Objects created by the same change get no card; "Show changes" still lists every step.
+  - At most three cards are shown, and the rest are counted.
+  - Review first shows the same cards on the proposal.
+- **Signed out.** The panel shows the design's "Example AI edit", marked as an example, and a full-width "Sign in to
+  use AI" that opens the account screen.
+- **Tests.** `ChangeCardsTest`, `AssistantChatTest`, and `AiChangeUiTest` on a phone and a desktop.
+
 
 - `StagedChangesTest` (`core/editing`, 3 tests): the workspace is untouched until accept; accept is one undo step;
   stale proposals are refused; discard is harmless; staged IDs match after undo retired IDs.

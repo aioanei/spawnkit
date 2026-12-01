@@ -332,6 +332,9 @@ class AssistantState(
         if (rejected) chat += ChatEntry.Note("You rejected the changes. Nothing in your game changed.")
     }
 
+    /** Change cards for a [proposal] waiting for review. */
+    fun cards(proposal: AgentOutcome.Proposal): List<ChangeCard> = changeCards(proposal.changes, editor.engine.runtime.catalog)
+
     /** Applies [proposal] as one undo step and adds it to the chat; a refusal leaves the game unchanged. */
     private fun apply(
         active: AgentSession,

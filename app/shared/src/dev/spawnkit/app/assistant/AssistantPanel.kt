@@ -66,12 +66,15 @@ fun AssistantPanel(
     assistant: AssistantState,
     modifier: Modifier = Modifier,
     signIn: (() -> Unit)? = null,
+    onSignIn: (() -> Unit)? = null,
 ) {
     LaunchedEffect(assistant.gameKey) { assistant.refresh() }
     var settings by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     // Keep the newest message, step, question or notice in view, as chats do.
     LaunchedEffect(assistant.chat.size, assistant.outcome, assistant.progress.size, assistant.notice, assistant.running) {
+        // The welcome (and its example) reads from the top; a conversation follows its newest message.
+        if (assistant.chat.isEmpty() && !assistant.running && assistant.outcome == null && assistant.notice == null) return@LaunchedEffect
         withFrameNanos { } // let the new content be measured first
         scroll.animateScrollTo(scroll.maxValue)
     }
@@ -97,7 +100,7 @@ fun AssistantPanel(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (settings) Settings(assistant)
-            if (assistant.chat.isEmpty() && !assistant.running && assistant.outcome == null) Welcome(assistant)
+            if (assistant.chat.isEmpty() && !assistant.running && assistant.outcome == null) Welcome(assistant, onSignIn)
             assistant.chat.forEachIndexed { index, entry -> Entry(assistant, entry, index) }
             Progress(assistant)
             when (val outcome = assistant.outcome) {
@@ -106,7 +109,7 @@ fun AssistantPanel(
                 is AgentOutcome.Confirmation -> Confirmation(assistant, outcome)
                 is AgentOutcome.Answer, is AgentOutcome.Failed, null -> Unit
             }
-            assistant.notice?.let { Text(it, Modifier.testTag("assistant-notice"), color = MaterialTheme.colorScheme.tertiary) }
+            assistant.notice?.let { Text(it, Modifier.testTag("assistant-notice"), color = MaterialTheme.colorScheme.onSurface) }
             Text(
                 assistant.costText,
                 Modifier.padding(bottom = 4.dp).testTag("assistant-cost"),
@@ -114,7 +117,7 @@ fun AssistantPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Composer(assistant, signIn)
     }
 }
@@ -131,7 +134,23 @@ fun AskAiButton(onClick: () -> Unit) {
 
 /** An empty conversation: what the assistant can do, how to get SpawnKit AI, and prompts to start from. */
 @Composable
-private fun Welcome(assistant: AssistantState) {
+private fun Welcome(
+    assistant: AssistantState,
+    onSignIn: (() -> Unit)?,
+) {
+    if (assistant.needsSignIn) {
+        // The design's example, marked as one: what a prompt does, before the creator can try it (C19).
+        Text("Example AI edit", Modifier.testTag("assistant-example"), style = MaterialTheme.typography.titleSmall)
+        PromptQuote("\u201cMake this coin worth 5.\u201d")
+        ThreadResult {
+            ChangeFrame(Modifier.semantics { contentDescription = "Example change to Coin 1" }) {
+                ChangeCardView(ExampleCard, "assistant-example-card", "assistant-example-rule")
+            }
+        }
+        if (onSignIn != null) {
+            Button(onSignIn, Modifier.fillMaxWidth().testTag("assistant-sign-in")) { Text("Sign in to use AI") }
+        }
+    }
     Text(
         "Describe what to build or change. The assistant uses the builder's own tools, applies its changes right away, " +
             "and you can revert them or edit everything by hand.",
@@ -163,11 +182,11 @@ private fun Entry(
 ) {
     when (entry) {
         is ChatEntry.Request -> {
-            Bubble(entry.text, mine = true, Modifier.testTag("chat-request-$index"))
+            PromptQuote(entry.text, Modifier.testTag("chat-request-$index"))
         }
 
         is ChatEntry.Reply -> {
-            Bubble(entry.text, mine = false, Modifier.testTag("chat-reply-$index"))
+            Text(entry.text, Modifier.fillMaxWidth().testTag("chat-reply-$index"), style = MaterialTheme.typography.bodyMedium)
         }
 
         is ChatEntry.Applied -> {
@@ -186,24 +205,6 @@ private fun Entry(
     }
 }
 
-/** A message: the creator's on the right, the assistant's on the left. */
-@Composable
-private fun Bubble(
-    text: String,
-    mine: Boolean,
-    modifier: Modifier,
-) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-        Surface(
-            Modifier.widthIn(max = 520.dp),
-            color = if (mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(text, modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
 /** Changes applied as one undo step: the summary, the steps on request, and Revert while it is still the latest step. */
 @Composable
 private fun Applied(
@@ -214,46 +215,79 @@ private fun Applied(
     var open by remember(entry) { mutableStateOf(false) }
     val revertible = assistant.canRevert(entry)
     val reverted = assistant.isReverted(entry)
-    Surface(
-        Modifier.fillMaxWidth().testTag("chat-applied-$index"),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium,
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                when {
-                    reverted -> "↶ Reverted"
-                    entry.replay -> "✓ Applied to your game · from the replay (no model was called)"
-                    else -> "✓ Applied to your game"
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = if (reverted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary,
-            )
-            Text(entry.text, style = MaterialTheme.typography.bodyMedium)
-            val count = entry.steps.size
-            TextButton({ open = !open }, Modifier.heightIn(min = 48.dp).testTag("chat-steps-$index")) {
-                Text(if (open) "Hide changes" else "Show $count ${if (count == 1) "change" else "changes"}")
-            }
-            if (open) entry.steps.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-            if (!reverted) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        { assistant.revert(entry) },
-                        Modifier.heightIn(min = 48.dp).testTag("chat-revert-$index"),
-                        enabled = revertible,
-                    ) { Text("Revert") }
-                    if (!revertible) {
+    ThreadResult {
+        ChangeFrame(Modifier.testTag("chat-applied-$index")) {
+            Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    when {
+                        reverted -> "↶ Reverted"
+                        entry.replay -> "✓ Applied to your game · from the replay (no model was called)"
+                        else -> "✓ Applied to your game"
+                    },
+                    Modifier.padding(start = 11.dp, end = 11.dp, top = 10.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (reverted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(entry.text, Modifier.padding(horizontal = 11.dp), style = MaterialTheme.typography.bodyMedium)
+                ChangeCards(entry.changes, index)
+                val count = entry.steps.size
+                TextButton({ open = !open }, Modifier.padding(horizontal = 3.dp).testTag("chat-steps-$index")) {
+                    Text(if (open) "Hide changes" else "Show $count ${if (count == 1) "change" else "changes"}")
+                }
+                if (open) {
+                    entry.steps.forEach {
                         Text(
-                            if (assistant.playing) "Stop the game to revert." else "Changed since. Use Undo (↶) to step back.",
-                            Modifier.weight(1f),
+                            "• $it",
+                            Modifier.padding(horizontal = 11.dp),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+                if (!reverted) {
+                    Row(
+                        Modifier.padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            { assistant.revert(entry) },
+                            Modifier.heightIn(min = 48.dp).testTag("chat-revert-$index"),
+                            enabled = revertible,
+                        ) { Text("Revert") }
+                        if (!revertible) {
+                            Text(
+                                if (assistant.playing) "Stop the game to revert." else "Changed since. Use Undo (↶) to step back.",
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** Up to three change cards under a change, separated by dividers; more are counted. */
+@Composable
+private fun ChangeCards(
+    cards: List<ChangeCard>,
+    index: Int,
+) {
+    cards.take(MAX_CARDS).forEachIndexed { k, card ->
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        ChangeCardView(card, "chat-change-$index-$k", "chat-rule-$index-$k")
+    }
+    if (cards.size > MAX_CARDS) {
+        Text(
+            "and ${cards.size - MAX_CARDS} more in the changes below",
+            Modifier.padding(horizontal = 11.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (cards.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** What the assistant is doing for the current request. */
@@ -316,9 +350,10 @@ private fun Proposal(
     assistant: AssistantState,
     proposal: AgentOutcome.Proposal,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+    ChangeFrame {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(proposal.summary, fontWeight = FontWeight.SemiBold)
+            ChangeCards(assistant.cards(proposal), -1)
             Text("Changes to review:", style = MaterialTheme.typography.bodySmall)
             proposal.steps.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
             Text(
@@ -504,3 +539,6 @@ private fun KeySettings(assistant: AssistantState) {
 
 /** Progress lines shown while a long request runs. */
 private const val MAX_PROGRESS = 8
+
+/** Change cards shown under one change; the full list stays behind "Show changes". */
+private const val MAX_CARDS = 3
