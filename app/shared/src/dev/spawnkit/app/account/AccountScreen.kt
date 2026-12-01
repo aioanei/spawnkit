@@ -322,7 +322,13 @@ private fun SignedOut(
 /** A straight divider between the form and the other choices. */
 @Composable
 private fun Rule() {
-    Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+    Box(
+        Modifier
+            .padding(vertical = 4.dp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant),
+    )
 }
 
 @Composable

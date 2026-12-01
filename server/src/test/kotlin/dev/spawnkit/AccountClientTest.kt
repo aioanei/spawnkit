@@ -177,11 +177,12 @@ class AccountClientTest {
             val session = api.verify("ada@example.com", mail.lastCode("ada@example.com"))
 
             assertEquals(AccountClient.COOKIE_SESSION, session.token, "the real token never reaches page scripts")
-            val signIn = client.post("/api/auth/sign-in") {
-                header(AccountClient.STUDIO_HEADER, "cookie")
-                contentType(ContentType.Application.Json)
-                setBody("""{"email":"ada@example.com","password":"correct horse"}""")
-            }
+            val signIn =
+                client.post("/api/auth/sign-in") {
+                    header(AccountClient.STUDIO_HEADER, "cookie")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":"ada@example.com","password":"correct horse"}""")
+                }
             val cookie = signIn.headers[HttpHeaders.SetCookie].orEmpty()
             assertContains(cookie, "HttpOnly")
             assertContains(cookie, "SameSite=Lax")
