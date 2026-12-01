@@ -79,9 +79,9 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
             archive.extractall(workspace, filter="data")
         player = workspace / "player-android"
         (workspace / PLAYER_TEMPLATE).rename(player)
-        module = player / "module.yaml"
-        module.write_text(
-            module.read_text(encoding="utf-8").format(
+        module_template = player / "module.yaml.in"
+        (player / "module.yaml").write_text(
+            module_template.read_text(encoding="utf-8").format(
                 application_id=json.dumps(application_id),
                 name=json.dumps(name, ensure_ascii=False),
                 version_code=version_code,
@@ -89,8 +89,9 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
             ),
             encoding="utf-8",
         )
+        module_template.unlink()
         (workspace / "project.yaml").write_text(
-            "modules:\n" + "".join(f"  - {item}\n" for item in (*MODULES, "player-android"))
+            "modules:\n" + "".join(f"  - {item}\n" for item in sorted((*MODULES, "player-android")))
             + "plugins:\n" + "".join(f"  - ./plugins/{item}\n" for item in PLUGINS),
             encoding="utf-8",
         )
