@@ -112,7 +112,8 @@ fun EditorScreen(
     releasePlatform: ReleasePlatform = rememberReleasePlatform(),
     secrets: SecretStore = rememberSecretStore(),
     liveModel: (String) -> AgentModel = { KoogModel.anthropic(it) },
-    accountService: (String) -> AccountService = { AccountClient(it, sharedHttpClient) },
+    // null: the real client. The web Studio shares its server's origin, so its session is an HttpOnly cookie.
+    accountService: ((String) -> AccountService)? = null,
     launch: String = "",
     initialTemplate: String? = null,
     initialAccount: AccountIntent? = null,
@@ -122,7 +123,12 @@ fun EditorScreen(
     var releasing by remember { mutableStateOf(false) }
     var accountIntent by remember { mutableStateOf(initialAccount) }
     val scope = rememberCoroutineScope()
-    val accounts = remember(secrets) { AccountState(secrets, scope, accountService, defaultServer = defaultServer) }
+    // A saved sign-in shows from the first frame; the server check runs after.
+    val accounts =
+        remember(secrets) {
+            val service = accountService ?: { address: String -> AccountClient(address, sharedHttpClient, cookieSession = browser) }
+            AccountState(secrets, scope, service, defaultServer = defaultServer)
+        }
     LaunchedEffect(accounts) { accounts.start() }
     val assistant =
         remember(state, secrets) { AssistantState(state, secrets, scope, liveModel, accounts::hostedChoice, accounts::photoForge) }
@@ -194,7 +200,11 @@ fun EditorScreen(
                 }
             AccountScreen(
                 accounts,
-                if (secrets.persistent) secrets.where else "memory until you close Studio",
+                when {
+                    browser -> "a secure browser cookie that page scripts can't read"
+                    secrets.persistent -> secrets.where
+                    else -> "memory until you close Studio"
+                },
                 intent,
                 onContinue =
                     next?.let { action ->

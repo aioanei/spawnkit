@@ -6,17 +6,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.spawnkit.app.account.AccountIntent
+import dev.spawnkit.app.account.AccountState
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.persistence.ProjectSession
 import dev.spawnkit.app.persistence.rememberProjectFiles
 import dev.spawnkit.editing.RecoveryResult
 
 /**
- * Opens the shared builder. [welcome] offers a first-use project chooser on browser and mobile entry points.
+ * Opens the shared builder. [welcome] offers a first-use project chooser on browser and mobile entry points. Accounts
+ * use [serverAddress], or the public SpawnKit server when it is `null`.
  */
 @Composable
-fun App(welcome: Boolean = false) {
-    CreatorApp(welcome)
+fun App(
+    welcome: Boolean = false,
+    serverAddress: String? = null,
+) {
+    CreatorApp(welcome, serverAddress = serverAddress ?: AccountState.PUBLIC_SERVER)
 }
 
 /** Launch targets used by public browser links. Unknown targets open the regular workspace. */

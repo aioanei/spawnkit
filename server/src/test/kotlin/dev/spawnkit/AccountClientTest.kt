@@ -1,6 +1,7 @@
 package dev.spawnkit
 
 import dev.spawnkit.accounts.Accounts
+import dev.spawnkit.accounts.AuthResult
 import dev.spawnkit.accounts.CapturedMail
 import dev.spawnkit.accounts.authRoutes
 import dev.spawnkit.accounts.testDb
@@ -13,6 +14,16 @@ import dev.spawnkit.editing.GamePackage
 import dev.spawnkit.editing.GamePackageCodec
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.ProjectCodec
+import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.server.application.Application
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -21,6 +32,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The builder's account client (C11b) against the real C11a routes on the Ktor test host. */
@@ -152,6 +164,79 @@ class AccountClientTest {
             val offline = AccountClient("http://127.0.0.1:1", io.ktor.client.HttpClient())
             val problem = assertFailsWith<AccountException> { offline.status() }
             assertContains(problem.message.orEmpty(), "reach")
+        }
+
+    @Test
+    fun aWebStudioSessionLivesInAnHttpOnlyCookie() =
+        testApplication {
+            application {
+                authRoutes(accounts, local = true)
+                syncRoutes(accounts, SyncedProjects(db))
+            }
+            val browser = createClient { install(HttpCookies) }
+            val api = AccountClient("", browser, cookieSession = true)
+            api.register("ada@example.com", "correct horse", "Ada")
+            val session = api.verify("ada@example.com", mail.lastCode("ada@example.com"))
+
+            assertEquals(AccountClient.COOKIE_SESSION, session.token, "the real token never reaches page scripts")
+            val signIn =
+                client.post("/api/auth/sign-in") {
+                    header(AccountClient.STUDIO_HEADER, "cookie")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":"ada@example.com","password":"correct horse"}""")
+                }
+            val cookie = signIn.headers[HttpHeaders.SetCookie].orEmpty()
+            assertContains(cookie, "HttpOnly")
+            assertContains(cookie, "SameSite=Lax")
+            assertContains(signIn.bodyAsText(), "\"token\":\"cookie\"")
+
+            assertEquals("Ada", api.me(session.token).displayName)
+            assertEquals(emptyList(), api.projects(session.token))
+
+            api.signOut(session.token)
+            assertEquals(401, assertFailsWith<AccountException> { api.me(session.token) }.status)
+        }
+
+    @Test
+    fun aSessionCookieAloneDoesNotSignInApiRequests() =
+        testApplication {
+            application { authRoutes(accounts, local = true) }
+            val browser = createClient { install(HttpCookies) }
+            val api = AccountClient("", browser, cookieSession = true)
+            api.register("ada@example.com", "correct horse", "Ada")
+            api.verify("ada@example.com", mail.lastCode("ada@example.com"))
+
+            // Another site can make the browser send the cookie, but not the Studio header: no account answers.
+            assertEquals(HttpStatusCode.Unauthorized, browser.get("/api/me").status)
+        }
+
+    @Test
+    fun signingInOverAnOldCookieRevokesItAndSigningOutAlwaysClearsIt() =
+        testApplication {
+            application { authRoutes(accounts, local = true) }
+            val api = AccountClient("", createClient { install(HttpCookies) }, cookieSession = true)
+            api.register("ada@example.com", "correct horse", "Ada")
+            api.verify("ada@example.com", mail.lastCode("ada@example.com"))
+            val old = accounts.signIn("ada@example.com", "correct horse", "test") as AuthResult.SignedIn
+
+            val again =
+                client.post("/api/auth/sign-in") {
+                    header(AccountClient.STUDIO_HEADER, "cookie")
+                    header(HttpHeaders.Cookie, "spawnkit_session=${old.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":"ada@example.com","password":"correct horse"}""")
+                }
+            assertEquals(HttpStatusCode.OK, again.status)
+            assertNull(accounts.account(old.token), "the session the cookie held is revoked")
+
+            accounts.signOut(old.token)
+            val out =
+                client.post("/api/auth/sign-out") {
+                    header(AccountClient.STUDIO_HEADER, "cookie")
+                    header(HttpHeaders.Cookie, "spawnkit_session=${old.token}")
+                }
+            assertEquals(HttpStatusCode.Unauthorized, out.status)
+            assertContains(out.headers[HttpHeaders.SetCookie].orEmpty(), "spawnkit_session=;")
         }
 
     private fun testDataDir(): String =

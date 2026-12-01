@@ -95,3 +95,11 @@ Angus Mail (EPL-2.0, GPL-2.0 with Classpath Exception or EDL-1.0) were replaced 
   against the host name, AUTH PLAIN or LOGIN, UTF-8 text in Base64, line breaks refused in addresses.
 The server's Netty engine (which bundles native QUIC code under BSD, ISC and OpenSSL licences) became Ktor's CIO
 engine, and Logback (EPL-1.0 or LGPL-2.1) became SLF4J's simple logger (MIT).
+
+## Update 2026-12-01: the web Studio's session is a cookie
+
+The web Studio is served from its server's origin, so its session is the HttpOnly `spawnkit_session` cookie the Arcade
+page already used, not a token in page storage. Requests carry `X-SpawnKit-Studio: cookie`; the server reads the
+cookie only with that header (other sites cannot add it without a CORS preflight) and answers sign-in with the
+placeholder token `cookie`. Native clients still keep the token in device secure storage; iOS now uses the Keychain.
+See [the sign-in design](../design/2026-12-01-sign-in.md).
