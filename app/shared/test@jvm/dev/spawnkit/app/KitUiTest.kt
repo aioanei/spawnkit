@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
+import dev.spawnkit.gameplay.StandardActions
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,6 +74,16 @@ class KitUiTest {
                 state.scene.objects
                     .first { it.name.startsWith("Coin") }
                     .id
+
+            fun top(name: String) =
+                state.scene.objects.first { it.name.startsWith(name) }.let {
+                    val values = it.component("graphics:transform")!!.values
+                    val height = it.component("graphics:sprite")!!.values["height"] as Double
+                    (values["y"] as Double) to height
+                }
+            val (groundY, groundHeight) = top("Grass")
+            val (coinY, coinHeight) = top("Coin")
+            assertTrue(abs(coinY + coinHeight / 2 - (groundY - groundHeight / 2)) < 0.01, "the coin's bottom rests on the grass")
             screenshot(if (compact) "kit-phone-shelf.png" else "kit-desktop-shelf.png")
 
             val objects = state.scene.objects
@@ -103,6 +114,11 @@ class KitUiTest {
             assertTrue(abs(y() - before) < 1e-6, "the hero rests on the ground: $before vs ${y()}")
             assertNull(state.playProblem())
             screenshot(if (compact) "kit-phone.png" else "kit-desktop.png")
+            // Walk right with no dragging: the hero reaches the coin and Score reads 1.
+            session.press(StandardActions.RIGHT, "touch")
+            mainClock.advanceTimeBy(1_500)
+            session.release(StandardActions.RIGHT, "touch")
+            assertEquals("Score: 1", assertNotNull(world.get(score, state.engine.graphics.text)).text, "walking right collects the coin")
             onNodeWithTag("stop").performClick()
             mainClock.advanceTimeBy(100)
             mainClock.autoAdvance = true

@@ -4,7 +4,7 @@ Install the current debug APK on an emulator, then run:
     python tools/android-kit-smoke.py docs/media
 Needs Pillow. Starts a new blank project, leaving any existing saved project file alone.
 Adds Grass ground (Tiles), the Side-view hero (Characters) and a Coin (Items) from the Kit shelf, plays, and asserts
-that the canvas shows several colors and that Jump changes the screen, then holds Right so the hero walks to the coin.
+that the canvas shows several colors and that Jump changes the screen, then holds Right so the hero walks to the coin (nothing is dragged: pieces dropped on the grass rest on it).
 That "Score: 1" appears (android-kit-score.png) and the hero stands on the grass are confirmed by viewing the saved
 screenshots. Game text is drawn on the canvas, so the script cannot read
 it from the accessibility tree.
@@ -113,12 +113,6 @@ tap("Characters", scroll=True)
 tap("Side-view hero", scroll=True)
 tap("Items", scroll=True)
 tap("Coin", scroll=True)
-# The hero lands on the grass by itself; the coin starts just right of it, half inside the grass. Pan the view left (a
-# swipe from the screen edge is the Back gesture), then drag the coin up so the walking hero can reach it.
-adb("shell", "input", "swipe", "700", "1000", "400", "1000", "500")
-time.sleep(0.5)
-adb("shell", "input", "swipe", "379", "780", "379", "653", "700")
-time.sleep(0.5)
 capture("android-kit-added.png")
 tap("Play")
 time.sleep(1.5)

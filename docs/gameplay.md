@@ -312,7 +312,7 @@ tile or a background that is pixel art and already plays, without drawing or wir
   `saveSnapshot()`, so place, undo, place no longer reuses an ID (regression tests in `EditorTest` and
   `StagedChangesTest`).
 - **Kit shelf.** In the Add panel (`app/shared/.../editor/KitShelf.kt`): a view filter (All, Side, Top-down), one
-  scrolling row of category chips, and a 4-column grid of thumbnails. Tapping one calls `EditorState.addKitPiece`. It starts at the view centre and steps right (piece width + 0.5, at most 10 steps) until its box touches no tagged piece (ground and scenery are ignored, so a hero still lands on the ground), so an enemy never lands on the hero; floors and backgrounds stay at the centre. Agents pass their own x and y.
+  scrolling row of category chips, and a 4-column grid of thumbnails. Tapping one calls `EditorState.addKitPiece`. It starts at the view centre and steps right (piece width + 0.5, at most 10 steps) until its box touches no tagged piece (ground and scenery are ignored); a piece dropped on solid ground is raised to rest on top of it, so an enemy never lands on the hero; floors and backgrounds stay at the centre. Agents pass their own x and y.
   On desktop the side column splits the palette and the scene list 50/50.
 
 ### Evidence (C20)
@@ -331,7 +331,7 @@ tile or a background that is pixel art and already plays, without drawing or wir
 | `OperationParityTest` | `add_kit_piece` case, sprite sheet case | `add_kit_piece` and all six sheet properties (Columns, Rows, Frame, Row, Mirror, Repeat as tiles) give the same result by hand and by the agent tool |
 
 Android: [`tools/android-kit-smoke.py`](../tools/android-kit-smoke.py) adds grass, the Side-view hero and a coin from
-the shelf with real taps, drags the coin up to the hero's height, plays, jumps and walks right to the coin ([play](media/android-kit-play.png),
+the shelf with real taps, plays, jumps and walks right to the coin ([play](media/android-kit-play.png),
 [score](media/android-kit-score.png)).
 
 ## Catalog and rule operations (C7a)
