@@ -33,3 +33,6 @@ Operators can pin a reviewed commit with `--revision`. Only fixed resource paths
 
 This command runs at a developer or build-worker terminal. The hosted job API, sandbox, signing and creator's
 Release Manager flow are upcoming parts of K5. The generated app uses the existing test ad and purchase behavior.
+
+The Tap Targets fixture built both formats. The APK launched on an Android API 36 emulator and accepted a tap
+that raised the score to 1. [Standalone player capture](../../docs/media/android-standalone-release.png).

@@ -34,9 +34,10 @@ class GameActivity : ComponentActivity() {
 
     private fun readGame(): Result<GamePackage> =
         try {
-            val stream = requireNotNull(javaClass.getResourceAsStream("/spawnkit/game.spawnkit.json")) {
-                "The installed app is missing its game file."
-            }
+            val stream =
+                requireNotNull(javaClass.getResourceAsStream("/spawnkit/game.spawnkit.json")) {
+                    "The installed app is missing its game file."
+                }
             Result.success(stream.bufferedReader(Charsets.UTF_8).use { GamePackageCodec.decode(it.readText()) })
         } catch (problem: IllegalArgumentException) {
             Result.failure(problem)

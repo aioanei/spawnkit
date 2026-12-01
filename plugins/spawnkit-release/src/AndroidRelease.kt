@@ -40,7 +40,11 @@ fun prepareRelease(
 
     val output = resources.resolve("spawnkit").createDirectories()
     output.resolve("game.spawnkit.json").writeText(packagedGame)
-    branding.resolve("values").createDirectories().resolve("game.xml").writeText(appNameResource(appName))
+    branding
+        .resolve("values")
+        .createDirectories()
+        .resolve("game.xml")
+        .writeText(appNameResource(appName))
     for ((density, size) in LAUNCHER_SIZES) {
         val target = branding.resolve("mipmap-$density").createDirectories().resolve("game_icon.png")
         val resized = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
