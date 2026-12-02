@@ -237,6 +237,13 @@ class EditorState(
     /** Whether Play outlines every object's box (#135). */
     var showBoxes by mutableStateOf(false)
 
+    /** Whether the creator has pressed Play in this builder, for the first-level guide (#139). */
+    var played by mutableStateOf(false)
+        private set
+
+    /** Whether the first-level guide was skipped or closed (#139). */
+    var guideDismissed by mutableStateOf(false)
+
     init {
         editor.onChange {
             revision = editor.revision
@@ -557,6 +564,7 @@ class EditorState(
         brush = null
         playFromHere = false
         val session = engine.playSession(editor.project, sceneId)
+        played = true
         if (at != null) {
             val world = session.scene.world
             val player = engine.gameplay.tagged(world, PLAYER_TAG).firstOrNull()
