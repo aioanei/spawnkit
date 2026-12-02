@@ -1,0 +1,59 @@
+package dev.spawnkit.player
+
+import dev.spawnkit.gameplay.SoundEffect
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.get
+import kotlinx.cinterop.set
+import platform.AVFAudio.AVAudioEngine
+import platform.AVFAudio.AVAudioFormat
+import platform.AVFAudio.AVAudioPCMBuffer
+import platform.AVFAudio.AVAudioPlayerNode
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryAmbient
+
+/** Plays sounds through `AVAudioEngine` with a few player nodes, so sounds overlap; without audio it stays silent. */
+actual fun platformSoundOutput(): SoundOutput = IosSound
+
+@OptIn(ExperimentalForeignApi::class)
+private object IosSound : SoundOutput {
+    private val engine = AVAudioEngine()
+    private val format = AVAudioFormat(standardFormatWithSampleRate = SoundSynth.SAMPLE_RATE.toDouble(), channels = 1u)
+    private val players = List(VOICES) { AVAudioPlayerNode() }
+
+    // 0: not started yet, 1: running, -1: no sound on this device.
+    private var state = 0
+    private var next = 0
+
+    private fun ready(): Boolean {
+        if (state == 0) {
+            state =
+                try {
+                    // Ambient: game sounds mix with other audio and follow the silent switch.
+                    AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null)
+                    players.forEach {
+                        engine.attachNode(it)
+                        engine.connect(it, engine.mainMixerNode, format)
+                    }
+                    if (engine.startAndReturnError(null)) 1 else -1
+                } catch (_: Throwable) {
+                    -1
+                }
+        }
+        return state == 1
+    }
+
+    override fun play(sound: SoundEffect) {
+        if (!ready()) return
+        val samples = SoundBank.samples(sound)
+        val buffer = AVAudioPCMBuffer(pCMFormat = format, frameCapacity = samples.size.toUInt())
+        buffer.frameLength = samples.size.toUInt()
+        val channel = buffer.floatChannelData?.get(0) ?: return
+        for (i in samples.indices) channel[i] = samples[i] / 32_768f
+        val player = players[next]
+        next = (next + 1) % VOICES
+        player.scheduleBuffer(buffer, completionHandler = null)
+        if (!player.isPlaying()) player.play()
+    }
+
+    private const val VOICES = 4
+}

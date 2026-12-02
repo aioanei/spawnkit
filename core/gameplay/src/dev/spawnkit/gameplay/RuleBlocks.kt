@@ -794,7 +794,15 @@ public object RuleBlocks {
             }
 
             is Action.ShowEffect -> {
-                Stmt.RequestEffect(SCREEN, text(ScreenEffect.encode(action.effect), s), s)
+                val header = text(ScreenEffect.encode(action.effect), s)
+                if (action.effect is ScreenEffect.Burst) {
+                    // A burst records where the object is now: a collected coin is removed before players draw it.
+                    val (x, y) = spawnPosition(SpawnPlace.Self, s)
+                    val parts = listOf(header, text("\n", s), x, text("\n", s), y)
+                    Stmt.RequestEffect(SCREEN, parts.reduce { left, right -> Expr.Binary(BinaryOp.Add, left, right, s) }, s)
+                } else {
+                    Stmt.RequestEffect(SCREEN, header, s)
+                }
             }
 
             is Action.TakeDamage -> {
@@ -931,7 +939,9 @@ public object RuleBlocks {
                 }
 
                 stmt is Stmt.RequestEffect && stmt.effect == SCREEN -> {
-                    ScreenEffect.decode(((stmt.payload as Expr.Literal).value as TextValue).value)?.let(Action::ShowEffect)
+                    var first = stmt.payload
+                    while (first is Expr.Binary) first = first.left
+                    ScreenEffect.decode(((first as Expr.Literal).value as TextValue).value)?.let(Action::ShowEffect)
                 }
 
                 stmt is Stmt.If -> {

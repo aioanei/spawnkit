@@ -1,0 +1,43 @@
+package dev.spawnkit.player
+
+import dev.spawnkit.gameplay.SoundEffect
+import java.util.concurrent.Executors
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.LineEvent
+
+/**
+ * Plays sounds through Java Sound on a background thread; a computer without a sound device stays silent. The system
+ * property `spawnkit.sound=off` silences it, for example in tests.
+ */
+actual fun platformSoundOutput(): SoundOutput = DesktopSound
+
+private object DesktopSound : SoundOutput {
+    private val worker =
+        Executors.newSingleThreadExecutor { task -> Thread(task, "spawnkit-sound").apply { isDaemon = true } }
+
+    @Volatile
+    private var unavailable = System.getProperty("spawnkit.sound") == "off"
+
+    override fun play(sound: SoundEffect) {
+        if (unavailable) return
+        val samples = SoundBank.samples(sound)
+        worker.execute {
+            try {
+                val bytes = ByteArray(samples.size * 2)
+                samples.forEachIndexed { i, sample ->
+                    bytes[2 * i] = sample.toInt().toByte()
+                    bytes[2 * i + 1] = (sample.toInt() shr 8).toByte()
+                }
+                val clip = AudioSystem.getClip()
+                clip.addLineListener { if (it.type == LineEvent.Type.STOP) clip.close() }
+                clip.open(AudioFormat(SoundSynth.SAMPLE_RATE.toFloat(), 16, 1, true, false), bytes, 0, bytes.size)
+                clip.start()
+            } catch (_: Exception) {
+                unavailable = true
+            } catch (_: LinkageError) {
+                unavailable = true
+            }
+        }
+    }
+}

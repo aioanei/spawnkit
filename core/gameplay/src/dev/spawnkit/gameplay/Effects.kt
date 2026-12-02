@@ -176,10 +176,26 @@ public sealed interface ScreenEffect {
     }
 }
 
-/** A screen effect with the object whose rule asked for it, where bursts start and which object blinks. */
+/** A screen effect with the object whose rule asked for it, which blinks, and for a burst where that object was. */
 public data class ScreenRequest(
     /** The effect. */
     public val effect: ScreenEffect,
     /** The object whose rule asked. */
     public val entity: EntityHandle,
-)
+    /** For a burst, the world position of the object when its rule asked; it may be gone by the time it is drawn. */
+    public val at: Pair<Double, Double>? = null,
+) {
+    /** Decoding of effect payloads. */
+    public companion object {
+        /** The request in [payload] from [entity]'s rule, or `null` when it is damaged. */
+        public fun parse(
+            payload: String,
+            entity: EntityHandle,
+        ): ScreenRequest? {
+            val lines = payload.split('\n')
+            val effect = ScreenEffect.decode(lines.first()) ?: return null
+            val at = if (lines.size == 3) lines[1].toDoubleOrNull()?.let { x -> lines[2].toDoubleOrNull()?.let { x to it } } else null
+            return ScreenRequest(effect, entity, at)
+        }
+    }
+}

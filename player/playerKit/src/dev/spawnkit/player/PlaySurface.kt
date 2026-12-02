@@ -23,11 +23,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -53,6 +56,10 @@ import dev.spawnkit.graphics.ViewTransform
 import dev.spawnkit.graphics.renderList
 import dev.spawnkit.render.Grayscale
 import dev.spawnkit.render.RuntimeCanvas
+import dev.spawnkit.render.argb
+
+/** Where play sounds go. Hosts and tests can provide [SilentSound] or their own output. */
+val LocalSoundOutput = staticCompositionLocalOf<SoundOutput> { platformSoundOutput() }
 
 /**
  * The running game. Pointers are converted to world units through the camera the player sees and delivered to the
@@ -69,11 +76,13 @@ fun PlaySurface(
     focus: FocusRequester? = null,
     images: Map<String, ImageBitmap> = emptyMap(),
 ) {
-    PlayLoop(session)
+    PlayLoop(session, LocalSoundOutput.current)
     // Reading frame subscribes to every presented frame.
     session.frame
     val frame = graphics.renderList(session.scene.world)
     val camera = frame.camera ?: fallbackCamera
+    val (shakeX, shakeY) = session.effects.cameraOffset()
+    val shaken = camera.copy(centerX = camera.centerX + shakeX, centerY = camera.centerY + shakeY)
     val view by rememberUpdatedState(camera)
     val shown by rememberUpdatedState(frame)
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -114,10 +123,12 @@ fun PlaySurface(
                         }
                     }
                 },
-            camera = camera,
+            camera = shaken,
             pixelsPerUnit = pixelsPerUnit.toFloat(),
             images = images,
+            hidden = session.effects.hidden(session.scene.world),
         )
+        EffectsLayer(session.effects, shaken, pixelsPerUnit)
         if (touchControls) {
             TouchControls(session, Modifier.align(Alignment.BottomCenter))
         }
@@ -271,9 +282,35 @@ private fun ControlIcon(
     }
 }
 
-/** Steps the play world at a fixed 60 Hz, independent of the display refresh rate. */
+/** Burst pieces and the screen flash, drawn over the game through the same camera (#134). */
 @Composable
-private fun PlayLoop(session: PlaySession) {
+private fun EffectsLayer(
+    effects: PlayEffects,
+    camera: CameraView,
+    pixelsPerUnit: Double,
+) {
+    val particles = effects.particles
+    val flash = effects.flash()
+    if (particles.isEmpty() && flash == null) return
+    Canvas(Modifier.fillMaxSize().testTag("play-effects")) {
+        val view = ViewTransform(camera, size.width.toDouble(), size.height.toDouble(), pixelsPerUnit)
+        val piece = (PIECE_SIZE * pixelsPerUnit).toFloat()
+        for (particle in particles) {
+            val (x, y) = view.worldToScreen.apply(particle.x, particle.y)
+            drawRect(argb(particle.color), Offset(x.toFloat() - piece / 2, y.toFloat() - piece / 2), Size(piece, piece))
+        }
+        flash?.let { (color, alpha) -> drawRect(argb(color).copy(alpha = alpha)) }
+    }
+}
+
+private const val PIECE_SIZE = 0.15
+
+/** Steps the play world at a fixed 60 Hz, independent of the display refresh rate, and plays the sounds rules ask for. */
+@Composable
+private fun PlayLoop(
+    session: PlaySession,
+    sound: SoundOutput,
+) {
     LaunchedEffect(session) {
         val stepNanos = 1_000_000_000L / 60
         var last = withFrameNanos { it }
@@ -290,6 +327,7 @@ private fun PlayLoop(session: PlaySession) {
                     }
                     accumulator -= stepNanos
                 }
+                session.effects.takeSounds().forEach(sound::play)
                 session.frame++
             }
         }
