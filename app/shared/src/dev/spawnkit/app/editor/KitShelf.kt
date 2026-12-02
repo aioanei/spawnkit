@@ -1,6 +1,7 @@
 package dev.spawnkit.app.editor
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,13 +87,25 @@ internal fun KitShelf(
         }
         val shown = PixelKit.pieces.filter { it.category == category && (filter.views?.contains(it.view) ?: true) }
         if (shown.isEmpty()) Text("Nothing here for this view.", style = MaterialTheme.typography.bodySmall)
+        val brush = state.brush
+        if (category == KitCategory.Tiles) BrushModes(state)
         BoxWithConstraints {
             // Gaps are not counted: three tiles of about 56 dp fit the 208 dp column, which keeps the shelf short.
             val columns = (maxWidth / KitTileWidth).toInt().coerceIn(2, KIT_COLUMNS)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (row in shown.chunked(columns)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (piece in row) KitTile(piece, thumbnails, enabled, Modifier.weight(1f)) { state.addKitPiece(piece.id) }
+                        for (piece in row) {
+                            // In Paint mode a tile is chosen as the brush instead of being added; other pieces wait.
+                            val painting = brush is Brush.Paint
+                            KitTile(
+                                piece,
+                                thumbnails,
+                                enabled && (!painting || piece.paintable),
+                                Modifier.weight(1f),
+                                chosen = (brush as? Brush.Paint)?.pieceId == piece.id,
+                            ) { if (painting) state.brush = Brush.Paint(piece.id) else state.addKitPiece(piece.id) }
+                        }
                         repeat(columns - row.size) { Box(Modifier.weight(1f)) }
                     }
                 }
@@ -100,18 +114,51 @@ internal fun KitShelf(
     }
 }
 
+/**
+ * The tile brush's modes (#135): Add places a tile as usual, Paint makes the next tile tapped the brush and dragging on
+ * the scene paints it, and Erase makes dragging remove tiles.
+ */
+@Composable
+private fun BrushModes(state: EditorState) {
+    val brush = state.brush
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(brush == null, { state.brush = null }, { Text("Add") }, Modifier.testTag("brush:add"))
+        FilterChip(
+            brush is Brush.Paint,
+            { if (brush !is Brush.Paint) state.brush = Brush.Paint(PixelKit.pieces.first { it.paintable }.id) },
+            { Text("Paint") },
+            Modifier.testTag("brush:paint"),
+        )
+        FilterChip(brush == Brush.Erase, { state.brush = Brush.Erase }, { Text("Erase") }, Modifier.testTag("brush:erase"))
+    }
+    val hint =
+        when (brush) {
+            is Brush.Paint -> "Tap a tile to paint with, then drag on the scene. Each drag is one step to undo."
+            Brush.Erase -> "Drag over tiles on the scene to erase them."
+            null -> null
+        }
+    hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
 @Composable
 private fun KitTile(
     piece: KitPiece,
     thumbnails: MutableMap<String, ImageBitmap?>,
     enabled: Boolean,
     modifier: Modifier,
+    chosen: Boolean = false,
     onAdd: () -> Unit,
 ) {
     val bitmap = thumbnails.getOrPut(piece.id) { runCatching { piece.sheet.png().decodeToImageBitmap() }.getOrNull() }
     OutlinedButton(
         onAdd,
-        modifier.testTag("kit:${piece.id}").semantics { contentDescription = piece.help }.heightIn(min = 48.dp),
+        modifier
+            .testTag("kit:${piece.id}")
+            .semantics {
+                contentDescription = piece.help
+                selected = chosen
+            }.then(if (chosen) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.small) else Modifier)
+            .heightIn(min = 48.dp),
         enabled = enabled,
         contentPadding =
             PaddingValues(4.dp),

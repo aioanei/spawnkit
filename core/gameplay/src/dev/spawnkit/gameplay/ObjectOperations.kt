@@ -18,7 +18,70 @@ import dev.spawnkit.runtime.AuthoringInfo
  */
 public object ObjectOperations {
     /** The entries. */
-    public val catalog: OperationCatalog by lazy { OperationCatalog(listOf(moveIntoSpec)) }
+    public val catalog: OperationCatalog by lazy { OperationCatalog(listOf(moveIntoSpec, copyToSceneSpec)) }
+
+    /**
+     * Copies object [objectId] of scene [fromSceneId], with everything inside it, its components and its rules, to the
+     * top level of scene [toSceneId] as one undo step (#135). In the same scene the copy is moved one unit right and
+     * down, so it does not hide the original. New IDs are predicted from [project]'s `nextId`, as for kit pieces.
+     */
+    public fun copyToScene(
+        project: Project,
+        fromSceneId: String,
+        objectId: String,
+        toSceneId: String,
+    ): EditOperation {
+        val from = requireNotNull(project.scene(fromSceneId)) { "That scene no longer exists" }
+        val to = requireNotNull(project.scene(toSceneId)) { "That scene no longer exists" }
+        val root = requireNotNull(from.find(objectId)) { "That object no longer exists" }
+        var next = project.nextId
+        val ids = from.subtree(root.id).associateWith { "obj-${next++}" }
+        val label = if (from.id == to.id) "Paste ${root.name}" else "Paste ${root.name} into ${to.name}"
+        val operations = mutableListOf<EditOperation>()
+        for ((original, copy) in ids) {
+            val obj = checkNotNull(from.find(original))
+            val components =
+                if (original == root.id && from.id == to.id) {
+                    obj.components.map { component ->
+                        if (component.componentId != TRANSFORM) {
+                            component
+                        } else {
+                            val at = transform(obj)
+                            component.copy(values = component.values + mapOf("x" to at.getValue("x") + 1.0, "y" to at.getValue("y") + 1.0))
+                        }
+                    }
+                } else {
+                    obj.components
+                }
+            val parent = if (original == root.id) null else obj.parent?.let(ids::get)
+            operations += EditOperation.AddObject(to.id, obj.name, parent, components, label = label)
+            if (obj.rules.isNotEmpty()) operations += EditOperation.SetRules(to.id, copy, obj.rules, label)
+        }
+        return EditOperation.Batch(operations, label)
+    }
+
+    private val copyToSceneSpec =
+        OperationSpec(
+            "copy_to_scene",
+            AuthoringInfo(
+                "Copy to a scene",
+                "Copies an object and everything inside it, with its components and rules, to another scene (or the same " +
+                    "one, one unit right and down), as the builder's Copy and Paste do.",
+                "Objects",
+            ),
+            listOf(
+                sceneParameter(),
+                objectParameter(),
+                Parameter("to_scene", "To scene", "ID of the scene to paste into, for example scene-2.", ParameterType.Scene),
+            ),
+            listOf("Copy the hero to level 2", "Paste the coin into the bonus scene"),
+        ) {
+            try {
+                copyToScene(project, text("scene"), text("object"), text("to_scene"))
+            } catch (problem: IllegalArgumentException) {
+                reject(problem.message ?: "That object cannot be copied")
+            }
+        }
 
     /**
      * Moves object [objectId] of scene [sceneId] into [parent] (`null` for the top level) as one undo step, keeping it

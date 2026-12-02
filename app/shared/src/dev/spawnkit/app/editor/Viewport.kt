@@ -1,6 +1,7 @@
 package dev.spawnkit.app.editor
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -8,6 +9,7 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -46,6 +49,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.ui.TextButton
+import dev.spawnkit.gameplay.kit.PixelKit
 import dev.spawnkit.graphics.ViewTransform
 import dev.spawnkit.player.AdLayer
 import dev.spawnkit.player.PlaySurface
@@ -107,7 +112,7 @@ private fun ViewportContent(
     val preview = state.assistantPreview
     val images = rememberProjectImages((preview ?: state.project).images)
     if (session != null) {
-        PlaySurface(session, state.engine.graphics, state.camera, pixelsPerUnit, touchControls, focus, images)
+        PlaySurface(session, state.engine.graphics, state.camera, pixelsPerUnit, touchControls, focus, images, state.showBoxes)
         // Previews show the game's test ads but never report them, so the creator's own plays are not counted.
         AdLayer(
             session,
@@ -136,6 +141,16 @@ private fun ViewportContent(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     focus.requestFocus()
                     val (wx, wy) = view.toWorld(down.position.x.toDouble(), down.position.y.toDouble())
+                    if (s.playFromHere && s.assistantPreview == null) {
+                        // Play from here (#135): the tap chooses where the player starts.
+                        while (awaitPointerEvent().changes.any { it.pressed }) Unit
+                        s.startPlay(wx to wy)
+                        return@awaitEachGesture
+                    }
+                    if (s.brush != null && s.assistantPreview == null) {
+                        brushStroke(s, view, wx to wy)
+                        return@awaitEachGesture
+                    }
                     val built = s.previewWorld()
                     // The assistant's preview is not in the game yet: it can be panned and zoomed, not edited.
                     val hit =
@@ -233,6 +248,8 @@ private fun ViewportContent(
                     selectionHaloPx = selectionPx * 0.8f,
                 ),
         )
+        StrokePreview(state, size, ppu)
+        ModeBanner(state, Modifier.align(Alignment.TopCenter))
         if (preview != null) {
             Surface(
                 Modifier.align(Alignment.TopCenter).padding(8.dp).testTag("assistant-preview"),
@@ -251,12 +268,107 @@ private fun ViewportContent(
     }
 }
 
+/**
+ * One brush stroke (#135): every grid cell the finger or mouse passes over joins the stroke, sampled finely enough that
+ * a quick drag leaves no gaps. Lifting paints or erases them as one undo step; a second finger cancels the stroke.
+ */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.brushStroke(
+    state: EditorState,
+    view: ViewTransform,
+    start: Pair<Double, Double>,
+) {
+    state.brushOver(listOf(start))
+    var last = start
+    while (true) {
+        val event = awaitPointerEvent()
+        val pressed = event.changes.filter { it.pressed }
+        if (pressed.isEmpty()) break
+        event.changes.forEach { it.consume() }
+        if (pressed.size >= 2) {
+            state.cancelStroke()
+            while (awaitPointerEvent().changes.any { it.pressed }) Unit
+            return
+        }
+        val position = pressed.first().position
+        val now = view.toWorld(position.x.toDouble(), position.y.toDouble())
+        val steps = (kotlin.math.hypot(now.first - last.first, now.second - last.second) / STROKE_STEP).toInt().coerceIn(1, MAX_STEPS)
+        state.brushOver((1..steps).map { i -> last.first + (now.first - last.first) * i / steps to last.second + (now.second - last.second) * i / steps })
+        last = now
+    }
+    state.finishStroke()
+}
+
+/** The stroke's cells, drawn over the scene until the stroke ends. */
+@Composable
+private fun StrokePreview(
+    state: EditorState,
+    size: IntSize,
+    pixelsPerUnit: Double,
+) {
+    val cells = state.stroke
+    if (cells.isEmpty()) return
+    val color = MaterialTheme.colorScheme.onBackground
+    val erasing = state.brush == Brush.Erase
+    Canvas(Modifier.fillMaxSize().testTag("brush-stroke")) {
+        val view = ViewTransform(state.camera, size.width.toDouble(), size.height.toDouble(), pixelsPerUnit)
+        for ((column, row) in cells) {
+            val (left, top) = view.worldToScreen.apply(column.toDouble(), row.toDouble())
+            val (right, bottom) = view.worldToScreen.apply(column + 1.0, row + 1.0)
+            val topLeft = Offset(left.toFloat(), top.toFloat())
+            val box = androidx.compose.ui.geometry.Size((right - left).toFloat(), (bottom - top).toFloat())
+            if (erasing) {
+                drawRect(color, topLeft, box, style = Stroke(2.dp.toPx()))
+            } else {
+                drawRect(color.copy(alpha = 0.35f), topLeft, box)
+            }
+        }
+    }
+}
+
+/** What the next drag or tap on the scene does, when it is not the usual select and move, with a way out. */
+@Composable
+private fun ModeBanner(
+    state: EditorState,
+    modifier: Modifier,
+) {
+    val brush = state.brush
+    val (text, done) =
+        when {
+            state.playFromHere -> "Tap where the player starts" to "Cancel"
+            brush is Brush.Paint -> "Painting ${PixelKit.piece(brush.pieceId)?.name ?: "tiles"}: drag on the scene" to "Done"
+            brush == Brush.Erase -> "Erasing: drag over tiles" to "Done"
+            else -> return
+        }
+    Surface(
+        modifier.padding(8.dp).testTag("mode-banner"),
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+            TextButton(
+                {
+                    state.brush = null
+                    state.playFromHere = false
+                },
+                Modifier.testTag("mode-done"),
+            ) { Text(done) }
+        }
+    }
+}
+
+/** Largest gap between stroke samples, in world units, so no cell is skipped. */
+private const val STROKE_STEP = 0.25
+private const val MAX_STEPS = 400
+
 /** Distance moved by an arrow key, and by Shift+arrow, in world units. */
 private const val NUDGE = 0.1
 private const val NUDGE_LARGE = 1.0
 
 /**
- * Builder keyboard shortcuts. Ctrl and Cmd are interchangeable: undo (Z), redo (Shift+Z or Y), duplicate (D); Delete or
+ * Builder keyboard shortcuts. Ctrl and Cmd are interchangeable: undo (Z), redo (Shift+Z or Y), duplicate (D), copy (C)
+ * and paste (V); Delete or
  * Backspace removes the selection; arrows nudge it (Shift for whole units); Escape clears the selection or stops play.
  */
 internal fun EditorState.shortcut(event: KeyEvent): Boolean {
@@ -277,6 +389,8 @@ internal fun EditorState.shortcut(event: KeyEvent): Boolean {
         command && event.key == Key.Z -> undo()
         command && event.key == Key.Y -> redo()
         command && event.key == Key.D -> duplicateSelection()
+        command && event.key == Key.C -> copySelection()
+        command && event.key == Key.V -> paste()
         command -> return false
         event.key == Key.Delete || event.key == Key.Backspace -> deleteSelection()
         event.key == Key.Escape -> selection = null
