@@ -221,6 +221,35 @@ public object RuleBlockCatalog {
                 ),
                 listOf("When pressing Jump and on the ground, jump", "While on the ground, show Ready"),
             ) { Condition.OnGround },
+            conditionSpec<Condition.HealthIs>(
+                "HealthIs",
+                AuthoringInfo(
+                    "Health is",
+                    "Compares an object's hearts (its Health) with a value. Health is = 0 means it has no hearts left.",
+                    HEALTH,
+                ),
+                listOf(
+                    Parameter(
+                        TARGET,
+                        "Which object",
+                        "The object whose hearts are compared.",
+                        targetType,
+                        default = Picked(SELF),
+                        required = false,
+                    ),
+                    comparisonParameter(),
+                    Parameter(
+                        "value",
+                        "Hearts",
+                        "Hearts to compare with.",
+                        ParameterType.Value(ValueKind.WholeNumber(0, Health.MAX_HEARTS)),
+                        default = 0L,
+                    ),
+                ),
+                listOf("When the player's health is 0, go back to the title", "If health is below 2, show Careful"),
+                { Condition.HealthIs(it.target(), it.comparison(), it.whole("value")) },
+                { mapOf(TARGET to picked(it.target), COMPARISON to it.comparison.name, "value" to it.value) },
+            ),
         )
 
     private fun areaParameter(
@@ -498,6 +527,147 @@ public object RuleBlockCatalog {
                 { Action.GoToScene(it.text("scene")) },
                 { mapOf("scene" to it.sceneId) },
             ),
+            actionSpec<Action.PlaySound>(
+                "PlaySound",
+                AuthoringInfo(
+                    "Play sound",
+                    "Plays a sound made by SpawnKit's sound maker: pick a starting sound, then change its pitch, length and " +
+                        "crunch. Each variation number is a slightly different version of it.",
+                    SOUND,
+                ),
+                listOf(
+                    Parameter(
+                        "preset",
+                        "Sound",
+                        "The starting sound.",
+                        ParameterType.Value(ValueKind.Choice(SoundPreset.entries.map { ChoiceOption(it.name, it.label) })),
+                        default = SoundPreset.Coin.name,
+                    ),
+                    Parameter(
+                        "pitch",
+                        "Pitch",
+                        "Semitones higher (positive) or lower (negative), from ${SoundEffect.MIN_PITCH} to ${SoundEffect.MAX_PITCH}.",
+                        ParameterType.Value(ValueKind.WholeNumber(SoundEffect.MIN_PITCH, SoundEffect.MAX_PITCH, unit = "semitones")),
+                        default = 0L,
+                    ),
+                    Parameter(
+                        "length",
+                        "Length",
+                        "How long it lasts compared with the starting sound, from ${SoundEffect.MIN_LENGTH} to ${SoundEffect.MAX_LENGTH} percent.",
+                        ParameterType.Value(
+                            ValueKind.WholeNumber(SoundEffect.MIN_LENGTH, SoundEffect.MAX_LENGTH, unit = "%", step = LENGTH_STEP),
+                        ),
+                        default = 100L,
+                    ),
+                    Parameter(
+                        "crunch",
+                        "Crunch",
+                        "0 is clean; higher sounds rougher, like an old console.",
+                        ParameterType.Value(ValueKind.WholeNumber(0, SoundEffect.MAX_CRUNCH, step = CRUNCH_STEP)),
+                        default = 0L,
+                    ),
+                    Parameter(
+                        "variation",
+                        "Variation",
+                        "0 is the starting sound itself; any other number from 1 to ${SoundEffect.MAX_VARIATION} is a slightly " +
+                            "different version, always the same for the same number.",
+                        ParameterType.Value(ValueKind.WholeNumber(0, SoundEffect.MAX_VARIATION)),
+                        default = 0L,
+                    ),
+                ),
+                listOf("When the coin is collected, play the Coin sound", "When Jump is pressed, play the Jump sound 3 higher"),
+                {
+                    Action.PlaySound(
+                        SoundEffect(
+                            SoundPreset.valueOf(it.text("preset")),
+                            it.whole("pitch"),
+                            it.whole("length"),
+                            it.whole("crunch"),
+                            it.whole("variation"),
+                        ),
+                    )
+                },
+                {
+                    mapOf(
+                        "preset" to it.sound.preset.name,
+                        "pitch" to it.sound.pitch,
+                        "length" to it.sound.length,
+                        "crunch" to it.sound.crunch,
+                        "variation" to it.sound.variation,
+                    )
+                },
+            ),
+            effectSpec(
+                "ShakeCamera",
+                AuthoringInfo("Shake the camera", "Shakes the view for a moment, for hits, landings and explosions.", EFFECTS),
+                listOf(
+                    Parameter(
+                        "strength",
+                        "Strength",
+                        "1 is a gentle tremble; 10 is a big quake.",
+                        ParameterType.Value(ValueKind.WholeNumber(1, MAX_SHAKE)),
+                        default = 3L,
+                    ),
+                    secondsParameter(0.3),
+                ),
+                listOf("When the player is hit, shake the camera"),
+                { ScreenEffect.Shake(it.whole("strength"), it.seconds()) },
+                { effect -> (effect as? ScreenEffect.Shake)?.let { mapOf("strength" to it.strength, SECONDS to it.seconds) } },
+            ),
+            effectSpec(
+                "FlashScreen",
+                AuthoringInfo("Flash the screen", "Covers the screen in a colour that quickly fades.", EFFECTS),
+                listOf(colorParameter(WHITE), secondsParameter(0.2)),
+                listOf("When the player is hit, flash the screen white"),
+                { ScreenEffect.Flash(it.whole(COLOR), it.seconds()) },
+                { effect -> (effect as? ScreenEffect.Flash)?.let { mapOf(COLOR to it.color, SECONDS to it.seconds) } },
+            ),
+            effectSpec(
+                "Burst",
+                AuthoringInfo("Burst", "Throws small pieces out from this object, for coins, sparks and explosions.", EFFECTS),
+                listOf(
+                    colorParameter(GOLD),
+                    Parameter(
+                        "count",
+                        "Pieces",
+                        "How many pieces fly out, from 1 to $MAX_BURST.",
+                        ParameterType.Value(ValueKind.WholeNumber(1, MAX_BURST)),
+                        default = 12L,
+                    ),
+                ),
+                listOf("When the coin is collected, burst gold pieces"),
+                { ScreenEffect.Burst(it.whole(COLOR), it.whole("count")) },
+                { effect -> (effect as? ScreenEffect.Burst)?.let { mapOf(COLOR to it.color, "count" to it.count) } },
+            ),
+            effectSpec(
+                "Blink",
+                AuthoringInfo("Blink", "Makes this object blink on and off for a moment.", EFFECTS),
+                listOf(secondsParameter(1.0)),
+                listOf("When the player is hit, blink for 1 second"),
+                { ScreenEffect.Blink(it.seconds()) },
+                { effect -> (effect as? ScreenEffect.Blink)?.let { mapOf(SECONDS to it.seconds) } },
+            ),
+            actionSpec<Action.TakeDamage>(
+                "TakeDamage",
+                AuthoringInfo(
+                    "Take damage",
+                    "Takes hearts from an object with Health. A hit pushes a body back, and the object blinks and is safe " +
+                        "for a moment. Objects without Health are not hurt.",
+                    HEALTH,
+                ),
+                listOf(healthTarget("The object that is hurt.", "player"), heartsParameter("Hearts taken.")),
+                listOf("When a spike touches the player, take 1 heart from the player"),
+                { Action.TakeDamage(it.target(), it.whole(HEARTS)) },
+                { mapOf(TARGET to picked(it.target), HEARTS to it.amount) },
+            ),
+            actionSpec<Action.Heal>(
+                "Heal",
+                AuthoringInfo("Heal", "Gives hearts back to an object with Health, never more than its most hearts.", HEALTH),
+                listOf(healthTarget("The object that heals.", "player"), heartsParameter("Hearts given back.")),
+                listOf("When the player touches a heart, give 1 heart back"),
+                { Action.Heal(it.target(), it.whole(HEARTS)) },
+                { mapOf(TARGET to picked(it.target), HEARTS to it.amount) },
+            ),
         )
 
     /** Any condition block; values are [Picked] with the block ID in `block`. */
@@ -558,6 +728,7 @@ public object RuleBlockCatalog {
             is Condition.CountIs -> "CountIs"
             is Condition.LeftArea -> "LeftArea"
             Condition.OnGround -> "OnGround"
+            is Condition.HealthIs -> "HealthIs"
         }
 
     private fun idOf(action: Action): String =
@@ -575,6 +746,17 @@ public object RuleBlockCatalog {
             is Action.SetSpeed -> "SetSpeed"
             is Action.TestPurchase -> "TestPurchase"
             is Action.GoToScene -> "GoToScene"
+            is Action.PlaySound -> "PlaySound"
+            is Action.ShowEffect -> {
+                when (action.effect) {
+                    is ScreenEffect.Shake -> "ShakeCamera"
+                    is ScreenEffect.Flash -> "FlashScreen"
+                    is ScreenEffect.Burst -> "Burst"
+                    is ScreenEffect.Blink -> "Blink"
+                }
+            }
+            is Action.TakeDamage -> "TakeDamage"
+            is Action.Heal -> "Heal"
         }
 
     private fun condition(
@@ -603,6 +785,40 @@ public object RuleBlockCatalog {
         noinline make: (Map<String, Any?>) -> T,
         noinline read: (T) -> Map<String, Any?>,
     ): BlockSpec<Action> = BlockSpec(id, BlockPart.Action, authoring, parameters, examples, make) { read(it as T) }
+
+    /** An action entry for one kind of [ScreenEffect]; every effect block is an [Action.ShowEffect]. */
+    private fun effectSpec(
+        id: String,
+        authoring: AuthoringInfo,
+        parameters: List<Parameter>,
+        examples: List<String>,
+        make: (Map<String, Any?>) -> ScreenEffect,
+        read: (ScreenEffect) -> Map<String, Any?>?,
+    ): BlockSpec<Action> =
+        BlockSpec(id, BlockPart.Action, authoring, parameters, examples, { Action.ShowEffect(make(it)) }) {
+            read((it as Action.ShowEffect).effect).orEmpty()
+        }
+
+    private fun secondsParameter(default: Double) =
+        Parameter(
+            SECONDS,
+            "Seconds",
+            "How long it lasts, from 0.1 to ${MAX_EFFECT_SECONDS.toLong()} seconds.",
+            ParameterType.Value(ValueKind.Decimal(MIN_EFFECT_SECONDS, MAX_EFFECT_SECONDS, unit = "seconds")),
+            default = default,
+        )
+
+    private fun colorParameter(default: Long) = Parameter(COLOR, "Colour", "The colour.", ParameterType.Value(ValueKind.Color), default = default)
+
+    private fun healthTarget(
+        help: String,
+        tag: String,
+    ) = Parameter(TARGET, "Which object", help, targetType, default = Picked(TAGGED, mapOf("tag" to tag)), required = false)
+
+    private fun heartsParameter(help: String) =
+        Parameter(HEARTS, "Hearts", help, ParameterType.Value(ValueKind.WholeNumber(1, Health.MAX_HEARTS)), default = 1L)
+
+    private fun Map<String, Any?>.seconds(): Double = getValue(SECONDS) as Double
 
     /** The arguments of [place] as the catalog's `place` parameter. */
     public fun picked(place: SpawnPlace): Picked =
@@ -737,6 +953,20 @@ public object RuleBlockCatalog {
     private const val TEXT = "Text"
     private const val SCENES = "Scenes"
     private const val MAX_SCENE_ID = 64
+    private const val HEALTH = "Health"
+    private const val SOUND = "Sound"
+    private const val EFFECTS = "Effects"
+    private const val SECONDS = "seconds"
+    private const val COLOR = "color"
+    private const val HEARTS = "hearts"
+    private const val WHITE = 0xFFFFFFFF
+    private const val GOLD = 0xFFFFC107
+    private const val MAX_SHAKE = 10L
+    private const val MAX_BURST = 50L
+    private const val MIN_EFFECT_SECONDS = 0.1
+    private const val MAX_EFFECT_SECONDS = 10.0
+    private const val LENGTH_STEP = 25L
+    private const val CRUNCH_STEP = 10L
 
     /** Largest magnitude of numbers in blocks. */
     public const val MAX_VALUE: Long = 1_000_000_000L

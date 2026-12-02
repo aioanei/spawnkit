@@ -92,6 +92,8 @@ public class StandardEngine(
         var scene: String? = null
         val spawns = mutableListOf<SpawnRequest>()
         val purchases = mutableListOf<PurchaseRequest>()
+        val sounds = mutableListOf<SoundEffect>()
+        val screen = mutableListOf<ScreenRequest>()
         for (entity in world.entities(programs.behavior)) {
             val instance = world.get(entity, programs.behavior) ?: continue
             val pending = instance.pendingEffects
@@ -113,11 +115,19 @@ public class StandardEngine(
                                 PurchaseRequest(it, entity)
                         }
                     }
+
+                    RuleBlocks.SOUND -> {
+                        SoundEffect.decode(payload)?.let(sounds::add)
+                    }
+
+                    RuleBlocks.SCREEN -> {
+                        ScreenEffect.decode(payload)?.let { screen += ScreenRequest(it, entity) }
+                    }
                 }
             }
             instance.acknowledgeEffects(pending.last().id)
         }
-        return EngineRequests(scene, spawns, purchases)
+        return EngineRequests(scene, spawns, purchases, sounds, screen)
     }
 
     /** [project] as it is played: objects marked Template are left out until a rule spawns a copy. */
@@ -152,18 +162,22 @@ public class StandardEngine(
 
     /**
      * What players do after each tick of [world], playing scene [sceneId] of [project]: makes the requested copies,
-     * passes test purchases to [purchase] (players ask the player to confirm, then call [grant]), and returns the scene
-     * a rule asked for, or `null`.
+     * passes test purchases to [purchase] (players ask the player to confirm, then call [grant]), sounds to [sound] and
+     * screen effects to [screen], and returns the scene a rule asked for, or `null`.
      */
     public fun handleRequests(
         world: World,
         project: Project,
         sceneId: String,
         purchase: (PurchaseRequest) -> Unit = {},
+        sound: (SoundEffect) -> Unit = {},
+        screen: (ScreenRequest) -> Unit = {},
     ): String? {
         val requests = takeRequests(world)
         requests.spawns.forEach { spawn(world, project, sceneId, it) }
         requests.purchases.forEach(purchase)
+        requests.sounds.forEach(sound)
+        requests.screen.forEach(screen)
         return requests.scene
     }
 
