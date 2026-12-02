@@ -849,6 +849,13 @@ public class Gameplay internal constructor(
                 { IntegerValue(it.healing) },
                 { h, v -> h.copy(healing = ((v as IntegerValue).value).coerceIn(0, Health.MAX_HEARTS)) },
             ).function(
+                RuleBlocks.WAS_HURT,
+                emptyList(),
+                BoolType,
+                info("Was hurt", "This object lost hearts in the last moment"),
+            ) {
+                BoolValue(it.world.get(it.self, health)?.hurt == true)
+            }.function(
                 RuleBlocks.HAS_HEALTH,
                 listOf(EntityType),
                 BoolType,

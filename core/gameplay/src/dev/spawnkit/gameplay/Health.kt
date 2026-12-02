@@ -29,6 +29,8 @@ public data class Health(
     public val damage: Long = 0,
     /** Healing asked for during this moment, applied after the rules. Play state, not a property. */
     public val healing: Long = 0,
+    /** Whether the object lost hearts in the last moment, so "Was hurt" is true for one moment. Play state. */
+    public val hurt: Boolean = false,
 ) {
     /** Whether the object is safe from hits now, so it blinks. */
     public val safe: Boolean get() = safeTicks > 0
@@ -71,12 +73,13 @@ internal class HealthSystem(
     ) {
         for (entity in world.entities(gameplay.health)) {
             val before = world.get(entity, gameplay.health) ?: continue
-            var health = before.copy(safeTicks = (before.safeTicks - 1).coerceAtLeast(0))
+            var health = before.copy(safeTicks = (before.safeTicks - 1).coerceAtLeast(0), hurt = false)
             if (health.damage > 0 && !before.safe && health.current > 0) {
                 health =
                     health.copy(
                         current = (health.current - health.damage).coerceAtLeast(0),
                         safeTicks = (health.safeSeconds * TICKS).toLong().coerceAtLeast(0),
+                        hurt = true,
                     )
                 knockBack(world, entity, health.knockback)
             }
@@ -145,6 +148,7 @@ internal object HealthCodec : StateCodec<Health> {
                 if (value.safeTicks != 0L) put("safeTicks", StateValue.Integer(value.safeTicks))
                 if (value.damage != 0L) put("damage", StateValue.Integer(value.damage))
                 if (value.healing != 0L) put("healing", StateValue.Integer(value.healing))
+                if (value.hurt) put("hurt", StateValue.Flag(true))
             },
         )
 
@@ -163,6 +167,7 @@ internal object HealthCodec : StateCodec<Health> {
             whole("safeTicks"),
             whole("damage"),
             whole("healing"),
+            (f["hurt"] as? StateValue.Flag)?.value ?: false,
         )
     }
 }

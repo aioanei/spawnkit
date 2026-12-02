@@ -34,11 +34,12 @@ class RuleCatalogTest {
             Condition.LeftArea(30.0, 20.0),
             Condition.OnGround,
             Condition.HealthIs(Target.Tagged("player"), Comparison.Equal, 0),
+            Condition.WasHurt,
         ).onEach {
             when (it) {
                 Condition.Always, Condition.GameStarts, is Condition.EverySeconds, is Condition.Touching, Condition.Tapped,
                 is Condition.KeyHeld, is Condition.KeyPressed, is Condition.NumberIs, is Condition.CountIs,
-                is Condition.LeftArea, Condition.OnGround, is Condition.HealthIs,
+                is Condition.LeftArea, Condition.OnGround, is Condition.HealthIs, Condition.WasHurt,
                 -> Unit
             }
         }

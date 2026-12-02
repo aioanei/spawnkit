@@ -186,6 +186,9 @@ public sealed interface Condition {
         public val value: Long,
     ) : Condition
 
+    /** This object lost hearts in the last moment (see [Health]): true once per hit, for sounds and effects. */
+    public data object WasHurt : Condition
+
     /** The [target]'s hearts (see [Health]) compare to [value]; "= 0" means out of hearts. */
     public data class HealthIs(
         /** Object with health. */
@@ -512,6 +515,7 @@ public object RuleBlocks {
             is Condition.LeftArea -> "Left the play area (${number(condition.width)} × ${number(condition.height)})"
             Condition.OnGround -> "On the ground"
             is Condition.HealthIs -> "${possessive(condition.target)} hearts ${condition.comparison.symbol} ${condition.value}"
+            Condition.WasHurt -> "Was hurt"
         }
 
     /**
@@ -698,6 +702,10 @@ public object RuleBlocks {
                 call(ON_GROUND, s)
             }
 
+            Condition.WasHurt -> {
+                call(WAS_HURT, s)
+            }
+
             is Condition.HealthIs -> {
                 Expr.Binary(condition.comparison.op, Expr.GetProperty(target(condition.target, s), HEALTH_CURRENT, s), int(condition.value, s), s)
             }
@@ -855,6 +863,10 @@ public object RuleBlocks {
 
                 expr.isCall(ON_GROUND) -> {
                     Condition.OnGround
+                }
+
+                expr.isCall(WAS_HURT) -> {
+                    Condition.WasHurt
                 }
 
                 expr.isCall("touching") -> {
@@ -1155,6 +1167,9 @@ public object RuleBlocks {
 
     /** Program property holding the healing a rule asked for this moment (see [Health]). */
     public const val HEALTH_HEALING: String = "health_healing"
+
+    /** Host function telling whether this object lost hearts in the last moment. */
+    public const val WAS_HURT: String = "wasHurt"
 
     /** Host function telling whether an object has [Health]. */
     public const val HAS_HEALTH: String = "hasHealth"

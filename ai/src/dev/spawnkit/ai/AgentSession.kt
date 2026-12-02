@@ -326,6 +326,11 @@ public class AgentSession(
         private const val KIT_ADVICE =
             "For characters, items, tiles and backgrounds, prefer add_kit_piece: kit pieces are pixel art that come " +
                 "ready to play (the Hero walks and jumps, a Coin adds to Score). Use plain shapes only for what the kit lacks."
+        private const val FEEL_ADVICE =
+            "Give games feel: Play sound (presets such as Coin, Jump, Hit and Power-up, with pitch, length, crunch and a " +
+                "variation number) and the Shake the camera, Flash the screen, Burst and Blink blocks. For hearts instead of " +
+                "restarting at every hit, add the hearts kit piece: it gives the player Health, and enemies, spikes and water " +
+                "then Take damage; use Health is = 0 for losing."
         private const val TOP_DOWN_ADVICE =
             "For top-down games use the top-down Hero (Controls) with a camera whose view is depth; " +
                 "enemies and villagers move with the Mover component, and characters animate with Animate. " +
@@ -355,6 +360,7 @@ public class AgentSession(
             - You cannot publish, export or delete saved files; the creator does that in the builder.
             - $KIT_ADVICE
             - $TOP_DOWN_ADVICE
+            - $FEEL_ADVICE
 
             Building a whole game (the creator describes a game rather than one change):
             - Study a complete example first: look_at_example lists them; read the scenes that match the request.

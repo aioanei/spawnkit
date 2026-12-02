@@ -10,10 +10,17 @@ import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.ProjectImages
 import dev.spawnkit.editing.SceneDoc
 import dev.spawnkit.editing.sceneParameter
+import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.gameplay.Action
+import dev.spawnkit.gameplay.Comparison
 import dev.spawnkit.gameplay.Condition
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
+import dev.spawnkit.gameplay.RuleItem
+import dev.spawnkit.gameplay.ScreenEffect
+import dev.spawnkit.gameplay.SoundEffect
+import dev.spawnkit.gameplay.SoundPreset
+import dev.spawnkit.gameplay.StandardActions
 import dev.spawnkit.gameplay.Target
 import dev.spawnkit.gameplay.tagName
 import dev.spawnkit.runtime.AuthoringInfo
@@ -92,7 +99,19 @@ public object PixelKit {
                 KitCategory.Characters,
                 KitView.Side,
             ) {
-                pieceObject(1.0, tag = PLAYER, extra = listOf(ComponentDoc(BODY), ComponentDoc(CONTROLS), ComponentDoc(ANIMATE)))
+                val hero =
+                    pieceObject(
+                        1.0,
+                        tag = PLAYER,
+                        extra = listOf(ComponentDoc(BODY), ComponentDoc(CONTROLS), ComponentDoc(ANIMATE)) + heartsIfShown(),
+                    )
+                val jump =
+                    Rule(
+                        Condition.KeyPressed(StandardActions.JUMP),
+                        listOf(Condition.OnGround),
+                        listOf(Action.PlaySound(SoundEffect(SoundPreset.Jump))),
+                    )
+                rules(hero, listOf(jump) + heroHealthRules())
                 camera(down = false)
             },
             recipe(
@@ -103,16 +122,18 @@ public object PixelKit {
                 KitCategory.Characters,
                 KitView.TopDown,
             ) {
-                pieceObject(
-                    1.0,
-                    tag = PLAYER,
-                    extra =
-                        listOf(
-                            ComponentDoc(BODY, mapOf("gravity" to 0.0)),
-                            ComponentDoc(CONTROLS, mapOf("style" to "eight", "speed" to 4.0)),
-                            ComponentDoc(ANIMATE, mapOf("style" to "topdown")),
-                        ),
-                )
+                val hero =
+                    pieceObject(
+                        1.0,
+                        tag = PLAYER,
+                        extra =
+                            listOf(
+                                ComponentDoc(BODY, mapOf("gravity" to 0.0)),
+                                ComponentDoc(CONTROLS, mapOf("style" to "eight", "speed" to 4.0)),
+                                ComponentDoc(ANIMATE, mapOf("style" to "topdown")),
+                            ) + heartsIfShown(),
+                    )
+                heroHealthRules().takeIf { it.isNotEmpty() }?.let { rules(hero, it) }
                 camera(down = true)
             },
             recipe(
@@ -173,11 +194,20 @@ public object PixelKit {
                 ComponentDoc(ANIMATE),
             ),
             // Items.
-            collectible("coin", "Coin", 0.6, Counter.Score, 1),
-            collectible("gem", "Gem", 0.7, Counter.Score, 5),
-            collectible("star", "Star", 0.8, Counter.Score, 10),
-            collectible("heart", "Heart", 0.7, Counter.Lives, 1),
-            collectible("key", "Key", 0.7, Counter.Keys, 1),
+            collectible("coin", "Coin", 0.6, Counter.Score, 1, SoundEffect(SoundPreset.Coin), GOLD),
+            collectible("gem", "Gem", 0.7, Counter.Score, 5, SoundEffect(SoundPreset.Coin, pitch = 5), CYAN),
+            collectible("star", "Star", 0.8, Counter.Score, 10, SoundEffect(SoundPreset.PowerUp), GOLD),
+            collectible("heart", "Heart", 0.7, Counter.Lives, 1, SoundEffect(SoundPreset.PowerUp, pitch = 3), RED),
+            collectible("key", "Key", 0.7, Counter.Keys, 1, SoundEffect(SoundPreset.Coin, pitch = -5), GOLD),
+            recipe(
+                "hearts",
+                "Hearts",
+                "Gives the player $HEARTS hearts, shown at the top of the screen. Enemies, spikes and water then take a " +
+                    "heart, and the player blinks for a moment; with no hearts left, the scene starts again.",
+                KitCategory.Items,
+                KitView.Any,
+                sheet = "heart",
+            ) { hearts() },
             recipe(
                 "flag",
                 "Flag",
@@ -186,7 +216,10 @@ public object PixelKit {
                 KitView.Any,
             ) {
                 val flag = pieceObject(1.0, tag = "goal")
-                nextScene()?.let { rules(flag, listOf(Rule(Condition.Touching(PLAYER), actions = listOf(Action.GoToScene(it))))) }
+                nextScene()?.let {
+                    val reached = listOf(Action.PlaySound(SoundEffect(SoundPreset.PowerUp)), Action.GoToScene(it))
+                    rules(flag, listOf(Rule(Condition.Touching(PLAYER), actions = reached)))
+                }
             },
             recipe("chest", "Chest", "A treasure chest the player cannot walk through.", KitCategory.Items, KitView.Any) {
                 pieceObject(1.0, solid = true)
@@ -210,14 +243,20 @@ public object PixelKit {
             recipe(
                 "spikes",
                 "Spikes",
-                "Sharp spikes: touching them starts the scene again.",
+                "Sharp spikes: touching them starts the scene again, or takes a heart when the player has hearts.",
                 KitCategory.Tiles,
                 KitView.Side,
             ) {
                 val spikes = pieceObject(1.0, repeat = true, tag = "hazard")
                 rules(spikes, restart())
             },
-            recipe("water", "Water", "Deep water: falling in starts the scene again.", KitCategory.Tiles, KitView.Side) {
+            recipe(
+                "water",
+                "Water",
+                "Deep water: falling in starts the scene again, or takes a heart when the player has hearts.",
+                KitCategory.Tiles,
+                KitView.Side,
+            ) {
                 val water = pieceObject(4.0, 1.0, repeat = true, tag = "hazard")
                 rules(water, restart())
             },
@@ -356,8 +395,10 @@ public object PixelKit {
                 "Add a kit piece",
                 "Adds a ready-to-play pixel-art piece in one step: its picture, what it is made of and its rules. A hero " +
                     "walks with the arrows and brings a camera that follows it; coins, gems and stars add to Score, hearts " +
-                    "to Lives and keys to Keys, bringing that label when the scene has none; enemies, spikes and water " +
-                    "start the scene again; the flag goes to the next scene; ground, walls and trees are solid.",
+                    "to Lives and keys to Keys, with a sound and a sparkle, bringing that label when the scene has none; " +
+                    "enemies, spikes and water start the scene again; the flag goes to the next scene; ground, walls and " +
+                    "trees are solid. The hearts piece gives the player hearts: enemies, spikes and water then take a " +
+                    "heart instead, and a heart gives one back.",
                 "Objects",
             ),
             listOf(
@@ -432,46 +473,79 @@ public object PixelKit {
         view: KitView,
         vararg components: ComponentDoc,
         sheet: String = id,
-    ) = recipe(id, name, "$looks Touching the player starts the scene again.", KitCategory.Enemies, view, sheet) {
+    ) = recipe(
+        id,
+        name,
+        "$looks Touching the player starts the scene again, or takes a heart when the player has hearts.",
+        KitCategory.Enemies,
+        view,
+        sheet,
+    ) {
         val enemy = pieceObject(1.0, tag = "enemy", extra = components.toList())
         rules(enemy, restart())
     }
 
-    /** Something the player collects: it adds [amount] to [counter], shows it, and goes. */
+    /**
+     * Something the player collects: it adds [amount] to [counter], shows it, plays [sound], bursts in [color] and goes.
+     * A heart gives a heart back instead when the player has hearts.
+     */
     private fun collectible(
         id: String,
         name: String,
         size: Double,
         counter: Counter,
         amount: Long,
+        sound: SoundEffect,
+        color: Long,
     ) = recipe(
         id,
         name,
-        "Touching the player adds $amount to ${counter.label}, then it goes.",
+        "Touching the player adds $amount to ${counter.label} with a sound and a sparkle, then it goes." +
+            if (counter == Counter.Lives) " When the player has hearts, it gives a heart back instead." else "",
         KitCategory.Items,
         KitView.Any,
     ) {
         val item = pieceObject(size, tag = id)
-        val target = Target.Tagged(counter.tag)
-        rules(
-            item,
-            listOf(
-                Rule(
-                    Condition.Touching(PLAYER),
-                    actions =
-                        listOf(
-                            Action.ChangeNumber(target, amount),
-                            Action.ShowNumber(target, "${counter.label}: "),
-                            Action.RemoveSelf,
-                        ),
-                ),
-            ),
-        )
-        label(counter)
+        val feel = listOf(Action.PlaySound(sound), Action.ShowEffect(ScreenEffect.Burst(color, BURST)), Action.RemoveSelf)
+        if (counter == Counter.Lives && playerHasHearts()) {
+            rules(item, listOf(Rule(Condition.Touching(PLAYER), actions = listOf(Action.Heal(Target.Tagged(PLAYER), 1)) + feel)))
+        } else {
+            val target = Target.Tagged(counter.tag)
+            val count = listOf(Action.ChangeNumber(target, amount), Action.ShowNumber(target, "${counter.label}: "))
+            rules(item, listOf(Rule(Condition.Touching(PLAYER), actions = count + feel)))
+            label(counter)
+        }
     }
 
-    /** Touching the player goes to scene [Placing.sceneId] again: the scene starts over. */
-    private fun Placing.restart(): List<Rule> = listOf(Rule(Condition.Touching(PLAYER), actions = listOf(Action.GoToScene(sceneId))))
+    /**
+     * What touching the player does: start scene [Placing.sceneId] over with a hit sound, or, when the player has
+     * hearts, take one (the player's own rules then play the sound and shake).
+     */
+    private fun Placing.restart(): List<Rule> = hazardRules(sceneId, playerHasHearts())
+
+    /** The rules of a hazard in scene [sceneId]: take a heart when [hurt], else start the scene over. */
+    internal fun hazardRules(
+        sceneId: String,
+        hurt: Boolean,
+    ): List<Rule> =
+        listOf(
+            Rule(
+                Condition.Touching(PLAYER),
+                actions =
+                    if (hurt) {
+                        listOf(Action.TakeDamage(Target.Tagged(PLAYER), 1))
+                    } else {
+                        listOf(Action.PlaySound(HIT), Action.GoToScene(sceneId))
+                    },
+            ),
+        )
+
+    /** The player's own rules once it has hearts: a hit sound and shake when hurt, and a restart with no hearts left. */
+    internal fun heroHealthRules(sceneId: String): List<Rule> =
+        listOf(
+            Rule(Condition.WasHurt, actions = listOf(Action.PlaySound(HIT), Action.ShowEffect(ScreenEffect.Shake(SHAKE, SHAKE_SECONDS)))),
+            Rule(Condition.HealthIs(Target.Self, Comparison.Equal, 0), actions = listOf(Action.GoToScene(sceneId))),
+        )
 
     /** A number shown on screen that collectibles add to; its label sits at [labelY], below the ones before it. */
     private enum class Counter(
@@ -607,6 +681,63 @@ public object PixelKit {
             obj(counter.label, components, parent = camera())
         }
 
+        /** The scene's player: the first object tagged player, or `null`. */
+        fun player(): ObjectDoc? = scene.objects.firstOrNull { it.tagName() == PLAYER }
+
+        /** Whether the scene's player has hearts (Health), so hazards take a heart instead of starting over. */
+        fun playerHasHearts(): Boolean = player()?.component(HEALTH) != null
+
+        /** Health for a new hero when the scene already shows hearts. */
+        fun heartsIfShown(): List<ComponentDoc> =
+            if (scene.objects.any { it.component(HEARTS_DISPLAY) != null }) listOf(ComponentDoc(HEALTH)) else emptyList()
+
+        /** The new hero's health rules when the scene already shows hearts. */
+        fun heroHealthRules(): List<Rule> = if (heartsIfShown().isNotEmpty()) heroHealthRules(sceneId) else emptyList()
+
+        /**
+         * The hearts display at the top right (inside the camera when there is one), and hearts for the player: Health,
+         * its hit and restart rules, and every hazard of the scene switched from starting over to taking a heart.
+         */
+        fun hearts() {
+            if (size == null) size = HEARTS * HEART_SCALE to HEART_SCALE
+            val camera = sceneCamera()
+            val (atX, atY) = if (camera != null) HEARTS_X to HEARTS_Y else x to y
+            obj(
+                "Hearts",
+                listOf(
+                    ComponentDoc(TRANSFORM, mapOf("x" to atX, "y" to atY, "scaleX" to HEART_SCALE, "scaleY" to HEART_SCALE)),
+                    sprite(piece.sheet, HEARTS.toDouble(), 1.0, LABEL_LAYER, repeat = true),
+                    ComponentDoc(HEARTS_DISPLAY, mapOf("tag" to PLAYER)),
+                ),
+                parent = camera,
+            )
+            val hero = player() ?: return
+            if (hero.component(HEALTH) != null) return
+            operations += EditOperation.AddComponent(sceneId, hero.id, HEALTH, "Add Health")
+            setRules(hero, RuleBlocks.decompile(hero.rules) + heroHealthRules(sceneId).map { RuleItem.Blocks(it) })
+            for (other in scene.objects) {
+                if (other.id == hero.id) continue
+                val items = RuleBlocks.decompile(other.rules)
+                val hurting = items.map { item -> (item as? RuleItem.Blocks)?.let { RuleItem.Blocks(hurt(it.rule)) } ?: item }
+                if (hurting != items) setRules(other, hurting)
+            }
+        }
+
+        /** [rule] taking a heart where it started the scene over when touching the player. */
+        private fun hurt(rule: Rule): Rule {
+            val restart = Action.GoToScene(sceneId)
+            if (rule.condition != Condition.Touching(PLAYER) || restart !in rule.actions) return rule
+            val kept = rule.actions.filterNot { it == restart || it == Action.PlaySound(HIT) }
+            return rule.copy(actions = kept + Action.TakeDamage(Target.Tagged(PLAYER), 1))
+        }
+
+        private fun setRules(
+            target: ObjectDoc,
+            items: List<RuleItem>,
+        ) {
+            operations += EditOperation.SetRules(sceneId, target.id, RuleBlocks.compileItems(items))
+        }
+
         /** The scene the flag goes to: the next one, else the first other scene, else none. */
         fun nextScene(): String? {
             val scenes = project.scenes
@@ -614,7 +745,10 @@ public object PixelKit {
             return scenes.getOrNull(index + 1)?.id ?: scenes.firstOrNull { it.id != sceneId }?.id
         }
 
-        private fun camera(): String? = scene.objects.firstOrNull { it.component(CAMERA) != null }?.id
+        private fun camera(): String? = sceneCamera()
+
+        /** The scene's first camera, or `null`. */
+        fun sceneCamera(): String? = scene.objects.firstOrNull { it.component(CAMERA) != null }?.id
 
         /** The game's image of [sheet], imported first when the game does not have it yet. */
         private fun image(sheet: PixelSheet): String {
@@ -668,6 +802,19 @@ public object PixelKit {
     private const val BODY = "gameplay:body"
     private const val SOLID = "gameplay:solid"
     private const val FOLLOW = "gameplay:follow"
+    private const val HEALTH = "gameplay:health"
+    private const val HEARTS_DISPLAY = "gameplay:hearts"
+    private const val HEARTS = 3
+    private const val HEART_SCALE = 0.6
+    private const val HEARTS_X = 2.6
+    private const val HEARTS_Y = -4.0
+    private const val BURST = 10L
+    private const val SHAKE = 3L
+    private const val SHAKE_SECONDS = 0.3
+    private const val GOLD = 0xFFFFC107
+    private const val CYAN = 0xFF00BCD4
+    private const val RED = 0xFFF44336
+    private val HIT = SoundEffect(SoundPreset.Hit)
 
     private const val PLAYER = "player"
     private const val PROVENANCE = "SpawnKit pixel kit"

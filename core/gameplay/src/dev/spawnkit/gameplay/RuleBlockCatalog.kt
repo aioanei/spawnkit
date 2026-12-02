@@ -221,6 +221,15 @@ public object RuleBlockCatalog {
                 ),
                 listOf("When pressing Jump and on the ground, jump", "While on the ground, show Ready"),
             ) { Condition.OnGround },
+            condition(
+                "WasHurt",
+                AuthoringInfo(
+                    "Was hurt",
+                    "True for one moment after this object lost hearts to Take damage. Use it for a hit sound or a shake.",
+                    HEALTH,
+                ),
+                listOf("When the player was hurt, play the Hit sound and shake the camera"),
+            ) { Condition.WasHurt },
             conditionSpec<Condition.HealthIs>(
                 "HealthIs",
                 AuthoringInfo(
@@ -729,6 +738,7 @@ public object RuleBlockCatalog {
             is Condition.LeftArea -> "LeftArea"
             Condition.OnGround -> "OnGround"
             is Condition.HealthIs -> "HealthIs"
+            Condition.WasHurt -> "WasHurt"
         }
 
     private fun idOf(action: Action): String =
