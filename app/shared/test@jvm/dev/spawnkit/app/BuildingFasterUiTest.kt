@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -52,6 +53,10 @@ class BuildingFasterUiTest {
         waitForIdle()
     }
 
+    /** The phone's object menu when the builder has one, else the More menu. */
+    private fun ComposeUiTest.openMenu() =
+        tap(if (onAllNodesWithTag("object-menu").fetchSemanticsNodes().isNotEmpty()) "object-menu" else "more-menu")
+
     private fun EditorState.named(prefix: String) = scene.objects.filter { it.name.startsWith(prefix) }
 
     @Test
@@ -86,12 +91,12 @@ class BuildingFasterUiTest {
 
             // Copy the bricks into a new scene.
             state.select(bricks.single().id)
-            if (compact) tap("object-menu") else tap("more-menu")
+            openMenu()
             tap("copy")
             val level = assertIs<OperationResult.Applied>(state.apply(EditOperation.AddScene("Level 2"))).createdIds.single()
             state.sceneId = level
             waitForIdle()
-            if (compact) tap("object-menu") else tap("more-menu")
+            openMenu()
             tap("paste")
             assertEquals(1, state.named("Brick").size, "the bricks arrived in Level 2")
             assertNotNull(state.selection)
@@ -99,13 +104,19 @@ class BuildingFasterUiTest {
             // Play from here: the player starts where the creator taps.
             tap("kit-cat:Characters")
             tap("kit:hero-side")
-            if (compact) tap("object-menu") else tap("more-menu")
+            openMenu()
             tap("play-from-here")
             mainClock.autoAdvance = false
-            onNodeWithTag("viewport").performTouchInput { click(center + Offset(96f, -96f)) }
+            onNodeWithTag("viewport").performTouchInput {
+                down(center + Offset(96f, -96f))
+                up()
+            }
             mainClock.advanceTimeBy(50)
             val session = assertNotNull(state.play, "the tap starts Play")
-            val hero = state.engine.gameplay.tagged(session.scene.world, "player").single()
+            val hero =
+                state.engine.gameplay
+                    .tagged(session.scene.world, "player")
+                    .single()
             val at = session.scene.world.get(hero, state.engine.graphics.transform)!!
             assertTrue(abs(at.x - state.camera.centerX - 2.0) < 0.5, "the hero starts at the tap: ${at.x}")
             tap("show-boxes")

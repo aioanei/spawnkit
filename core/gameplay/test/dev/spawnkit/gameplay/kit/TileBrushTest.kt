@@ -28,7 +28,9 @@ class TileBrushTest {
     )
 
     private fun erase(vararg cells: Pair<Long, Long>) =
-        assertIs<OperationResult.Applied>(editor.apply(TileBrush.erase(editor.catalogContext().project, scene, TileBrush.runs(cells.toList()))))
+        assertIs<OperationResult.Applied>(
+            editor.apply(TileBrush.erase(editor.catalogContext().project, scene, TileBrush.runs(cells.toList()))),
+        )
 
     private fun objects(): List<ObjectDoc> = editor.project.scene(scene)!!.objects
 

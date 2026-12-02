@@ -7,7 +7,9 @@
 - **Bundle A (#134).** Play sound with SpawnKit's own synthesizer; shake, flash, burst and blink; Health with Take
   damage, Heal, Health is and Was hurt; a hearts display and the Hearts kit piece; sounds and sparkles on kit pieces;
   requests of objects that remove themselves are delivered ([gameplay](docs/gameplay.md#game-feel-sound-effects-and-health-134)).
-- **Next.** Bundle B (#135: tile brush, copy and paste, play from here, boxes), then Bundle C (#136).
+- **Bundle B (#135).** Tile brush (paint and erase rows of kit tiles, one undo step per stroke), Copy and Paste
+  across scenes, Play from here and Boxes ([gameplay](docs/gameplay.md#building-faster-tile-brush-copy-and-paste-play-from-here-135)).
+- **Next.** Bundle C (#136: timers, dialogue, keys, doors and checkpoints), then the two creation experiences.
 
 ## Current checkpoint — sign-in that stays signed in (2026-12-01)
 

@@ -95,6 +95,8 @@ fun Viewport(
         // Focus the scene when the builder opens and when play starts or stops, so keyboard users never lose it.
         LaunchedEffect(focus, state.play) { focus.requestFocus() }
         ViewportContent(state, focus, touchControls)
+        // Outside the scene's gesture area, so tapping Done never starts a brush stroke.
+        if (state.play == null) ModeBanner(state, Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -249,7 +251,6 @@ private fun ViewportContent(
                 ),
         )
         StrokePreview(state, size, ppu)
-        ModeBanner(state, Modifier.align(Alignment.TopCenter))
         if (preview != null) {
             Surface(
                 Modifier.align(Alignment.TopCenter).padding(8.dp).testTag("assistant-preview"),
@@ -292,7 +293,12 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.bru
         val position = pressed.first().position
         val now = view.toWorld(position.x.toDouble(), position.y.toDouble())
         val steps = (kotlin.math.hypot(now.first - last.first, now.second - last.second) / STROKE_STEP).toInt().coerceIn(1, MAX_STEPS)
-        state.brushOver((1..steps).map { i -> last.first + (now.first - last.first) * i / steps to last.second + (now.second - last.second) * i / steps })
+        state.brushOver(
+            (1..steps).map { i ->
+                last.first + (now.first - last.first) * i / steps to
+                    last.second + (now.second - last.second) * i / steps
+            },
+        )
         last = now
     }
     state.finishStroke()
@@ -315,7 +321,9 @@ private fun StrokePreview(
             val (left, top) = view.worldToScreen.apply(column.toDouble(), row.toDouble())
             val (right, bottom) = view.worldToScreen.apply(column + 1.0, row + 1.0)
             val topLeft = Offset(left.toFloat(), top.toFloat())
-            val box = androidx.compose.ui.geometry.Size((right - left).toFloat(), (bottom - top).toFloat())
+            val box =
+                androidx.compose.ui.geometry
+                    .Size((right - left).toFloat(), (bottom - top).toFloat())
             if (erasing) {
                 drawRect(color, topLeft, box, style = Stroke(2.dp.toPx()))
             } else {

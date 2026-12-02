@@ -1,9 +1,9 @@
 package dev.spawnkit.gameplay.kit
 
-import dev.spawnkit.editing.OperationRequest
 import dev.spawnkit.editing.ComponentDoc
 import dev.spawnkit.editing.EditOperation
 import dev.spawnkit.editing.ObjectDoc
+import dev.spawnkit.editing.OperationRequest
 import dev.spawnkit.editing.OperationSpec
 import dev.spawnkit.editing.Parameter
 import dev.spawnkit.editing.ParameterType
@@ -51,7 +51,8 @@ public object TileBrush {
         cells
             .toSet()
             .groupBy { it.second }
-            .toSortedMap()
+            .entries
+            .sortedBy { it.key }
             .flatMap { (row, inRow) ->
                 val columns = inRow.map { it.first }.sorted()
                 val out = mutableListOf<TileRun>()

@@ -419,7 +419,8 @@ public object PixelKit {
     /** The `add_kit_piece`, `paint_tiles` and `erase_tiles` entries, used by the builder and agents alike (ADR-0009). */
     public val catalog: OperationCatalog by lazy { OperationCatalog(listOf(addKitPieceSpec, paintTilesSpec, TileBrush.eraseSpec)) }
 
-    private val paintTilesSpec =
+    // Lazy: it lists the paintable pieces, which places each one once, so it must wait until the kit is set up.
+    private val paintTilesSpec by lazy {
         OperationSpec(
             "paint_tiles",
             AuthoringInfo(
@@ -446,6 +447,7 @@ public object PixelKit {
                 reject(problem.message ?: "Those tiles cannot be painted")
             }
         }
+    }
 
     private val POSITION = ValueKind.Decimal(-1e6, 1e6)
 

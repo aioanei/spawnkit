@@ -62,7 +62,11 @@ class CopyToSceneTest {
     fun pastingIntoTheSameSceneMovesTheCopyAside() {
         val coin = add("Coin")
         assertIs<OperationResult.Applied>(copy(coin, first))
-        val copy = editor.project.scene(first)!!.objects.last()
+        val copy =
+            editor.project
+                .scene(first)!!
+                .objects
+                .last()
         assertEquals(3.0, copy.component("graphics:transform")!!.values["x"])
         assertEquals(4.0, copy.component("graphics:transform")!!.values["y"])
     }
