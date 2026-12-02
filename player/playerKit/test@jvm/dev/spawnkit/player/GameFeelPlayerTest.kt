@@ -80,6 +80,7 @@ class GameFeelPlayerTest {
         assertEquals(coin.size * 2.0, longer.size.toDouble(), 2.0)
         assertFalse(coin.contentEquals(SoundSynth.render(SoundEffect(SoundPreset.Coin, variation = 3))), "a variation differs")
         assertFalse(coin.contentEquals(SoundSynth.render(SoundEffect(SoundPreset.Coin, crunch = 80))), "crunch changes it")
+
         // A higher pitch crosses zero more often.
         fun crossings(samples: ShortArray) = samples.toList().zipWithNext().count { (a, b) -> (a < 0) != (b < 0) }
         val low = crossings(SoundSynth.render(SoundEffect(SoundPreset.Laser, pitch = -12)))
@@ -153,7 +154,11 @@ class GameFeelPlayerTest {
         assertTrue(abs(dx) + abs(dy) > 0.0)
         assertNotNull(session.effects.flash())
         val player = engine.gameplay.tagged(session.scene.world, "player").single()
-        val blinked = (1..8).count { session.tick(); player in session.effects.hidden(session.scene.world) }
+        val blinked =
+            (1..8).count {
+                session.tick()
+                player in session.effects.hidden(session.scene.world)
+            }
         assertEquals(4, blinked, "a hit player is hidden half the time while safe")
         session.tick(60)
         assertEquals(0.0 to 0.0, session.effects.cameraOffset())

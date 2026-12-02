@@ -743,20 +743,62 @@ public object RuleBlockCatalog {
 
     private fun idOf(action: Action): String =
         when (action) {
-            is Action.Move -> "Move"
-            is Action.ChangeNumber -> "ChangeNumber"
-            is Action.SetNumber -> "SetNumber"
-            is Action.SetRandomNumber -> "SetRandomNumber"
-            is Action.AddNumber -> "AddNumber"
-            is Action.SetText -> "SetText"
-            is Action.ShowNumber -> "ShowNumber"
-            Action.RemoveSelf -> "RemoveSelf"
-            is Action.Spawn -> "Spawn"
-            is Action.Jump -> "Jump"
-            is Action.SetSpeed -> "SetSpeed"
-            is Action.TestPurchase -> "TestPurchase"
-            is Action.GoToScene -> "GoToScene"
-            is Action.PlaySound -> "PlaySound"
+            is Action.Move -> {
+                "Move"
+            }
+
+            is Action.ChangeNumber -> {
+                "ChangeNumber"
+            }
+
+            is Action.SetNumber -> {
+                "SetNumber"
+            }
+
+            is Action.SetRandomNumber -> {
+                "SetRandomNumber"
+            }
+
+            is Action.AddNumber -> {
+                "AddNumber"
+            }
+
+            is Action.SetText -> {
+                "SetText"
+            }
+
+            is Action.ShowNumber -> {
+                "ShowNumber"
+            }
+
+            Action.RemoveSelf -> {
+                "RemoveSelf"
+            }
+
+            is Action.Spawn -> {
+                "Spawn"
+            }
+
+            is Action.Jump -> {
+                "Jump"
+            }
+
+            is Action.SetSpeed -> {
+                "SetSpeed"
+            }
+
+            is Action.TestPurchase -> {
+                "TestPurchase"
+            }
+
+            is Action.GoToScene -> {
+                "GoToScene"
+            }
+
+            is Action.PlaySound -> {
+                "PlaySound"
+            }
+
             is Action.ShowEffect -> {
                 when (action.effect) {
                     is ScreenEffect.Shake -> "ShakeCamera"
@@ -765,8 +807,14 @@ public object RuleBlockCatalog {
                     is ScreenEffect.Blink -> "Blink"
                 }
             }
-            is Action.TakeDamage -> "TakeDamage"
-            is Action.Heal -> "Heal"
+
+            is Action.TakeDamage -> {
+                "TakeDamage"
+            }
+
+            is Action.Heal -> {
+                "Heal"
+            }
         }
 
     private fun condition(
@@ -818,7 +866,8 @@ public object RuleBlockCatalog {
             default = default,
         )
 
-    private fun colorParameter(default: Long) = Parameter(COLOR, "Colour", "The colour.", ParameterType.Value(ValueKind.Color), default = default)
+    private fun colorParameter(default: Long) =
+        Parameter(COLOR, "Colour", "The colour.", ParameterType.Value(ValueKind.Color), default = default)
 
     private fun healthTarget(
         help: String,

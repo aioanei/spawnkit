@@ -176,8 +176,7 @@ internal object HeartsDisplayCodec : StateCodec<HeartsDisplay> {
     override fun capture(
         value: HeartsDisplay,
         context: StateCaptureContext,
-    ): StateValue =
-        StateValue.Record(mapOf("tag" to StateValue.Text(value.tag), "heartWidth" to StateValue.Decimal(value.heartWidth)))
+    ): StateValue = StateValue.Record(mapOf("tag" to StateValue.Text(value.tag), "heartWidth" to StateValue.Decimal(value.heartWidth)))
 
     override fun restore(
         state: StateValue,

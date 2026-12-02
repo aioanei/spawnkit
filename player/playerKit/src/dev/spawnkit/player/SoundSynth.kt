@@ -73,7 +73,14 @@ object SoundSynth {
                         noiseValue
                     }
                 }
-            val mixed = if (recipe.noise > 0.0 && recipe.wave != Wave.Noise) wave * (1 - recipe.noise) + noise.next() * recipe.noise else wave
+            val mixed =
+                if (recipe.noise > 0.0 &&
+                    recipe.wave != Wave.Noise
+                ) {
+                    wave * (1 - recipe.noise) + noise.next() * recipe.noise
+                } else {
+                    wave
+                }
             val value = (mixed * envelope(recipe, t) * drive).coerceIn(-1.0, 1.0)
             if (i % hold == 0) held = (value * levels).roundToInt() / levels
             samples[i] = (held * VOLUME * Short.MAX_VALUE).roundToInt().toShort()

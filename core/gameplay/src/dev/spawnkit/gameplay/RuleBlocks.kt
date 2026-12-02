@@ -403,7 +403,9 @@ public sealed interface Action {
 }
 
 private fun requireSeconds(seconds: Double) {
-    require(seconds.isFinite() && seconds >= MIN_EFFECT_SECONDS && seconds <= MAX_EFFECT_SECONDS) { "Choose from 0.1 to $MAX_EFFECT_SECONDS seconds" }
+    require(seconds.isFinite() && seconds >= MIN_EFFECT_SECONDS && seconds <= MAX_EFFECT_SECONDS) {
+        "Choose from 0.1 to $MAX_EFFECT_SECONDS seconds"
+    }
 }
 
 /** A visual rule: When [condition], and if every one of [alsoIf], do [actions] in order. Checked every tick. */
@@ -707,7 +709,12 @@ public object RuleBlocks {
             }
 
             is Condition.HealthIs -> {
-                Expr.Binary(condition.comparison.op, Expr.GetProperty(target(condition.target, s), HEALTH_CURRENT, s), int(condition.value, s), s)
+                Expr.Binary(
+                    condition.comparison.op,
+                    Expr.GetProperty(target(condition.target, s), HEALTH_CURRENT, s),
+                    int(condition.value, s),
+                    s,
+                )
             }
         }
 

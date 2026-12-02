@@ -2,6 +2,7 @@ package dev.spawnkit.gameplay.kit
 
 import dev.spawnkit.editing.ComponentDoc
 import dev.spawnkit.editing.EditOperation
+import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.editing.OperationCatalog
 import dev.spawnkit.editing.OperationSpec
 import dev.spawnkit.editing.Parameter
@@ -10,7 +11,6 @@ import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.ProjectImages
 import dev.spawnkit.editing.SceneDoc
 import dev.spawnkit.editing.sceneParameter
-import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.gameplay.Action
 import dev.spawnkit.gameplay.Comparison
 import dev.spawnkit.gameplay.Condition

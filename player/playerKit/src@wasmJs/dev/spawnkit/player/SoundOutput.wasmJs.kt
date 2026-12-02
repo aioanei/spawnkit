@@ -16,4 +16,5 @@ private object WebSound : SoundOutput {
     }
 }
 
-private fun playUri(uri: String): Unit = js("{ try { var p = new Audio(uri).play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }")
+private fun playUri(uri: String): Unit =
+    js("{ try { var p = new Audio(uri).play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }")

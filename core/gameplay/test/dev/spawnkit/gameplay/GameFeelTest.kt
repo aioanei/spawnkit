@@ -86,6 +86,7 @@ class GameFeelTest : PlayHarness() {
             rules = listOf(Rule(Condition.Touching("player"), actions = listOf(Action.TakeDamage(Target.Tagged("player"), 1)))),
         )
         val played = play()
+
         fun hearts() = played.world.get(played.the("player"), engine.gameplay.health)!!
 
         played.tick()
@@ -185,6 +186,7 @@ class GameFeelTest : PlayHarness() {
             rules = listOf(Rule(Condition.EverySeconds(2), actions = listOf(Action.TakeDamage(Target.Tagged("player"), 1)))),
         )
         val played = play()
+
         fun sprite() = played.world.get(played.the("hearts"), engine.graphics.sprite)!!
 
         played.tick()

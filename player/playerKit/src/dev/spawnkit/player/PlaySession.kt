@@ -175,8 +175,10 @@ fun StandardEngine.playSession(
     val kept = mutableMapOf<String, Long>()
     val played = playProject(project)
     lateinit var session: PlaySession
+
     // Each fresh world is watched from its start, so an object that asks for a sound and goes in its first moment counts.
-    fun build(id: String): SceneWorld? = played.scene(id)?.let { buildSceneWorld(runtime, played, it.id, programs) }?.also { takeRequests(it.world) }
+    fun build(id: String): SceneWorld? =
+        played.scene(id)?.let { buildSceneWorld(runtime, played, it.id, programs) }?.also { takeRequests(it.world) }
     session =
         PlaySession(
             checkNotNull(build(sceneId)) { "Scene $sceneId does not exist" },

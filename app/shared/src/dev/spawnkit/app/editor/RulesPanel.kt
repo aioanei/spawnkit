@@ -61,8 +61,11 @@ import dev.spawnkit.gameplay.RuleBlockCatalog
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
 import dev.spawnkit.gameplay.RuleOperations
+import dev.spawnkit.gameplay.SoundEffect
+import dev.spawnkit.player.LocalSoundOutput
 import dev.spawnkit.render.argb
 import dev.spawnkit.runtime.ValueKind
+import kotlin.random.Random
 
 /** Which block the dialog edits. [isNew] adds a block (or a whole rule when [rule] is past the last rule). */
 private data class Editing(
@@ -400,6 +403,13 @@ private fun BlockDialog(
                             draft = picked.copy(arguments = picked.arguments + (parameter.id to value))
                         }
                     }
+                    val sound = ((built as? BlockResult.Created)?.block as? Action.PlaySound)?.sound
+                    if (sound != null) {
+                        SoundPreview(sound) {
+                            val variation = Random.nextLong(1, SoundEffect.MAX_VARIATION + 1)
+                            draft = picked.copy(arguments = picked.arguments + ("variation" to variation))
+                        }
+                    }
                 }
                 when (built) {
                     is BlockResult.Created -> {
@@ -433,6 +443,25 @@ private fun BlockDialog(
             }
         },
     )
+}
+
+/** Plays the sound being edited, and rolls a new variation of it (#134). */
+@Composable
+private fun SoundPreview(
+    sound: SoundEffect,
+    onVary: () -> Unit,
+) {
+    val output = LocalSoundOutput.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ output.play(sound) }, Modifier.testTag("sound-play")) {
+            StudioIcon(ToolIcon.Play)
+            Text("Play", Modifier.padding(start = 6.dp))
+        }
+        OutlinedButton(onVary, Modifier.testTag("sound-vary")) {
+            StudioIcon(ToolIcon.Restart)
+            Text("New variation", Modifier.padding(start = 6.dp))
+        }
+    }
 }
 
 @Composable

@@ -35,11 +35,19 @@ class KitHeartsTest {
         y: Double = 0.0,
     ) = assertIs<OperationResult.Applied>(
         editor.apply(
-            engine.operations.build("add_kit_piece", mapOf("scene" to scene, "piece" to piece, "x" to x, "y" to y), editor.catalogContext()),
+            engine.operations.build(
+                "add_kit_piece",
+                mapOf("scene" to scene, "piece" to piece, "x" to x, "y" to y),
+                editor.catalogContext(),
+            ),
         ),
     )
 
-    private fun named(name: String): ObjectDoc = editor.project.scene(scene)!!.objects.single { it.name == name }
+    private fun named(name: String): ObjectDoc =
+        editor.project
+            .scene(scene)!!
+            .objects
+            .single { it.name == name }
 
     private fun actions(name: String): List<Action> =
         RuleBlocks.decompile(named(name).rules).flatMap { (it as RuleItem.Blocks).rule.actions }
