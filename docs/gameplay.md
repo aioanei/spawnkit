@@ -608,3 +608,63 @@ A banner on the scene says what a drag does, with **Done** to go back to selecti
   - copy and paste reach a new scene;
   - Play from here starts the hero at the tap, and Boxes turns on while playing.
 - `OperationParityTest`: `paint_tiles`, `erase_tiles` and `copy_to_scene`, by hand and through the agent tools.
+
+## Story and progress: timers, dialogue, keys, doors and checkpoints (#136)
+
+Bundle C of the [tools plan](design/2026-12-02-game-tools-proposal.md).
+
+### Timers
+
+- **After … seconds** (Time) is true once, that many whole seconds after the scene starts: tick `60 · N`.
+- **Countdown** (`gameplay:countdown`) counts an object's number down by one every few seconds (**Every**, default 1)
+  until it reaches 0. "Number is = 0" then tells that time is up. Its moments since the last step are play state,
+  saved only when set. Like Health, it runs inside the movement system and is fingerprint-neutral for worlds without
+  it.
+
+### Dialogue
+
+**Say** (Story) shows a box at the bottom of the game, with the speaker's name (up to 40 characters, or none for a
+narrator) and the words (up to 200).
+
+- **Waiting.** The game waits while a line shows. A tap anywhere, Jump, or Space closes it.
+- **Several lines.** Lines asked for together show one after another, with up to 20 waiting.
+- **Changing scene** clears any lines still waiting.
+- **Where it appears.** The box is `DialogueLayer`: in exported players and in the builder's Play. It is announced
+  politely to screen readers.
+
+### Keys, doors and checkpoints
+
+- **Save a checkpoint here** (Story) remembers where its object is. When the scene starts again ("Go to scene" to the
+  same scene, as hazards and Health is = 0 do), the first object tagged `player` starts there. Going to another
+  scene forgets the checkpoint.
+- **Door** (kit Items): a solid door, with a new door picture. Touching it with at least one key takes a key, plays a
+  sound, bursts and opens. It brings the Keys label when the scene has none, and a kit key adds to Keys.
+- **Checkpoint** (kit Items): the flag picture. The first time the player touches it, it saves the checkpoint, plays
+  a sound and bursts. A number on it remembers that it was reached.
+- **Timer** (kit Items): "Time: 30" at the top centre, inside the camera, with a new hourglass picture beside it. It
+  counts down and starts the scene again at 0.
+- **The villager** now says "Hello! Lovely day for an adventure." when the player presses Jump beside it. Forest
+  Quest's file was regenerated for this.
+
+**Changed from the proposal.** Keys are the kit's existing Keys number rather than a separate inventory list: a key
+adds to Keys and a door uses one. A general inventory with "has item" can come later if templates need more than
+keys.
+
+### Evidence (#136)
+
+- `StoryTest` (4) covers:
+  - the blocks round trip and their descriptions, with Game starts still itself;
+  - After N seconds is true exactly once;
+  - a countdown steps down to 0 and stops;
+  - lines and checkpoints reach players.
+- `KitStoryTest` (4) covers:
+  - a key opens the door and is used up;
+  - without a key, the door stops the hero;
+  - the timer reaches "Time: 0" and starts the scene over;
+  - the villager talks, and the checkpoint saves.
+- `StoryPlayerTest` (2) covers:
+  - lines show in turn while play waits, and Jump shows the next;
+  - a restarted scene starts the player at the checkpoint.
+- `StoryUiTest` (2, phone and desktop): a creator makes a sign that says two lines when the game starts, plays it,
+  reads both while the game waits, taps them away, then adds the Timer piece.
+- `OperationParityTest`: After seconds, Say, Save a checkpoint here and the Countdown component.

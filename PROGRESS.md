@@ -9,7 +9,10 @@
   requests of objects that remove themselves are delivered ([gameplay](docs/gameplay.md#game-feel-sound-effects-and-health-134)).
 - **Bundle B (#135).** Tile brush (paint and erase rows of kit tiles, one undo step per stroke), Copy and Paste
   across scenes, Play from here and Boxes ([gameplay](docs/gameplay.md#building-faster-tile-brush-copy-and-paste-play-from-here-135)).
-- **Next.** Bundle C (#136: timers, dialogue, keys, doors and checkpoints), then the two creation experiences.
+- **Bundle C (#136).** After N seconds, Countdown, Say with a dialogue box, Save a checkpoint here, and the Door,
+  Checkpoint and Timer kit pieces ([gameplay](docs/gameplay.md#story-and-progress-timers-dialogue-keys-doors-and-checkpoints-136)).
+- **Next.** The two creation experiences: a first-run choice, the AI wizard (six game types) and the plain mode with a
+  small Ask AI button.
 
 ## Current checkpoint — sign-in that stays signed in (2026-12-01)
 
