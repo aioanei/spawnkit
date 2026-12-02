@@ -97,7 +97,7 @@ internal class HealthSystem(
                     ?.current ?: 0L
             val width = hearts * display.heartWidth
             val shown = hearts > 0
-            if (sprite.width != width && shown || sprite.visible != shown) {
+            if ((shown && sprite.width != width) || sprite.visible != shown) {
                 world.set(entity, graphics.sprite, sprite.copy(width = if (shown) width else sprite.width, visible = shown))
             }
         }

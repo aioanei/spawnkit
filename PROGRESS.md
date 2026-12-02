@@ -1,5 +1,14 @@
 # SpawnKit progress
 
+## Checkpoint — tools Bundle A, game feel (2026-12-02)
+
+- **Approved plan.** The owner approved all three tool bundles, then the two creation experiences
+  ([proposal](docs/design/2026-12-02-game-tools-proposal.md), #131). Music comes later.
+- **Bundle A (#134).** Play sound with SpawnKit's own synthesizer; shake, flash, burst and blink; Health with Take
+  damage, Heal, Health is and Was hurt; a hearts display and the Hearts kit piece; sounds and sparkles on kit pieces;
+  requests of objects that remove themselves are delivered ([gameplay](docs/gameplay.md#game-feel-sound-effects-and-health-134)).
+- **Next.** Bundle B (#135: tile brush, copy and paste, play from here, boxes), then Bundle C (#136).
+
 ## Current checkpoint — sign-in that stays signed in (2026-12-01)
 
 - **Branch.** `feat/sign-in-session`, stacked on `feat/98-grayscale` (C19). Design:

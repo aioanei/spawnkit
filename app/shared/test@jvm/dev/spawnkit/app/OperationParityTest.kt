@@ -499,6 +499,146 @@ class OperationParityTest {
                             mapOf("rule" to 1L, "block" to Picked("SetSpeed", mapOf("direction" to "Right", "speed" to 20.0)))
                     },
                 ),
+            // Bundle A (#134): sound, screen effects and health.
+            "PlaySound" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:PlaySound")
+                        tap("preset:Hit")
+                        tap("inc:pitch")
+                        tap("block-done")
+                    },
+                    {
+                        target("Coin") +
+                            mapOf(
+                                "rule" to 1L,
+                                "block" to
+                                    Picked(
+                                        "PlaySound",
+                                        mapOf("preset" to "Hit", "pitch" to 1L, "length" to 100L, "crunch" to 0L, "variation" to 0L),
+                                    ),
+                            )
+                    },
+                ),
+            "ShakeCamera" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:ShakeCamera")
+                        tap("inc:strength")
+                        tap("block-done")
+                    },
+                    { target("Coin") + mapOf("rule" to 1L, "block" to Picked("ShakeCamera", mapOf("strength" to 4L, "seconds" to 0.3))) },
+                ),
+            "FlashScreen" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:FlashScreen")
+                        tap("color:fff44336")
+                        tap("block-done")
+                    },
+                    {
+                        target("Coin") +
+                            mapOf("rule" to 1L, "block" to Picked("FlashScreen", mapOf("color" to 0xFFF44336, "seconds" to 0.2)))
+                    },
+                ),
+            "Burst" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:Burst")
+                        tap("dec:count")
+                        tap("block-done")
+                    },
+                    { target("Coin") + mapOf("rule" to 1L, "block" to Picked("Burst", mapOf("color" to 0xFFFFC107, "count" to 11L))) },
+                ),
+            "Blink" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:Blink")
+                        tap("inc:seconds")
+                        tap("block-done")
+                    },
+                    { target("Coin") + mapOf("rule" to 1L, "block" to Picked("Blink", mapOf("seconds" to 2.0))) },
+                ),
+            "TakeDamage" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:TakeDamage")
+                        tap("inc:hearts")
+                        tap("block-done")
+                    },
+                    {
+                        target("Coin") +
+                            mapOf(
+                                "rule" to 1L,
+                                "block" to
+                                    Picked("TakeDamage", mapOf("target" to Picked("tagged", mapOf("tag" to "player")), "hearts" to 2L)),
+                            )
+                    },
+                ),
+            "Heal" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:Heal")
+                        tap("block-done")
+                    },
+                    {
+                        target("Coin") +
+                            mapOf(
+                                "rule" to 1L,
+                                "block" to Picked("Heal", mapOf("target" to Picked("tagged", mapOf("tag" to "player")), "hearts" to 1L)),
+                            )
+                    },
+                ),
+            "HealthIs" to
+                Case(
+                    { coinRules(tapped) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-if")
+                        tap("kind:HealthIs")
+                        tap("inc:value")
+                        tap("block-done")
+                    },
+                    {
+                        target("Coin") +
+                            mapOf(
+                                "rule" to 1L,
+                                "block" to Picked("HealthIs", mapOf("target" to Picked("self"), "comparison" to "Equal", "value" to 1L)),
+                            )
+                    },
+                ),
+            "WasHurt" to
+                Case(
+                    { coinRules(tapped) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-if")
+                        tap("kind:WasHurt")
+                        tap("block-done")
+                    },
+                    { target("Coin") + mapOf("rule" to 1L, "block" to Picked("WasHurt")) },
+                ),
         )
 
     @Test
@@ -524,6 +664,27 @@ class OperationParityTest {
                 { select("Coin") },
                 { tap("add-component:gameplay:template") },
                 { target("Coin") + ("component" to "gameplay:template") },
+            ),
+        )
+        checkParity(
+            "add_component",
+            "Health",
+            Case(
+                { select("Player") },
+                { tap("add-component:gameplay:health") },
+                { target("Player") + ("component" to "gameplay:health") },
+            ),
+        )
+        checkParity(
+            "set_property",
+            "Hearts",
+            Case(
+                {
+                    select("Player")
+                    apply(EditOperation.AddComponent(sceneId, id("Player"), "gameplay:health"))
+                },
+                { tap("dec:${it.id("Player")}/gameplay:health/current") },
+                { target("Player") + mapOf("component" to "gameplay:health", "property" to "current", "value" to 2L) },
             ),
         )
         checkParity(

@@ -26,7 +26,8 @@ are no genre-specific opcodes: every mechanic is an ordinary rule built from the
 - `x`, `y`, `rotation`, `scaleX`, `scaleY`, `depth`;
 - `shape_…`, `sprite_…`, `text_…` and `camera_…` (for example `shape_width`, `text_text`);
 - `tag` and `number`;
-- `body_…`, `solid_…`, `controls_…`, `climbable_…`, `mover_…` and `animate_…`.
+- `body_…`, `solid_…`, `controls_…`, `climbable_…`, `mover_…`, `animate_…`, `health_…` and `hearts_…`, plus
+  `health_damage` and `health_healing`, which hold the damage and healing asked for this moment (#134).
 
 Colors are not yet available to rules.
 
@@ -62,7 +63,8 @@ to agents. A `Rule` is a When block, optional And-if blocks and Do blocks; it is
 | Holding / pressing a standard action | Set a number |
 | A number compared with a value | Show a number in a text, after a prefix ("Score: n") |
 | How many objects have a tag, compared with a value | Remove this object |
-| | Set plain text on this object or a tagged one |
+| Hearts compared with a value · Was hurt ([#134](#health-and-hearts)) | Set plain text on this object or a tagged one |
+| | Play sound · Shake the camera · Flash the screen · Burst · Blink · Take damage · Heal ([#134](#game-feel-sound-effects-and-health-134)) |
 
 - **One executable model.** `RuleBlocks.compile` turns rules into ordinary every-tick handlers (one `if` each). Every
   node of a block carries the block's node ID (`rule<i>.if<k>` or `rule<i>.do<k>`) and its plain description, so
@@ -442,3 +444,107 @@ Collision boxes stay axis-aligned. Limits:
   controls, changes the camera view in the inspector, and builds a scene with the parallax Sky kit piece.
   [Depth view](media/android-forest-depth.png) · [Isometric view](media/android-forest-isometric.png) ·
   [Sky parallax](media/android-sky-parallax.png).
+
+## Game feel: sound, effects and health (#134)
+
+Bundle A of the [tools plan](design/2026-12-02-game-tools-proposal.md), approved by the owner on 2026-12-02.
+
+### Sound effects maker
+
+The **Play sound** block (Sound category) plays a sound made by SpawnKit's own synthesizer. Pick a starting sound,
+then change it:
+
+- **Sound.** Coin, Jump, Hit, Power-up, Explosion, Laser or Click.
+- **Pitch.** From 12 semitones lower to 12 higher.
+- **Length.** From 25% to 400% of the starting sound.
+- **Crunch.** From 0 (clean) to 100 (rough, like an old console).
+- **Variation.** 0 is the starting sound; any other number from 1 to 999 is a slightly different version, always the
+  same for the same number.
+
+In the block dialog, **Play** lets the creator hear the sound, and **New variation** picks a new variation number.
+
+- **No audio files.** A sound is these five settings, stored in the rule. `SoundSynth` (in `player/playerKit`)
+  renders them to 16-bit mono samples at 22,050 Hz, up to 3 seconds. It uses square, saw, triangle, sine and noise
+  waves with a pitch slide, a jump in pitch, vibrato and an envelope. All of it is SpawnKit's own code, so it is
+  Apache-2.0, and no sample pack is involved.
+- **Platforms.** On the web, a WAV data URI plays in an `Audio` element; on Android, a static `AudioTrack`; on the
+  desktop, Java Sound on a background thread; on iOS, `AVAudioEngine` with four player nodes, in the ambient category
+  so it follows the silent switch. Without a sound device, or when a browser blocks sound, the game stays silent
+  instead of failing. The JVM property `spawnkit.sound=off` silences the desktop player.
+- **Hosts and tests.** `LocalSoundOutput` chooses the output. UI tests provide a recorder; `SilentSound` plays nothing.
+- **Music.** Not yet, by the owner's choice: background music, a small step sequencer, comes later.
+
+### Screen effects
+
+| Block | What it does |
+|---|---|
+| Shake the camera | Moves the view by up to a tenth of a unit per strength point (1 to 10), fading out over the seconds. |
+| Flash the screen | Covers the screen in a colour that fades out over the seconds. |
+| Burst | Throws 1 to 50 small squares of a colour out from this object, falling under gravity for 0.6 seconds. |
+| Blink | Hides this object every other 4 moments for the seconds. |
+
+Effects never change the game: they are drawn over it by players (`PlayEffects`, kept per play session and advanced
+once per tick), so a game plays out the same with or without them, and checkpoints do not include them. A burst
+records where its object was when the rule ran, so a coin that bursts and removes itself in the same rule still
+sparkles where it was.
+
+### Health and hearts
+
+- **Health** (`gameplay:health`): most hearts, hearts at the start, seconds of safety after a hit (default 1) and
+  knockback (default 8).
+- **Take damage** and **Heal** ask for a change to an object's hearts. After the rules of that moment, the engine
+  applies it:
+  - a hit takes the hearts, unless the object is still safe from the last hit;
+  - it pushes a body up, and back against the way it was moving;
+  - it makes the object safe, and blinking, for the safe time.
+
+  Healing never goes past the most hearts. Hurting an object without Health does nothing, and the rule keeps running.
+- **Was hurt** is true for one moment after a hit, for a hit sound or a shake.
+- **Health is** compares the hearts with a value: Health is = 0 means no hearts left.
+- **Hearts display** (`gameplay:hearts`): it shows the hearts of the first object with a tag by making its sprite as
+  wide as that many hearts. With **Repeat** on, the sprite shows one heart picture per heart. With no hearts left, it
+  is hidden.
+
+Damage and healing are play state in the Health component (`damage`, `healing`, `safeTicks`, `hurt`), saved only
+when set. The new components keep the saved-state fingerprint of worlds without them (`hashWhenEmpty = false`), and
+the health step runs inside the movement system rather than as a new system, so existing checkpoints keep their
+hashes (`PhysicsUpgradesTest.oldBodiesAndSolidsCaptureAsBefore`).
+
+### The kit with game feel
+
+- **Sounds on kit pieces.**
+  - Coins, gems, stars, hearts and keys play a sound and burst as they are collected.
+  - The flag plays a power-up.
+  - The side-view hero plays a jump sound when it jumps from the ground.
+  - Enemies, spikes and water play a hit before starting the scene over.
+- **The Hearts piece** (Items) puts a three-heart display at the top right, inside the camera, and gives the scene's
+  player Health. It adds two rules to the player: Was hurt plays the hit and shakes the camera, and Health is = 0
+  starts the scene over. It also switches every enemy, spike and water piece already in the scene from starting over
+  to taking a heart.
+- **Pieces added later.** Hazards placed after the Hearts piece take a heart as well, a heart piece gives a heart
+  back, and a hero added after it gets hearts.
+- **Undo.** One undo takes back the display, the Health and the switched rules together.
+
+### Requests from removed objects
+
+Rules ask players for sounds, effects, copies, purchases and scene changes through effect requests kept with the
+object's rules. `StandardEngine.takeRequests` now remembers the rules it saw on its last call for the same world. It
+still delivers the requests of objects removed since then, such as a coin that plays a sound and removes itself in
+the same moment. `playSession` watches each new world from its start.
+
+### Evidence (#134)
+
+- **`GameFeelTest` (8).** The new blocks round-trip and describe themselves. Sounds and bursts reach players without
+  changing the game. Damage respects the safe time, healing stops at the most hearts, and hurting an object without
+  health keeps the rule running. A hit knocks a body up and back, the hearts display follows the hearts, and limits
+  are explained.
+- **`KitHeartsTest` (6).** Collectibles sound and sparkle, and spikes without hearts still restart with a hit sound.
+  Hearts switch existing and later hazards, and the heart piece heals. One undo takes it all back, a hero added
+  after the hearts gets them, and in play a player on spikes loses one heart per hit, with three hit sounds in all,
+  before the scene starts over.
+- **`GameFeelPlayerTest` (5).** Every preset is audible, short and repeatable, and pitch, length, crunch and
+  variation each change the sound. WAV files have a standard header. A collected coin's sound and burst reach the
+  session. Shakes and flashes fade, and a hit player blinks half the time while safe.
+- **`GameFeelUiTest` (2), phone and desktop.** The creator gives an object hearts, makes a Hit sound (hears it, then
+  rolls a variation), adds a shake, and hears the game's sound in Play.
+- **`OperationParityTest`.** Every new block and the Health component, by hand and through the agent tools.
