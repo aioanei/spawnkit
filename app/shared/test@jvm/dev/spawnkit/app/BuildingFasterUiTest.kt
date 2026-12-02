@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
 import dev.spawnkit.editing.EditOperation
@@ -121,6 +123,8 @@ class BuildingFasterUiTest {
             assertTrue(abs(at.x - state.camera.centerX - 2.0) < 0.5, "the hero starts at the tap: ${at.x}")
             tap("show-boxes")
             assertTrue(state.showBoxes)
+            val stop = onNodeWithTag("stop").getBoundsInRoot()
+            assertTrue(stop.right <= (if (compact) 412 else 1440).dp, "Stop fits beside Boxes: it ends at ${stop.right}")
             mainClock.advanceTimeBy(100)
             screenshot(if (compact) "boxes-phone.png" else "boxes-desktop.png")
             onNodeWithTag("stop").performClick()

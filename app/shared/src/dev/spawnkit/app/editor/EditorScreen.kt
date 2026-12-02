@@ -427,20 +427,22 @@ private fun Toolbar(
             val editing = state.play == null
             // Undo/redo availability lives in the editor, so subscribe to every revision explicitly.
             state.revision
-            ToolButton(ToolIcon.Undo, "Undo", enabled = editing && state.editor.undoLabel != null, tag = "undo") { state.undo() }
-            ToolButton(ToolIcon.Redo, "Redo", enabled = editing && state.editor.redoLabel != null, tag = "redo") { state.redo() }
-            if (compact && session != null) {
-                CompactObjectMenu(state)
+            // While playing, the editing tools give their room to Boxes and Stop, so Stop fits on a phone (#135).
+            if (editing) {
+                ToolButton(ToolIcon.Undo, "Undo", enabled = state.editor.undoLabel != null, tag = "undo") { state.undo() }
+                ToolButton(ToolIcon.Redo, "Redo", enabled = state.editor.redoLabel != null, tag = "redo") { state.redo() }
+                if (compact && session != null) {
+                    CompactObjectMenu(state)
+                } else {
+                    ToolButton(ToolIcon.Copy, "Duplicate", enabled = state.selection != null, tag = "duplicate") {
+                        state.duplicateSelection()
+                    }
+                    ToolButton(ToolIcon.Delete, "Delete", enabled = state.selection != null, tag = "delete") {
+                        state.deleteSelection()
+                    }
+                    MoreMenu(state)
+                }
             } else {
-                ToolButton(ToolIcon.Copy, "Duplicate", enabled = editing && state.selection != null, tag = "duplicate") {
-                    state.duplicateSelection()
-                }
-                ToolButton(ToolIcon.Delete, "Delete", enabled = editing && state.selection != null, tag = "delete") {
-                    state.deleteSelection()
-                }
-                MoreMenu(state)
-            }
-            if (!editing) {
                 // Show boxes (#135): outlines what touching and tapping use, while playing.
                 FilterChip(state.showBoxes, { state.showBoxes = !state.showBoxes }, { Text("Boxes") }, Modifier.testTag("show-boxes"))
             }
