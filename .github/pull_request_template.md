@@ -16,7 +16,7 @@ Closes #
 
 ## Testing & verification
 
-<!-- Commands run and their results, e.g. `./gradlew allJvmAndWebTests` → BUILD SUCCESSFUL. -->
+<!-- Commands run and their results, e.g. `./kotlin test -p jvm -p android` → 0 failed. -->
 
 ## Platforms
 

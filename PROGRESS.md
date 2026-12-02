@@ -1,5 +1,22 @@
 # SpawnKit progress
 
+## Current checkpoint — K4, Gradle removed (2026-12-02)
+
+- **Branch.** `chore/61-retire-gradle`, for [#61](https://github.com/aioanei/spawnkit/issues/61). The owner asked
+  for it to merge only after the `v0.1.0-contest` tag (7 Dec 2026).
+- **Owner decisions (2026-12-02).** Drop the Kotlin/JS target, the Gradle desktop installers and the Node Wasm test
+  run; the benchmark becomes a JVM app.
+- **Changed.**
+  - Deleted `build-logic`, every Gradle build file, the wrapper and `kotlin-js-store`.
+  - The catalog moved to `libs.versions.toml` at the root, without Gradle-only entries.
+  - CI: the Toolchain job is named `build` (the required check); the iOS workflow uses the Toolchain only.
+  - `tools/buildLint` lints the local plugins (ktlint `alsoLint`).
+  - Deploy: `tools/server-distribution.py` turns the Toolchain's server JAR into the layout the host installer
+    expects; checked by starting it with the systemd unit's classpath and `/health`.
+  - Docs describe Toolchain commands only.
+- **Not runnable any more.** `tools/render-smoke` needs a small fixture module (its README says how).
+- **Next.** New game-making tools (proposal for the owner), then the AI-assisted and plain creation experiences.
+
 ## Current checkpoint — sign-in that stays signed in (2026-12-01)
 
 - **Branch.** `feat/sign-in-session`, stacked on `feat/98-grayscale` (C19). Design:
