@@ -44,3 +44,4 @@ bin/
 # JVM crash logs
 hs_err_pid*.log
 replay_pid*.log
+__pycache__/

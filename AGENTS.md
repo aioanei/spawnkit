@@ -56,8 +56,10 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   submit ([contest delivery track](docs/plans/2026-11-20-engine-foundation-revision.md#contest-delivery-track)).
   Done: C19 grayscale ([#98](https://github.com/aioanei/spawnkit/issues/98), PR #129): the owner's grayscale
   direction in the builder, player chrome and Arcade ([design](docs/design/2026-12-01-c19-grayscale.md)). Then
-  sign-in that stays signed in (PR #130, [design](docs/design/2026-12-01-sign-in.md)). Track K: K3 iOS app (PR #126) and K5 Android release workspace (PR #127) are in review; K4, retiring Gradle,
-  waits until after the contest. Check the latest checkpoint in `PROGRESS.md` before continuing.
+  sign-in that stays signed in (PR #130, [design](docs/design/2026-12-01-sign-in.md)). Track K: K3 iOS app (PR #126)
+  and K5 Android release workspace (PR #127) are merged; K4, retiring Gradle, is PR #133 and merges only after the
+  contest tag. Next tools: [proposal](https://github.com/aioanei/spawnkit/pull/131), waiting for the owner. Check the
+  latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.
 - **Preserve:** completed work and player checkpoint `b2bf830` on `feat/6-player-shells`.
