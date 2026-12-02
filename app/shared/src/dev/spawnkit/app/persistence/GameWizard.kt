@@ -83,9 +83,17 @@ data class WizardChoices(
             add("Make a ${type.label.lowercase()} game: ${type.pitch.lowercase()}. Study the ${type.example} example first.")
             add(
                 when (style) {
-                    GameStyle.Kit -> "Use the pixel kit pieces for the hero, enemies, items and tiles."
-                    GameStyle.Photo -> "Make the hero from a photo: ask me to attach one, then use make_character. Use kit pieces for the rest."
-                    GameStyle.Images -> "Use my own images from the game where they fit, and kit pieces for the rest."
+                    GameStyle.Kit -> {
+                        "Use the pixel kit pieces for the hero, enemies, items and tiles."
+                    }
+
+                    GameStyle.Photo -> {
+                        "Make the hero from a photo: ask me to attach one, then use make_character. Use kit pieces for the rest."
+                    }
+
+                    GameStyle.Images -> {
+                        "Use my own images from the game where they fit, and kit pieces for the rest."
+                    }
                 },
             )
             add("The mood is ${mood.label.lowercase()}: ${mood.looks}.")

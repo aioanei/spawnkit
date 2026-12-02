@@ -82,11 +82,7 @@ class ExperiencesUiTest {
             val modes = CreatorModeState(secrets)
             assertNull(modes.mode, "nothing is preselected")
             var chosen: String? = null
-            setContent {
-                MaterialTheme(
-                    colorScheme = darkColorScheme(),
-                ) { CreatorWelcome({ chosen = it }, openFile = true, showBrand = true) }
-            }
+            setContent { StudioTheme { CreatorWelcome({ chosen = it }, openFile = true, showBrand = true) } }
             screenshot("first-run-choice-phone")
             tap("welcome-mode:plain")
             assertEquals("mode:plain", chosen)
