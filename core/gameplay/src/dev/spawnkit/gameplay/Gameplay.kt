@@ -623,6 +623,30 @@ public class Gameplay internal constructor(
             )
         }
 
+    /** Countdowns (#136). */
+    public val countdown: ComponentType<Countdown> =
+        builder.component(
+            "gameplay:countdown",
+            AuthoringInfo("Countdown", "Counts this object's number down by one every few seconds, for a time limit", "Gameplay"),
+            CountdownCodec,
+            // New in #136: worlds without it keep their saved-state fingerprint.
+            hashWhenEmpty = false,
+        )
+
+    /** Descriptor of [countdown]. */
+    public val countdownDescriptor: ComponentDescriptor<Countdown> =
+        builder.describe(countdown) {
+            create { Countdown() }
+            property(
+                "seconds",
+                ValueKind.Decimal(0.1, 3_600.0, unit = "seconds"),
+                AuthoringInfo("Every", "Seconds between steps; the number goes down by one each time until it reaches 0."),
+                1.0,
+                { it.seconds },
+                { c, v -> c.copy(seconds = v) },
+            )
+        }
+
     init {
         // After rules, so a rule that changes the speed takes effect in the same moment.
         builder.system("gameplay:motion", after = setOf("program:execute")) { MotionSystem() }
@@ -640,12 +664,14 @@ public class Gameplay internal constructor(
         // Health runs here, after rules (which ask for damage) and before physics, so a knockback moves the body in the
         // same moment. It is not a system of its own: a new system would change the saved state of every world.
         private val health = HealthSystem(this@Gameplay, graphics)
+        private val countdowns = CountdownSystem(this@Gameplay)
 
         override fun update(
             world: World,
             commands: WorldCommands,
         ) {
             health.update(world, commands)
+            countdowns.update(world, commands)
             animation.trackNew(world)
             for (entity in world.entities(motion, graphics.transform)) {
                 val move = world.get(entity, motion) ?: continue
@@ -833,6 +859,7 @@ public class Gameplay internal constructor(
             .properties(animateDescriptor, "animate_")
             .properties(healthDescriptor, HEALTH_PREFIX)
             .properties(heartsDescriptor, "hearts_")
+            .properties(countdownDescriptor, "countdown_")
             // Damage and healing a rule asks for this moment; the health system applies them after the rules (#134).
             .property(
                 RuleBlocks.HEALTH_DAMAGE,
@@ -920,6 +947,8 @@ public class Gameplay internal constructor(
             .effect(RuleBlocks.PURCHASE, TextType)
             .effect(RuleBlocks.SOUND, TextType)
             .effect(RuleBlocks.SCREEN, TextType)
+            .effect(RuleBlocks.SAY, TextType)
+            .effect(RuleBlocks.CHECKPOINT, TextType)
 
     private companion object {
         const val TICKS = 60.0

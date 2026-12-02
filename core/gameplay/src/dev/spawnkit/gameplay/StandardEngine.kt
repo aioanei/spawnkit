@@ -106,6 +106,8 @@ public class StandardEngine(
         val purchases = mutableListOf<PurchaseRequest>()
         val sounds = mutableListOf<SoundEffect>()
         val screen = mutableListOf<ScreenRequest>()
+        val lines = mutableListOf<DialogueLine>()
+        var checkpoint: Pair<Double, Double>? = null
         for ((entity, instance) in removed + alive) {
             val pending = instance.pendingEffects
             if (pending.isEmpty()) continue
@@ -131,6 +133,15 @@ public class StandardEngine(
                         SoundEffect.decode(payload)?.let(sounds::add)
                     }
 
+                    RuleBlocks.SAY -> {
+                        DialogueLine.decode(payload)?.let(lines::add)
+                    }
+
+                    RuleBlocks.CHECKPOINT -> {
+                        val (x, y) = payload.split('\n').map { it.toDoubleOrNull() } + listOf(null, null)
+                        if (x != null && y != null) checkpoint = x to y
+                    }
+
                     RuleBlocks.SCREEN -> {
                         ScreenRequest.parse(payload, entity)?.let(screen::add)
                     }
@@ -138,7 +149,7 @@ public class StandardEngine(
             }
             instance.acknowledgeEffects(pending.last().id)
         }
-        return EngineRequests(scene, spawns, purchases, sounds, screen)
+        return EngineRequests(scene, spawns, purchases, sounds, screen, lines, checkpoint)
     }
 
     /** Where [entity] is in [world], with the moves and scales of the objects it is inside; for bursts (#134). */
@@ -193,8 +204,12 @@ public class StandardEngine(
         purchase: (PurchaseRequest) -> Unit = {},
         sound: (SoundEffect) -> Unit = {},
         screen: (ScreenRequest) -> Unit = {},
+        say: (DialogueLine) -> Unit = {},
+        checkpoint: (Pair<Double, Double>) -> Unit = {},
     ): String? {
         val requests = takeRequests(world)
+        requests.lines.forEach(say)
+        requests.checkpoint?.let(checkpoint)
         requests.spawns.forEach { spawn(world, project, sceneId, it) }
         requests.purchases.forEach(purchase)
         requests.sounds.forEach(sound)

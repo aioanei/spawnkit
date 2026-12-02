@@ -186,6 +186,16 @@ public sealed interface Condition {
         public val value: Long,
     ) : Condition
 
+    /** True once, [seconds] seconds after the scene starts (#136), for timed events such as a door opening. */
+    public data class AfterSeconds(
+        /** Seconds after the start, from 1 to a day. */
+        public val seconds: Long,
+    ) : Condition {
+        init {
+            require(seconds in 1..MAX_SECONDS) { "Choose from 1 to $MAX_SECONDS seconds" }
+        }
+    }
+
     /** This object lost hearts in the last moment (see [Health]): true once per hit, for sounds and effects. */
     public data object WasHurt : Condition
 
@@ -340,6 +350,28 @@ public sealed interface Action {
         /** ID of the scene to go to. */
         public val sceneId: String,
     ) : Action
+
+    /**
+     * Shows a box with [text] said by [speaker] after the moment (#136). The game waits while it shows; a tap or Jump
+     * closes it. Lines asked for together show one after another.
+     */
+    public data class Say(
+        /** Who speaks; may be empty. */
+        public val speaker: String,
+        /** What they say. */
+        public val text: String,
+    ) : Action {
+        init {
+            require(speaker.length <= MAX_SPEAKER) { "Name the speaker in at most $MAX_SPEAKER characters" }
+            require(text.isNotBlank() && text.length <= MAX_LINE) { "Write 1 to $MAX_LINE characters to say" }
+        }
+    }
+
+    /**
+     * Saves this object's place as the scene's checkpoint (#136): when the scene starts again, the player starts there.
+     * The checkpoint lasts until the game goes to another scene.
+     */
+    public data object SaveCheckpoint : Action
 
     /** Plays [sound] after the moment (#134). Sound never changes the game, so it plays the same muted. */
     public data class PlaySound(
@@ -518,6 +550,7 @@ public object RuleBlocks {
             Condition.OnGround -> "On the ground"
             is Condition.HealthIs -> "${possessive(condition.target)} hearts ${condition.comparison.symbol} ${condition.value}"
             Condition.WasHurt -> "Was hurt"
+            is Condition.AfterSeconds -> if (condition.seconds == 1L) "After 1 second" else "After ${condition.seconds} seconds"
         }
 
     /**
@@ -614,6 +647,14 @@ public object RuleBlocks {
                 "Take ${hearts(action.amount)} from ${name(action.target)}"
             }
 
+            is Action.Say -> {
+                if (action.speaker.isBlank()) "Say \"${action.text}\"" else "${action.speaker} says \"${action.text}\""
+            }
+
+            Action.SaveCheckpoint -> {
+                "Save a checkpoint here"
+            }
+
             is Action.Heal -> {
                 "Give ${hearts(action.amount)} back to ${name(action.target)}"
             }
@@ -706,6 +747,10 @@ public object RuleBlocks {
 
             Condition.WasHurt -> {
                 call(WAS_HURT, s)
+            }
+
+            is Condition.AfterSeconds -> {
+                Expr.Binary(BinaryOp.Equal, tick(s), int(condition.seconds * TICKS_PER_SECOND, s), s)
             }
 
             is Condition.HealthIs -> {
@@ -824,6 +869,16 @@ public object RuleBlocks {
                 ask(HEALTH_DAMAGE, action.target, action.amount, s)
             }
 
+            is Action.Say -> {
+                Stmt.RequestEffect(SAY, text(DialogueLine.encode(DialogueLine(action.speaker, action.text)), s), s)
+            }
+
+            Action.SaveCheckpoint -> {
+                // Where the object is when the rule runs: the request is acted on after the moment.
+                val (x, y) = spawnPosition(SpawnPlace.Self, s)
+                Stmt.RequestEffect(CHECKPOINT, Expr.Binary(BinaryOp.Add, Expr.Binary(BinaryOp.Add, x, text("\n", s), s), y, s), s)
+            }
+
             is Action.Heal -> {
                 ask(HEALTH_HEALING, action.target, action.amount, s)
             }
@@ -906,7 +961,9 @@ public object RuleBlocks {
     private fun recogniseComparison(expr: Expr.Binary): Condition? {
         val left = expr.left
         val right = (expr.right as? Expr.Literal)?.value as? IntegerValue ?: return null
-        if (expr.op == BinaryOp.Equal && left.isCall("tick")) return Condition.GameStarts
+        if (expr.op == BinaryOp.Equal && left.isCall("tick")) {
+            return if (right.value == 1L) Condition.GameStarts else Condition.AfterSeconds(right.value / TICKS_PER_SECOND)
+        }
         if (expr.op == BinaryOp.Equal && left is Expr.Binary && left.op == BinaryOp.Remainder) {
             val period = (left.right as? Expr.Literal)?.value as? IntegerValue ?: return null
             return Condition.EverySeconds(period.value / TICKS_PER_SECOND)
@@ -951,6 +1008,14 @@ public object RuleBlocks {
                         HEALTH_HEALING -> Action.Heal(target, amount)
                         else -> null
                     }
+                }
+
+                stmt is Stmt.RequestEffect && stmt.effect == SAY -> {
+                    DialogueLine.decode(((stmt.payload as Expr.Literal).value as TextValue).value)?.let { Action.Say(it.speaker, it.text) }
+                }
+
+                stmt is Stmt.RequestEffect && stmt.effect == CHECKPOINT -> {
+                    Action.SaveCheckpoint
                 }
 
                 stmt is Stmt.RequestEffect && stmt.effect == SOUND -> {
@@ -1163,6 +1228,12 @@ public object RuleBlocks {
     /** Effect a "Test purchase" block requests; see [PurchaseRequest]. Players ask to confirm it after the tick. */
     public const val PURCHASE: String = "purchase"
 
+    /** Effect a "Say" block requests; its payload is [DialogueLine.encode]. Players show it after the tick. */
+    public const val SAY: String = "say"
+
+    /** Effect a "Save a checkpoint here" block requests; its payload is the object's x and y, one per line. */
+    public const val CHECKPOINT: String = "checkpoint"
+
     /** Effect a "Play sound" block requests; its payload is [SoundEffect.encode]. Players play it after the tick. */
     public const val SOUND: String = "sound"
 
@@ -1195,3 +1266,5 @@ private const val MAX_SHAKE = 10L
 private const val MAX_BURST = 50L
 private const val MAX_EFFECT_SECONDS = 10.0
 private const val MIN_EFFECT_SECONDS = 0.1
+private const val MAX_SPEAKER = 40
+private const val MAX_LINE = 200

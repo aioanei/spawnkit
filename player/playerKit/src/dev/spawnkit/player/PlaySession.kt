@@ -8,7 +8,9 @@ import androidx.compose.runtime.setValue
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.SceneWorld
 import dev.spawnkit.editing.buildSceneWorld
+import dev.spawnkit.gameplay.DialogueLine
 import dev.spawnkit.gameplay.PurchaseRequest
+import dev.spawnkit.gameplay.StandardActions
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.runtime.InputAction
 import dev.spawnkit.runtime.InputFrame
@@ -33,7 +35,35 @@ class PlaySession(
     private val grant: (World, PurchaseRequest) -> Unit = { _, _ -> },
     /** Sounds and screen effects the rules asked for (#134); players play and draw them over the game. */
     val effects: PlayEffects = PlayEffects(),
+    /** Moves the player of a fresh world to a saved checkpoint (#136). */
+    private val startAt: (World, Pair<Double, Double>) -> Unit = { _, _ -> },
 ) {
+    /** The line a "Say" block is showing (#136), or `null`; play waits while one shows. */
+    var line by mutableStateOf<DialogueLine?>(null)
+        private set
+
+    private val lines = ArrayDeque<DialogueLine>()
+    private val checkpoints = mutableMapOf<String, Pair<Double, Double>>()
+
+    /** Shows [line], or queues it behind the line showing. */
+    fun say(line: DialogueLine) {
+        if (this.line == null) {
+            this.line = line
+        } else if (lines.size < MAX_LINES) {
+            lines.addLast(line)
+        }
+    }
+
+    /** Closes the line showing and shows the next one, if any. */
+    fun nextLine() {
+        line = lines.removeFirstOrNull()
+    }
+
+    /** Remembers [at] as where the player starts when the scene being played starts again (#136). */
+    fun saveCheckpoint(at: Pair<Double, Double>) {
+        sceneId?.let { checkpoints[it] = at }
+    }
+
     /** A test purchase waiting for the player to buy or cancel (C12); play is paused meanwhile. */
     var pendingPurchase by mutableStateOf<PurchaseRequest?>(null)
         private set
@@ -78,7 +108,7 @@ class PlaySession(
      * Whether the play loop holds the game still: while a full-screen ad shows or a test purchase waits. Each reason
      * clears on its own, so closing the ad never resumes the game under a purchase question, or the other way round.
      */
-    val paused: Boolean get() = adShowing || pendingPurchase != null
+    val paused: Boolean get() = adShowing || pendingPurchase != null || line != null
 
     private val held = mutableMapOf<String, MutableSet<String>>()
     private val pointers = LinkedHashMap<Int, Pointer>()
@@ -90,6 +120,11 @@ class PlaySession(
         actionId: String,
         source: String,
     ) {
+        // Jump closes a line being said instead of jumping.
+        if (line != null && actionId == StandardActions.JUMP) {
+            nextLine()
+            return
+        }
         if (actionId in actions) held.getOrPut(actionId) { mutableSetOf() } += source
     }
 
@@ -143,6 +178,10 @@ class PlaySession(
         }
         onSceneChange(scene.world, next.world)
         effects.clearVisuals()
+        // A checkpoint lasts while the game stays in its scene: starting it again starts there; leaving forgets it.
+        if (requested == sceneId) checkpoints[requested]?.let { startAt(next.world, it) } else checkpoints.clear()
+        lines.clear()
+        line = null
         scene = next
         sceneId = requested
         sceneChanges++
@@ -192,12 +231,22 @@ fun StandardEngine.playSession(
                     purchase = { session.offer(it) },
                     sound = { session.effects.sound(it) },
                     screen = { session.effects.show(it, it.at ?: if (world.isAlive(it.entity)) position(world, it.entity) else null) },
+                    say = { session.say(it) },
+                    checkpoint = { session.saveCheckpoint(it) },
                 )
             },
             buildScene = ::build,
             onSceneChange = { from, to -> carryKeptNumbers(from, to, kept) },
             grant = { world, request -> grant(world, request) },
             effects = PlayEffects { world -> safeAfterHit(world) },
+            startAt = { world, (x, y) ->
+                gameplay.tagged(world, "player").firstOrNull()?.let { player ->
+                    world.get(player, graphics.transform)?.let { world.set(player, graphics.transform, it.copy(x = x, y = y)) }
+                }
+            },
         )
     return session
 }
+
+/** Most lines waiting to be said. */
+private const val MAX_LINES = 20

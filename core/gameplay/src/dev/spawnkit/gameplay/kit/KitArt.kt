@@ -21,6 +21,8 @@ public object KitArt {
             KitItems.star,
             KitItems.chest,
             KitItems.flag,
+            KitItems.door,
+            KitItems.hourglass,
             KitTiles.grassGround,
             KitTiles.dirt,
             KitTiles.brick,

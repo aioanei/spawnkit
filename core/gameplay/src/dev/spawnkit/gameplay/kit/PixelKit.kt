@@ -143,21 +143,29 @@ public object PixelKit {
             recipe(
                 "villager",
                 "Villager",
-                "Wanders around the village. The player can walk past them.",
+                "Wanders around the village. The player can walk past them, and pressing Jump beside them makes them talk.",
                 KitCategory.Characters,
                 KitView.TopDown,
                 sheet = "villager-top",
             ) {
-                pieceObject(
-                    1.0,
-                    tag = "npc",
-                    extra =
-                        listOf(
-                            ComponentDoc(BODY, mapOf("gravity" to 0.0)),
-                            ComponentDoc(MOVER, mapOf("pattern" to "wander", "speed" to 1.5)),
-                            ComponentDoc(ANIMATE, mapOf("style" to "topdown")),
-                        ),
-                )
+                val villager =
+                    pieceObject(
+                        1.0,
+                        tag = "npc",
+                        extra =
+                            listOf(
+                                ComponentDoc(BODY, mapOf("gravity" to 0.0)),
+                                ComponentDoc(MOVER, mapOf("pattern" to "wander", "speed" to 1.5)),
+                                ComponentDoc(ANIMATE, mapOf("style" to "topdown")),
+                            ),
+                    )
+                val talk =
+                    Rule(
+                        Condition.Touching(PLAYER),
+                        listOf(Condition.KeyPressed(StandardActions.JUMP)),
+                        listOf(Action.Say("Villager", "Hello! Lovely day for an adventure.")),
+                    )
+                rules(villager, listOf(talk))
             },
             // Enemies.
             enemy(
@@ -225,6 +233,60 @@ public object PixelKit {
                     rules(flag, listOf(Rule(Condition.Touching(PLAYER), actions = reached)))
                 }
             },
+            recipe(
+                "door",
+                "Door",
+                "A locked door the player cannot pass. Touching it with a key opens it and uses the key.",
+                KitCategory.Items,
+                KitView.Any,
+            ) {
+                val door = pieceObject(1.0, solid = true, tag = "door")
+                val keys = Target.Tagged(Counter.Keys.tag)
+                val open =
+                    Rule(
+                        Condition.Touching(PLAYER),
+                        listOf(Condition.NumberIs(keys, Comparison.AtLeast, 1)),
+                        listOf(
+                            Action.ChangeNumber(keys, -1),
+                            Action.ShowNumber(keys, "${Counter.Keys.label}: "),
+                            Action.PlaySound(SoundEffect(SoundPreset.Click, pitch = -5, length = 200)),
+                            Action.ShowEffect(ScreenEffect.Burst(BROWN, BURST)),
+                            Action.RemoveSelf,
+                        ),
+                    )
+                rules(door, listOf(open))
+                label(Counter.Keys)
+            },
+            recipe(
+                "checkpoint",
+                "Checkpoint",
+                "When the player reaches it, the scene starts here instead of at the beginning.",
+                KitCategory.Items,
+                KitView.Any,
+                sheet = "flag",
+            ) {
+                val checkpoint = pieceObject(1.0, tag = "checkpoint", extra = listOf(ComponentDoc(NUMBER)))
+                val reached =
+                    Rule(
+                        Condition.Touching(PLAYER),
+                        listOf(Condition.NumberIs(Target.Self, Comparison.Equal, 0)),
+                        listOf(
+                            Action.SetNumber(Target.Self, 1),
+                            Action.SaveCheckpoint,
+                            Action.PlaySound(SoundEffect(SoundPreset.PowerUp, pitch = -5)),
+                            Action.ShowEffect(ScreenEffect.Burst(CYAN, BURST)),
+                        ),
+                    )
+                rules(checkpoint, listOf(reached))
+            },
+            recipe(
+                "timer",
+                "Timer",
+                "A $TIMER_SECONDS-second countdown at the top of the screen. When it reaches 0, the scene starts again.",
+                KitCategory.Items,
+                KitView.Any,
+                sheet = "hourglass",
+            ) { timer() },
             recipe("chest", "Chest", "A treasure chest the player cannot walk through.", KitCategory.Items, KitView.Any) {
                 pieceObject(1.0, solid = true)
             },
@@ -778,6 +840,37 @@ public object PixelKit {
             obj(counter.label, components, parent = camera())
         }
 
+        /** A countdown label at the top centre (inside the camera when there is one) that starts the scene over at 0. */
+        fun timer() {
+            if (size == null) size = TIMER_WIDTH to LABEL_SIZE
+            val camera = sceneCamera()
+            val (atX, atY) = if (camera != null) 0.0 to HEARTS_Y else x to y
+            val label =
+                obj(
+                    "Timer",
+                    listOf(
+                        at(atX, atY),
+                        ComponentDoc(TEXT, mapOf("text" to "Time: $TIMER_SECONDS", "size" to LABEL_SIZE, "layer" to LABEL_LAYER)),
+                        ComponentDoc(NUMBER, mapOf("number" to TIMER_SECONDS)),
+                        ComponentDoc(COUNTDOWN),
+                        tagged("time"),
+                    ),
+                    camera,
+                )
+            obj(
+                "Hourglass",
+                listOf(at(-TIMER_WIDTH / 2 - HOURGLASS_SIZE / 2, 0.0), sprite(piece.sheet, HOURGLASS_SIZE, HOURGLASS_SIZE)),
+                label,
+            )
+            rules(
+                label,
+                listOf(
+                    Rule(Condition.Always, actions = listOf(Action.ShowNumber(Target.Self, "Time: "))),
+                    Rule(Condition.NumberIs(Target.Self, Comparison.Equal, 0), actions = listOf(Action.GoToScene(sceneId))),
+                ),
+            )
+        }
+
         /** The scene's player: the first object tagged player, or `null`. */
         fun player(): ObjectDoc? = scene.objects.firstOrNull { it.tagName() == PLAYER }
 
@@ -901,6 +994,11 @@ public object PixelKit {
     private const val SOLID = "gameplay:solid"
     private const val FOLLOW = "gameplay:follow"
     private const val HEALTH = "gameplay:health"
+    private const val COUNTDOWN = "gameplay:countdown"
+    private const val TIMER_SECONDS = 30L
+    private const val TIMER_WIDTH = 2.4
+    private const val HOURGLASS_SIZE = 0.6
+    private const val BROWN = 0xFF8D6E63
     private const val HEARTS_DISPLAY = "gameplay:hearts"
     private const val HEARTS = 3
     private const val HEART_SCALE = 0.6

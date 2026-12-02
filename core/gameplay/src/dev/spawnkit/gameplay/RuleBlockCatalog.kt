@@ -135,6 +135,22 @@ public object RuleBlockCatalog {
                 AuthoringInfo("Game starts", "True once, on the first moment of play. Use it to set up starting values.", TIME),
                 listOf("When the game starts, set the score to 0"),
             ) { Condition.GameStarts },
+            conditionSpec<Condition.AfterSeconds>(
+                "AfterSeconds",
+                AuthoringInfo("After … seconds", "True once, the given number of seconds after the scene starts.", TIME),
+                listOf(
+                    Parameter(
+                        "seconds",
+                        "Seconds",
+                        "Seconds after the scene starts, from 1 to $MAX_SECONDS.",
+                        ParameterType.Value(ValueKind.WholeNumber(1, MAX_SECONDS, unit = "seconds")),
+                        default = 3L,
+                    ),
+                ),
+                listOf("After 3 seconds, open the gate", "After 60 seconds, go to the game over scene"),
+                { Condition.AfterSeconds(it.whole("seconds")) },
+                { mapOf("seconds" to it.seconds) },
+            ),
             conditionSpec<Condition.EverySeconds>(
                 "EverySeconds",
                 AuthoringInfo("Every … seconds", "True once at the end of every period, starting when play starts.", TIME),
@@ -656,6 +672,41 @@ public object RuleBlockCatalog {
                 { ScreenEffect.Blink(it.seconds()) },
                 { effect -> (effect as? ScreenEffect.Blink)?.let { mapOf(SECONDS to it.seconds) } },
             ),
+            actionSpec<Action.Say>(
+                "Say",
+                AuthoringInfo(
+                    "Say",
+                    "Shows a box with what a character says. The game waits until the player taps or presses Jump; " +
+                        "several Say blocks show one after another.",
+                    STORY,
+                ),
+                listOf(
+                    Parameter(
+                        "speaker",
+                        "Who",
+                        "The speaker's name, shown above the words; leave it empty for a narrator.",
+                        ParameterType.Value(ValueKind.Text(40)),
+                        default = "",
+                        required = false,
+                    ),
+                    Parameter("text", "Words", "What they say.", ParameterType.Value(ValueKind.Text(200)), default = "Hello!"),
+                ),
+                listOf("When the player touches the villager and presses Jump, the villager says Welcome!"),
+                { Action.Say(it.text("speaker"), it.text("text")) },
+                { mapOf("speaker" to it.speaker, "text" to it.text) },
+            ),
+            actionSpec<Action.SaveCheckpoint>(
+                "SaveCheckpoint",
+                AuthoringInfo(
+                    "Save a checkpoint here",
+                    "Remembers where this object is: when the scene starts again, the player starts there instead.",
+                    STORY,
+                ),
+                emptyList(),
+                listOf("When the player touches the checkpoint, save a checkpoint here"),
+                { Action.SaveCheckpoint },
+                { emptyMap() },
+            ),
             actionSpec<Action.TakeDamage>(
                 "TakeDamage",
                 AuthoringInfo(
@@ -739,6 +790,7 @@ public object RuleBlockCatalog {
             Condition.OnGround -> "OnGround"
             is Condition.HealthIs -> "HealthIs"
             Condition.WasHurt -> "WasHurt"
+            is Condition.AfterSeconds -> "AfterSeconds"
         }
 
     private fun idOf(action: Action): String =
@@ -814,6 +866,14 @@ public object RuleBlockCatalog {
 
             is Action.Heal -> {
                 "Heal"
+            }
+
+            is Action.Say -> {
+                "Say"
+            }
+
+            Action.SaveCheckpoint -> {
+                "SaveCheckpoint"
             }
         }
 
@@ -1015,6 +1075,7 @@ public object RuleBlockCatalog {
     private const val HEALTH = "Health"
     private const val SOUND = "Sound"
     private const val EFFECTS = "Effects"
+    private const val STORY = "Story"
     private const val SECONDS = "seconds"
     private const val COLOR = "color"
     private const val HEARTS = "hearts"
