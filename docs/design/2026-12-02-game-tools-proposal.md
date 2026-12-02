@@ -1,6 +1,7 @@
 # New game-making tools, then two ways to create
 
-**Status: proposal, waiting for the owner's choice (2026-12-02).** Nothing here is built yet.
+**Status: approved by the owner (2026-12-02).** Build all three bundles in order (A, then B, then C), then the two
+experiences. See [Owner decisions](#owner-decisions-2026-12-02).
 
 The owner's plan (2026-12-01): first build "cool new tools for gaming", then offer two experiences:
 
@@ -146,3 +147,12 @@ Each tool follows the existing pattern:
 - For the AI-assisted experience: are the six game types above the right list, and should it be the default for new
   creators?
 - Does the plain experience hide AI completely, or keep a small "Ask AI" button?
+
+## Owner decisions (2026-12-02)
+
+- **Bundles.** All three, in order: A (sound, effects, health), then B (tile brush, copy and paste, play from here
+  and hitboxes), then C (timers, dialogue, keys, doors and checkpoints). Then the two experiences.
+- **Music.** Later. The first sound step is sound effects only; a step sequencer for music comes afterwards.
+- **Plain experience.** The AI tab is hidden, but a small **Ask AI** button stays in the top bar.
+- **AI-assisted experience.** The six game types above. A new creator's first run asks "Make a game with AI" or
+  "Build it myself", with neither preselected; the choice is remembered and can be changed.
