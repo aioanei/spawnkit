@@ -16,7 +16,7 @@ Approved with the tools plan (#131) and built after bundles A, B and C.
 - **Make a game with AI.** The wizard (`GameWizard`) has three steps:
   - the game type, one of six, each pointing at a complete example to study: Platformer (Coin Dash), Top-down
     adventure (Forest Quest), Shooter (Star Defender), Puzzle (Maze Run), Endless runner (NPC Dodge) and Idle tycoon
-    (Toaster Tycoon);
+    (Toaster Tycoon). Each card shows a still from the example's play scene;
   - the style (the pixel kit, a character from a photo, or the creator's own images) and the mood (calm, spooky, sunny
     or space);
   - hearts, lives or neither; a 30-second timer or none; and 1 to 3 levels.
@@ -41,3 +41,4 @@ Evidence:
     pressed, Skip closes it, and Ask AI brings the assistant;
   - the wizard on phone and desktop: three steps, Back keeping the choices, sign-in without a model, and Cancel.
 - Screenshots: `first-run-choice-phone`, `plain-phone`, `wizard-phone` and `wizard-desktop`.
+- Game-type picker screenshots for [compact](../media/wizard-types-phone.png) and [desktop](../media/wizard-types-desktop.png).

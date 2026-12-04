@@ -146,7 +146,9 @@ The K2 plan calls for both workflows to pass on five consecutive pushes to `main
 
 On macOS with Xcode and an installed iOS simulator runtime, use `./kotlin build -m iosApp -p iosSimulatorArm64`
 or `./kotlin run -m iosApp -p iosSimulatorArm64`. Add `-d <simulator-udid>` to choose a device. CI launches the
-app and uploads a screenshot to the `spawnkit-ios-simulator` artifact.
+app and uploads a screenshot to the `spawnkit-ios-simulator` artifact. When the Toolchain reports its intermittent
+[simulator destination error](upstream/kotlin-toolchain-ios-destination.md), CI installs and launches the Toolchain's
+built app with `simctl`.
 
 The project in `app/iosApp/module.xcodeproj` comes from the pinned Toolchain's project generator. It keeps the
 SpawnKit bundle identifier, app icon, accent color and iOS 18.2 minimum deployment version. The `ios/app` module
