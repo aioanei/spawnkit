@@ -185,6 +185,19 @@ public sealed interface Condition {
         /** Value to compare with. */
         public val value: Long,
     ) : Condition
+
+    /** This object lost hearts in the last moment (see [Health]): true once per hit, for sounds and effects. */
+    public data object WasHurt : Condition
+
+    /** The [target]'s hearts (see [Health]) compare to [value]; "= 0" means out of hearts. */
+    public data class HealthIs(
+        /** Object with health. */
+        public val target: Target,
+        /** How to compare. */
+        public val comparison: Comparison,
+        /** Hearts to compare with. */
+        public val value: Long,
+    ) : Condition
 }
 
 /** A "Do" block. */
@@ -327,6 +340,72 @@ public sealed interface Action {
         /** ID of the scene to go to. */
         public val sceneId: String,
     ) : Action
+
+    /** Plays [sound] after the moment (#134). Sound never changes the game, so it plays the same muted. */
+    public data class PlaySound(
+        /** The sound's settings. */
+        public val sound: SoundEffect,
+    ) : Action
+
+    /** Shows a [ScreenEffect] after the moment: shake, flash, burst or blink (#134). Effects never change the game. */
+    public data class ShowEffect(
+        /** The effect. */
+        public val effect: ScreenEffect,
+    ) : Action {
+        init {
+            when (effect) {
+                is ScreenEffect.Shake -> {
+                    require(effect.strength in 1..MAX_SHAKE) { "Choose a strength from 1 to $MAX_SHAKE" }
+                    requireSeconds(effect.seconds)
+                }
+
+                is ScreenEffect.Flash -> {
+                    requireSeconds(effect.seconds)
+                }
+
+                is ScreenEffect.Burst -> {
+                    require(effect.count in 1..MAX_BURST) { "Choose from 1 to $MAX_BURST pieces" }
+                }
+
+                is ScreenEffect.Blink -> {
+                    requireSeconds(effect.seconds)
+                }
+            }
+        }
+    }
+
+    /**
+     * Takes [amount] hearts from the [target]'s [Health] after the moment, unless it is still safe after a hit. A hit
+     * knocks a body back and keeps it safe for a moment while it blinks. Nothing happens to an object without health.
+     */
+    public data class TakeDamage(
+        /** Object that is hurt. */
+        public val target: Target,
+        /** Hearts taken. */
+        public val amount: Long,
+    ) : Action {
+        init {
+            require(amount in 1..Health.MAX_HEARTS) { "Choose from 1 to ${Health.MAX_HEARTS} hearts" }
+        }
+    }
+
+    /** Gives back [amount] hearts to the [target]'s [Health], never past its most hearts. */
+    public data class Heal(
+        /** Object that heals. */
+        public val target: Target,
+        /** Hearts given back. */
+        public val amount: Long,
+    ) : Action {
+        init {
+            require(amount in 1..Health.MAX_HEARTS) { "Choose from 1 to ${Health.MAX_HEARTS} hearts" }
+        }
+    }
+}
+
+private fun requireSeconds(seconds: Double) {
+    require(seconds.isFinite() && seconds >= MIN_EFFECT_SECONDS && seconds <= MAX_EFFECT_SECONDS) {
+        "Choose from 0.1 to $MAX_EFFECT_SECONDS seconds"
+    }
 }
 
 /** A visual rule: When [condition], and if every one of [alsoIf], do [actions] in order. Checked every tick. */
@@ -437,6 +516,8 @@ public object RuleBlocks {
             is Condition.CountIs -> "Count of ${condition.tag} ${condition.comparison.symbol} ${condition.value}"
             is Condition.LeftArea -> "Left the play area (${number(condition.width)} × ${number(condition.height)})"
             Condition.OnGround -> "On the ground"
+            is Condition.HealthIs -> "${possessive(condition.target)} hearts ${condition.comparison.symbol} ${condition.value}"
+            Condition.WasHurt -> "Was hurt"
         }
 
     /**
@@ -515,7 +596,48 @@ public object RuleBlocks {
                     else -> scenes.firstOrNull { it.id == action.sceneId }?.let { "Go to scene ${it.name}" } ?: "Go to a removed scene"
                 }
             }
+
+            is Action.PlaySound -> {
+                describe(action.sound)
+            }
+
+            is Action.ShowEffect -> {
+                when (val effect = action.effect) {
+                    is ScreenEffect.Shake -> "Shake the camera (strength ${effect.strength}) for ${seconds(effect.seconds)}"
+                    is ScreenEffect.Flash -> "Flash the screen for ${seconds(effect.seconds)}"
+                    is ScreenEffect.Burst -> "Burst ${effect.count} pieces from this object"
+                    is ScreenEffect.Blink -> "Blink this object for ${seconds(effect.seconds)}"
+                }
+            }
+
+            is Action.TakeDamage -> {
+                "Take ${hearts(action.amount)} from ${name(action.target)}"
+            }
+
+            is Action.Heal -> {
+                "Give ${hearts(action.amount)} back to ${name(action.target)}"
+            }
         }
+
+    /** Plain-language description of a sound, as in "Play the Coin sound, 2 higher". */
+    public fun describe(sound: SoundEffect): String {
+        val changes =
+            listOfNotNull(
+                when {
+                    sound.pitch > 0 -> "${sound.pitch} higher"
+                    sound.pitch < 0 -> "${-sound.pitch} lower"
+                    else -> null
+                },
+                if (sound.length != 100L) "${sound.length}% long" else null,
+                if (sound.crunch > 0) "crunch ${sound.crunch}" else null,
+                if (sound.variation > 0) "variation ${sound.variation}" else null,
+            )
+        return "Play the ${sound.preset.label} sound" + if (changes.isEmpty()) "" else ", ${changes.joinToString()}"
+    }
+
+    private fun hearts(count: Long) = if (count == 1L) "1 heart" else "$count hearts"
+
+    private fun seconds(value: Double) = if (value == 1.0) "1 second" else "${number(value)} seconds"
 
     private fun compile(
         rule: Rule,
@@ -580,6 +702,21 @@ public object RuleBlocks {
 
             Condition.OnGround -> {
                 call(ON_GROUND, s)
+            }
+
+            Condition.WasHurt -> {
+                call(WAS_HURT, s)
+            }
+
+            is Condition.HealthIs -> {
+                // Checked for health first: reading hearts an object does not have would stop all its rules for good.
+                val who = target(condition.target, s)
+                Expr.Binary(
+                    BinaryOp.And,
+                    call(HAS_HEALTH, s, who),
+                    Expr.Binary(condition.comparison.op, Expr.GetProperty(who, HEALTH_CURRENT, s), int(condition.value, s), s),
+                    s,
+                )
             }
         }
 
@@ -668,7 +805,46 @@ public object RuleBlocks {
             is Action.GoToScene -> {
                 Stmt.RequestEffect(GO_TO_SCENE, text(action.sceneId, s), s)
             }
+
+            is Action.PlaySound -> {
+                Stmt.RequestEffect(SOUND, text(action.sound.encode(), s), s)
+            }
+
+            is Action.ShowEffect -> {
+                val header = text(ScreenEffect.encode(action.effect), s)
+                if (action.effect is ScreenEffect.Burst) {
+                    // A burst records where the object is now: a collected coin is removed before players draw it.
+                    val (x, y) = spawnPosition(SpawnPlace.Self, s)
+                    val parts = listOf(header, text("\n", s), x, text("\n", s), y)
+                    Stmt.RequestEffect(SCREEN, parts.reduce { left, right -> Expr.Binary(BinaryOp.Add, left, right, s) }, s)
+                } else {
+                    Stmt.RequestEffect(SCREEN, header, s)
+                }
+            }
+
+            is Action.TakeDamage -> {
+                ask(HEALTH_DAMAGE, action.target, action.amount, s)
+            }
+
+            is Action.Heal -> {
+                ask(HEALTH_HEALING, action.target, action.amount, s)
+            }
         }
+
+    /**
+     * Adds [amount] to the damage or healing [property] the target's health applies after the rules. The object is
+     * checked for health first, so hurting an object without hearts does nothing instead of stopping the rule.
+     */
+    private fun ask(
+        property: String,
+        target: Target,
+        amount: Long,
+        s: SourceRef,
+    ): Stmt {
+        val who = target(target, s)
+        val add = Stmt.SetProperty(who, property, Expr.Binary(BinaryOp.Add, Expr.GetProperty(who, property, s), int(amount, s), s), s)
+        return Stmt.If(call(HAS_HEALTH, s, who), listOf(add), emptyList(), s)
+    }
 
     /** Extracts a candidate rule from a handler's shape; [decompile] then verifies it compiles back exactly. */
     private fun recognise(handler: Handler): Rule? {
@@ -680,8 +856,13 @@ public object RuleBlocks {
         return Rule(conditions.first(), conditions.drop(1), actions)
     }
 
+    // A "hearts" condition is itself `hasHealth(t) and …`, so it stays one condition.
     private fun flatten(expr: Expr): List<Expr> =
-        if (expr is Expr.Binary && expr.op == BinaryOp.And) flatten(expr.left) + expr.right else listOf(expr)
+        if (expr is Expr.Binary && expr.op == BinaryOp.And && !expr.left.isCall(HAS_HEALTH)) {
+            flatten(expr.left) + expr.right
+        } else {
+            listOf(expr)
+        }
 
     private fun recogniseCondition(expr: Expr): Condition? =
         runCatching {
@@ -696,6 +877,10 @@ public object RuleBlocks {
 
                 expr.isCall(ON_GROUND) -> {
                     Condition.OnGround
+                }
+
+                expr.isCall(WAS_HURT) -> {
+                    Condition.WasHurt
                 }
 
                 expr.isCall("touching") -> {
@@ -713,6 +898,10 @@ public object RuleBlocks {
                 expr.isCall("leftArea") -> {
                     val (width, height) = (expr as Expr.CallHost).arguments.map { ((it as Expr.Literal).value as DecimalValue).value }
                     Condition.LeftArea(width, height)
+                }
+
+                expr is Expr.Binary && expr.op == BinaryOp.And && expr.left.isCall(HAS_HEALTH) -> {
+                    (recogniseComparison(expr.right as Expr.Binary) as? Condition.HealthIs)
                 }
 
                 expr is Expr.Binary -> {
@@ -747,6 +936,10 @@ public object RuleBlocks {
                 Condition.CountIs(left.textArgument(), comparison, right.value)
             }
 
+            left is Expr.GetProperty && left.property == HEALTH_CURRENT -> {
+                Condition.HealthIs(recogniseTarget(left.entity) ?: return null, comparison, right.value)
+            }
+
             else -> {
                 null
             }
@@ -758,6 +951,27 @@ public object RuleBlocks {
             when {
                 stmt is Stmt.Destroy -> {
                     Action.RemoveSelf
+                }
+
+                stmt is Stmt.If && stmt.condition.isCall(HAS_HEALTH) -> {
+                    val add = stmt.then.single() as Stmt.SetProperty
+                    val target = recogniseTarget(add.entity) ?: return@runCatching null
+                    val amount = (((add.value as Expr.Binary).right as Expr.Literal).value as IntegerValue).value
+                    when (add.property) {
+                        HEALTH_DAMAGE -> Action.TakeDamage(target, amount)
+                        HEALTH_HEALING -> Action.Heal(target, amount)
+                        else -> null
+                    }
+                }
+
+                stmt is Stmt.RequestEffect && stmt.effect == SOUND -> {
+                    SoundEffect.decode(((stmt.payload as Expr.Literal).value as TextValue).value)?.let(Action::PlaySound)
+                }
+
+                stmt is Stmt.RequestEffect && stmt.effect == SCREEN -> {
+                    var first = stmt.payload
+                    while (first is Expr.Binary) first = first.left
+                    ScreenEffect.decode(((first as Expr.Literal).value as TextValue).value)?.let(Action::ShowEffect)
                 }
 
                 stmt is Stmt.If -> {
@@ -949,6 +1163,7 @@ public object RuleBlocks {
     private const val BODY_VX = "body_vx"
     private const val BODY_VY = "body_vy"
     private const val ON_GROUND = "onGround"
+    private const val HEALTH_CURRENT = "health_current"
 
     /** Effect a "Go to scene" block requests; its payload is the scene ID. Players act on it after the tick. */
     public const val GO_TO_SCENE: String = "goToScene"
@@ -958,6 +1173,24 @@ public object RuleBlocks {
 
     /** Effect a "Test purchase" block requests; see [PurchaseRequest]. Players ask to confirm it after the tick. */
     public const val PURCHASE: String = "purchase"
+
+    /** Effect a "Play sound" block requests; its payload is [SoundEffect.encode]. Players play it after the tick. */
+    public const val SOUND: String = "sound"
+
+    /** Effect a shake, flash, burst or blink block requests; its payload is [ScreenEffect.encode]. */
+    public const val SCREEN: String = "screen"
+
+    /** Program property holding the damage a rule asked for this moment (see [Health]). */
+    public const val HEALTH_DAMAGE: String = "health_damage"
+
+    /** Program property holding the healing a rule asked for this moment (see [Health]). */
+    public const val HEALTH_HEALING: String = "health_healing"
+
+    /** Host function telling whether this object lost hearts in the last moment. */
+    public const val WAS_HURT: String = "wasHurt"
+
+    /** Host function telling whether an object has [Health]. */
+    public const val HAS_HEALTH: String = "hasHealth"
 
     /** [cents] as dollars, such as $0.99. */
     public fun price(cents: Long): String = "$${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
@@ -969,3 +1202,7 @@ private const val MAX_SPEED = 1_000.0
 private const val MAX_AREA = 100_000.0
 private const val MAX_PRODUCT = 60
 private const val MAX_PRICE_CENTS = 99_999L
+private const val MAX_SHAKE = 10L
+private const val MAX_BURST = 50L
+private const val MAX_EFFECT_SECONDS = 10.0
+private const val MIN_EFFECT_SECONDS = 0.1

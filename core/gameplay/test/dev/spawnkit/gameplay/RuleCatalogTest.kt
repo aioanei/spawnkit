@@ -33,11 +33,13 @@ class RuleCatalogTest {
             Condition.CountIs("coin", Comparison.Equal, 0),
             Condition.LeftArea(30.0, 20.0),
             Condition.OnGround,
+            Condition.HealthIs(Target.Tagged("player"), Comparison.Equal, 0),
+            Condition.WasHurt,
         ).onEach {
             when (it) {
                 Condition.Always, Condition.GameStarts, is Condition.EverySeconds, is Condition.Touching, Condition.Tapped,
                 is Condition.KeyHeld, is Condition.KeyPressed, is Condition.NumberIs, is Condition.CountIs,
-                is Condition.LeftArea, Condition.OnGround,
+                is Condition.LeftArea, Condition.OnGround, is Condition.HealthIs, Condition.WasHurt,
                 -> Unit
             }
         }
@@ -57,11 +59,19 @@ class RuleCatalogTest {
             Action.Jump(15.0),
             Action.SetSpeed(Direction.Left, 8.0),
             Action.TestPurchase("Extra life", 49, Target.Tagged("lives"), 1),
+            Action.PlaySound(SoundEffect(SoundPreset.Laser, pitch = -3, length = 150, crunch = 40, variation = 7)),
+            Action.ShowEffect(ScreenEffect.Shake(5, 0.5)),
+            Action.ShowEffect(ScreenEffect.Flash(0xFFFFFFFF, 0.25)),
+            Action.ShowEffect(ScreenEffect.Burst(0xFFFFC107, 20)),
+            Action.ShowEffect(ScreenEffect.Blink(1.5)),
+            Action.TakeDamage(Target.Tagged("player"), 2),
+            Action.Heal(Target.Self, 1),
         ).onEach {
             when (it) {
                 is Action.Move, is Action.ChangeNumber, is Action.SetNumber, is Action.SetText, is Action.ShowNumber,
                 Action.RemoveSelf, is Action.GoToScene, is Action.SetRandomNumber, is Action.AddNumber,
-                is Action.Spawn, is Action.Jump, is Action.SetSpeed, is Action.TestPurchase,
+                is Action.Spawn, is Action.Jump, is Action.SetSpeed, is Action.TestPurchase, is Action.PlaySound,
+                is Action.ShowEffect, is Action.TakeDamage, is Action.Heal,
                 -> Unit
             }
         }

@@ -9,6 +9,7 @@ import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.SceneWorld
 import dev.spawnkit.editing.buildSceneWorld
 import dev.spawnkit.gameplay.PurchaseRequest
+import dev.spawnkit.gameplay.RequestWatch
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.runtime.InputAction
 import dev.spawnkit.runtime.InputFrame
@@ -31,6 +32,8 @@ class PlaySession(
     private val buildScene: (String) -> SceneWorld? = { null },
     private val onSceneChange: (from: World, to: World) -> Unit = { _, _ -> },
     private val grant: (World, PurchaseRequest) -> Unit = { _, _ -> },
+    /** Sounds and screen effects the rules asked for (#134); players play and draw them over the game. */
+    val effects: PlayEffects = PlayEffects(),
 ) {
     /** A test purchase waiting for the player to buy or cancel (C12); play is paused meanwhile. */
     var pendingPurchase by mutableStateOf<PurchaseRequest?>(null)
@@ -132,6 +135,7 @@ class PlaySession(
      * Pointers pressed on the old scene are dropped, so a held finger does not tap the new scene.
      */
     fun afterTick() {
+        effects.advance()
         val requested = sceneRequest(scene.world, sceneId) ?: return
         val next = buildScene(requested)
         if (next == null) {
@@ -139,6 +143,7 @@ class PlaySession(
             return
         }
         onSceneChange(scene.world, next.world)
+        effects.clearVisuals()
         scene = next
         sceneId = requested
         sceneChanges++
@@ -161,7 +166,8 @@ class PlaySession(
 /**
  * A play session of [project] starting at scene [sceneId], which follows "Go to scene" blocks to fresh worlds of the
  * same project snapshot, carrying numbers marked "Keep across scenes" and making the copies "Spawn a copy" blocks ask
- * for (C14). Template objects are left out until spawned. The builder's Play and exported players both use it.
+ * for (C14). Template objects are left out until spawned. Sounds and screen effects go to [PlaySession.effects], and
+ * objects safe after a hit blink (#134). The builder's Play and exported players both use it.
  */
 fun StandardEngine.playSession(
     project: Project,
@@ -170,15 +176,31 @@ fun StandardEngine.playSession(
     val kept = mutableMapOf<String, Long>()
     val played = playProject(project)
     lateinit var session: PlaySession
+    val watch = RequestWatch()
+
+    // Each fresh world is watched from its start, so an object that asks for a sound and goes in its first moment counts.
+    fun build(id: String): SceneWorld? =
+        played.scene(id)?.let { buildSceneWorld(runtime, played, it.id, programs) }?.also { takeRequests(it.world, watch) }
     session =
         PlaySession(
-            buildSceneWorld(runtime, played, sceneId, programs),
+            checkNotNull(build(sceneId)) { "Scene $sceneId does not exist" },
             actions,
             sceneId,
-            sceneRequest = { world, current -> handleRequests(world, project, current ?: sceneId) { session.offer(it) } },
-            buildScene = { id -> played.scene(id)?.let { buildSceneWorld(runtime, played, it.id, programs) } },
+            sceneRequest = { world, current ->
+                handleRequests(
+                    world,
+                    project,
+                    current ?: sceneId,
+                    purchase = { session.offer(it) },
+                    sound = { session.effects.sound(it) },
+                    screen = { session.effects.show(it, it.at ?: if (world.isAlive(it.entity)) position(world, it.entity) else null) },
+                    watch = watch,
+                )
+            },
+            buildScene = ::build,
             onSceneChange = { from, to -> carryKeptNumbers(from, to, kept) },
             grant = { world, request -> grant(world, request) },
+            effects = PlayEffects { world -> safeAfterHit(world) },
         )
     return session
 }

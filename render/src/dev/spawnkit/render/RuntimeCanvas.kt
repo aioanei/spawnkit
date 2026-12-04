@@ -67,6 +67,7 @@ fun RuntimeCanvas(
     images: Map<String, ImageBitmap> = emptyMap(),
     selection: Set<EntityHandle> = emptySet(),
     style: CanvasStyle = CanvasStyle(),
+    hidden: Set<EntityHandle> = emptySet(),
 ) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
@@ -77,6 +78,7 @@ fun RuntimeCanvas(
             selection,
             style,
             textMeasurer,
+            hidden,
         )
     }
 }
@@ -92,11 +94,14 @@ fun DrawScope.drawRenderList(
     selection: Set<EntityHandle> = emptySet(),
     style: CanvasStyle = CanvasStyle(),
     textMeasurer: TextMeasurer? = null,
+    hidden: Set<EntityHandle> = emptySet(),
 ) {
     drawRect(style.background)
     if (style.showGrid) drawGrid(view, style.gridColor)
     val toScreen = view.worldToScreen
     for (item in frame.forCamera(view.camera).items) {
+        // Blinking objects skip a frame now and then; the game itself never hides them (#134).
+        if (item.entity in hidden) continue
         val screen = toScreen * item.transform
         withTransform({ transform(screen.toMatrix()) }) {
             val topLeft = Offset((-item.width / 2).toFloat(), (-item.height / 2).toFloat())

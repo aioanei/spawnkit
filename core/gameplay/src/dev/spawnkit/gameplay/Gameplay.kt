@@ -543,6 +543,86 @@ public class Gameplay internal constructor(
             )
         }
 
+    /** Hearts (#134). */
+    public val health: ComponentType<Health> =
+        builder.component(
+            "gameplay:health",
+            AuthoringInfo("Health", "Hearts that Take damage removes and Heal gives back", "Gameplay"),
+            HealthCodec,
+            // New in #134: worlds without it keep their saved-state fingerprint.
+            hashWhenEmpty = false,
+        )
+
+    /** Descriptor of [health]. */
+    public val healthDescriptor: ComponentDescriptor<Health> =
+        builder.describe(health) {
+            create { Health() }
+            property(
+                "max",
+                ValueKind.WholeNumber(1, Health.MAX_HEARTS),
+                AuthoringInfo("Most hearts", "Healing never goes past this."),
+                Health.DEFAULT_HEARTS,
+                { it.max },
+                { h, v -> h.copy(max = v) },
+            )
+            property(
+                "current",
+                ValueKind.WholeNumber(0, Health.MAX_HEARTS),
+                AuthoringInfo("Hearts", "Hearts at the start. When they reach 0, Health is 0 becomes true."),
+                Health.DEFAULT_HEARTS,
+                { it.current },
+                { h, v -> h.copy(current = v) },
+            )
+            property(
+                "safeSeconds",
+                ValueKind.Decimal(0.0, MAX_SAFE_SECONDS, unit = "seconds"),
+                AuthoringInfo("Safe after a hit", "Seconds the object blinks and cannot be hurt again after a hit."),
+                Health.DEFAULT_SAFE_SECONDS,
+                { it.safeSeconds },
+                { h, v -> h.copy(safeSeconds = v) },
+            )
+            property(
+                "knockback",
+                ValueKind.Decimal(0.0, MAX_SPEED),
+                AuthoringInfo("Knockback", "How hard a hit pushes a body up and back. 0 for no push."),
+                Health.DEFAULT_KNOCKBACK,
+                { it.knockback },
+                { h, v -> h.copy(knockback = v) },
+            )
+        }
+
+    /** Hearts displays (#134). */
+    public val hearts: ComponentType<HeartsDisplay> =
+        builder.component(
+            "gameplay:hearts",
+            AuthoringInfo("Hearts display", "Shows another object's hearts by repeating this object's picture", "Gameplay"),
+            HeartsDisplayCodec,
+            // New in #134: worlds without it keep their saved-state fingerprint.
+            hashWhenEmpty = false,
+        )
+
+    /** Descriptor of [hearts]. */
+    public val heartsDescriptor: ComponentDescriptor<HeartsDisplay> =
+        builder.describe(hearts) {
+            create { HeartsDisplay() }
+            property(
+                "tag",
+                ValueKind.Text(maxLength = 100),
+                AuthoringInfo("Whose hearts", "Tag of the object whose hearts are shown, for example player."),
+                "player",
+                { it.tag },
+                { h, v -> h.copy(tag = v) },
+            )
+            property(
+                "heartWidth",
+                ValueKind.Decimal(0.1, 10.0),
+                AuthoringInfo("Heart width", "Width of one heart; the picture gets this much wider for every heart."),
+                1.0,
+                { it.heartWidth },
+                { h, v -> h.copy(heartWidth = v) },
+            )
+        }
+
     init {
         // After rules, so a rule that changes the speed takes effect in the same moment.
         builder.system("gameplay:motion", after = setOf("program:execute")) { MotionSystem() }
@@ -557,10 +637,15 @@ public class Gameplay internal constructor(
     private inner class MotionSystem : CheckpointSystem {
         private val animation = AnimateSystem(this@Gameplay, graphics)
 
+        // Health runs here, after rules (which ask for damage) and before physics, so a knockback moves the body in the
+        // same moment. It is not a system of its own: a new system would change the saved state of every world.
+        private val health = HealthSystem(this@Gameplay, graphics)
+
         override fun update(
             world: World,
             commands: WorldCommands,
         ) {
+            health.update(world, commands)
             animation.trackNew(world)
             for (entity in world.entities(motion, graphics.transform)) {
                 val move = world.get(entity, motion) ?: continue
@@ -746,7 +831,38 @@ public class Gameplay internal constructor(
             .properties(climbableDescriptor, "climbable_")
             .properties(moverDescriptor, "mover_")
             .properties(animateDescriptor, "animate_")
-            .function(
+            .properties(healthDescriptor, HEALTH_PREFIX)
+            .properties(heartsDescriptor, "hearts_")
+            // Damage and healing a rule asks for this moment; the health system applies them after the rules (#134).
+            .property(
+                RuleBlocks.HEALTH_DAMAGE,
+                health,
+                IntegerType,
+                info("Damage asked for", "Hearts to take after this moment's rules"),
+                { IntegerValue(it.damage) },
+                { h, v -> h.copy(damage = ((v as IntegerValue).value).coerceIn(0, Health.MAX_HEARTS)) },
+            ).property(
+                RuleBlocks.HEALTH_HEALING,
+                health,
+                IntegerType,
+                info("Healing asked for", "Hearts to give back after this moment's rules"),
+                { IntegerValue(it.healing) },
+                { h, v -> h.copy(healing = ((v as IntegerValue).value).coerceIn(0, Health.MAX_HEARTS)) },
+            ).function(
+                RuleBlocks.WAS_HURT,
+                emptyList(),
+                BoolType,
+                info("Was hurt", "This object lost hearts in the last moment"),
+            ) {
+                BoolValue(it.world.get(it.self, health)?.hurt == true)
+            }.function(
+                RuleBlocks.HAS_HEALTH,
+                listOf(EntityType),
+                BoolType,
+                info("Has health", "The object has hearts"),
+            ) {
+                BoolValue(it.world.get((it.arguments[0] as EntityValue).entity, health) != null)
+            }.function(
                 "onGround",
                 emptyList(),
                 BoolType,
@@ -802,10 +918,14 @@ public class Gameplay internal constructor(
             }.effect(RuleBlocks.GO_TO_SCENE, TextType)
             .effect(RuleBlocks.SPAWN, TextType)
             .effect(RuleBlocks.PURCHASE, TextType)
+            .effect(RuleBlocks.SOUND, TextType)
+            .effect(RuleBlocks.SCREEN, TextType)
 
     private companion object {
         const val TICKS = 60.0
         const val MAX_SPEED = 1_000.0
+        const val MAX_SAFE_SECONDS = 60.0
+        const val HEALTH_PREFIX = "health_"
         const val NUMBER_LIMIT = 1_000_000_000_000_000L
         const val RANDOM_LIMIT = 1_000_000_000L
 
