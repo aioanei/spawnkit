@@ -227,9 +227,7 @@ class EditorState(
     var stroke by mutableStateOf<Set<Pair<Long, Long>>>(emptySet())
         private set
 
-    /** The object Copy remembered, as its scene and ID, for Paste (#135). */
-    var clipboard by mutableStateOf<Pair<String, String>?>(null)
-        private set
+    private var clipboard by mutableStateOf<String?>(null)
 
     /** Whether the next tap on the scene starts Play with the player there (#135). */
     var playFromHere by mutableStateOf(false)
@@ -512,7 +510,9 @@ class EditorState(
     }
 
     /** Whether Paste has something to paste that still exists. */
-    val canPaste: Boolean get() = clipboard?.let { (scene, id) -> project.scene(scene)?.find(id) } != null
+    val canPaste: Boolean get() = clipboard?.let(::sceneContaining) != null
+
+    private fun sceneContaining(id: String) = project.scenes.firstOrNull { it.find(id) != null }
 
     fun duplicateSelection() {
         val id = selection ?: return
@@ -613,15 +613,26 @@ class EditorState(
     /** Remembers the selected object for [paste]. */
     fun copySelection() {
         val id = selection ?: return
-        clipboard = sceneId to id
+        clipboard = id
         message = null
     }
 
     /** Pastes the copied object, with everything inside it and its rules, into the scene being edited, and selects it. */
     fun paste() {
-        val (from, id) = clipboard ?: return
-        val result = applyCatalog("copy_to_scene", mapOf("scene" to from, "object" to id, "to_scene" to sceneId))
+        val id = clipboard ?: return
+        val from = sceneContaining(id) ?: return
+        val result = applyCatalog("copy_to_scene", mapOf("scene" to from.id, "object" to id, "to_scene" to sceneId))
         if (result is OperationResult.Applied) selection = result.createdIds.firstOrNull()
+    }
+
+    /** Moves the selected object to [destination] and opens that scene with the object selected. */
+    fun moveSelectionToScene(destination: String) {
+        val id = selection ?: return
+        val result = applyCatalog("move_object_to_scene", mapOf("scene" to sceneId, "object" to id, "to_scene" to destination))
+        if (result is OperationResult.Applied) {
+            selectScene(destination)
+            selection = id
+        }
     }
 
     /**
@@ -833,6 +844,7 @@ class EditorState(
         play = null
         dragging = null
         selection = null
+        clipboard = null
         editor.load(project)
         sceneId = project.scenes.first().id
         camera = CameraView(zoom = 1.0)

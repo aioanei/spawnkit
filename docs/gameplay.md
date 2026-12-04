@@ -586,6 +586,14 @@ A banner on the scene says what a drag does, with **Done** to go back to selecti
 - **Duplicate** (Ctrl+D) still copies within a scene.
 - **Agents** use `copy_to_scene`.
 
+### Move an object to another scene
+
+Select the object and choose **Move object to scene…** from the desktop **More** menu or the phone object menu.
+Choose a destination. The builder opens that scene with the moved object selected. One **Undo** puts the object back.
+The move takes the object, everything inside it, its components and its rules. A grouped object arrives at the top
+level with its authored position and scale. If its rules use tags on objects in the original scene, check that the
+destination has objects with the same tags. Agents use `move_object_to_scene`.
+
 ### Play from here and show boxes
 
 - **Play from here** (in the same menus) asks for a tap on the scene. Play then starts with the first object tagged

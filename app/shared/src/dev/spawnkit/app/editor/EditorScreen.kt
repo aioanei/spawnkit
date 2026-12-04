@@ -447,6 +447,8 @@ private fun Toolbar(
     onAskAi: (() -> Unit)? = null,
 ) {
     val divider = MaterialTheme.colorScheme.outlineVariant
+    val selected = state.selection?.let(state.scene::find)
+    var choosingScene by remember(state.projectGeneration, state.sceneId, selected?.id) { mutableStateOf(false) }
     Surface(Modifier.testTag("toolbar"), color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier
@@ -479,7 +481,7 @@ private fun Toolbar(
                 ToolButton(ToolIcon.Undo, "Undo", enabled = state.editor.undoLabel != null, tag = "undo") { state.undo() }
                 ToolButton(ToolIcon.Redo, "Redo", enabled = state.editor.redoLabel != null, tag = "redo") { state.redo() }
                 if (compact && session != null) {
-                    CompactObjectMenu(state)
+                    CompactObjectMenu(state) { choosingScene = true }
                 } else {
                     ToolButton(ToolIcon.Copy, "Duplicate", enabled = state.selection != null, tag = "duplicate") {
                         state.duplicateSelection()
@@ -487,7 +489,7 @@ private fun Toolbar(
                     ToolButton(ToolIcon.Delete, "Delete", enabled = state.selection != null, tag = "delete") {
                         state.deleteSelection()
                     }
-                    MoreMenu(state)
+                    MoreMenu(state) { choosingScene = true }
                 }
             } else {
                 // Show boxes (#135): outlines what touching and tapping use, while playing.
@@ -526,6 +528,9 @@ private fun Toolbar(
             }
         }
     }
+    if (choosingScene && selected != null && state.play == null) {
+        MoveToSceneDialog(state, selected) { choosingScene = false }
+    }
 }
 
 @Composable
@@ -551,7 +556,10 @@ private fun ToolButton(
 }
 
 @Composable
-private fun CompactObjectMenu(state: EditorState) {
+private fun CompactObjectMenu(
+    state: EditorState,
+    chooseScene: () -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ToolButton(ToolIcon.More, "Object actions", enabled = state.play == null, tag = "object-menu") { expanded = true }
@@ -574,25 +582,27 @@ private fun CompactObjectMenu(state: EditorState) {
                     state.deleteSelection()
                 },
             )
-            CopyPasteItems(state) { expanded = false }
+            ObjectActionItems(state, chooseScene) { expanded = false }
         }
     }
 }
 
-/** Copy, Paste and Play from here, for the desktop top bar (#135). */
 @Composable
-private fun MoreMenu(state: EditorState) {
+private fun MoreMenu(
+    state: EditorState,
+    chooseScene: () -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ToolButton(ToolIcon.More, "More actions", enabled = state.play == null, tag = "more-menu") { expanded = true }
-        DropdownMenu(expanded, { expanded = false }) { CopyPasteItems(state) { expanded = false } }
+        DropdownMenu(expanded, { expanded = false }) { ObjectActionItems(state, chooseScene) { expanded = false } }
     }
 }
 
-/** Menu items for copying the selected object, pasting it into the scene being edited, and Play from here (#135). */
 @Composable
-private fun CopyPasteItems(
+private fun ObjectActionItems(
     state: EditorState,
+    chooseScene: () -> Unit,
     close: () -> Unit,
 ) {
     DropdownMenuItem(
@@ -614,6 +624,15 @@ private fun CopyPasteItems(
         },
     )
     DropdownMenuItem(
+        text = { Text("Move object to scene…") },
+        enabled = state.selection != null && state.project.scenes.size > 1,
+        modifier = Modifier.testTag("move-object-to-scene"),
+        onClick = {
+            close()
+            chooseScene()
+        },
+    )
+    DropdownMenuItem(
         text = { Text("Play from here") },
         modifier = Modifier.testTag("play-from-here"),
         onClick = {
@@ -621,6 +640,42 @@ private fun CopyPasteItems(
             state.brush = null
             state.playFromHere = true
         },
+    )
+}
+
+@Composable
+private fun MoveToSceneDialog(
+    state: EditorState,
+    objectToMove: ObjectDoc,
+    close: () -> Unit,
+) {
+    val scenes = state.project.scenes
+    val nameCounts = scenes.groupingBy { it.name }.eachCount()
+    AlertDialog(
+        onDismissRequest = close,
+        modifier = Modifier.testTag("move-object-dialog"),
+        title = { Text("Move ${objectToMove.name} to scene") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (objectToMove.parent != null) Text("The object will leave its current group.")
+                scenes.forEachIndexed { index, scene ->
+                    if (scene.id != state.sceneId) {
+                        val name = if (nameCounts.getValue(scene.name) == 1) scene.name else "${scene.name} (scene ${index + 1})"
+                        OutlinedButton(
+                            {
+                                close()
+                                state.moveSelectionToScene(scene.id)
+                            },
+                            Modifier.fillMaxWidth().testTag("move-object-to-scene:${scene.id}"),
+                        ) { Text(name) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(close, Modifier.testTag("move-object-cancel")) { Text("Cancel") } },
     )
 }
 

@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -18,11 +19,13 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
+import dev.spawnkit.app.persistence.ProjectSession
 import dev.spawnkit.editing.EditOperation
 import dev.spawnkit.editing.OperationResult
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -66,6 +69,49 @@ class BuildingFasterUiTest {
 
     @Test
     fun aDesktopCreatorPaintsCopiesAndPlaysFromHere() = check(compact = false)
+
+    @Test
+    fun aPhoneCreatorMovesAnObjectToAnotherScene() = moveToScene(compact = true)
+
+    @Test
+    fun aDesktopCreatorMovesAnObjectToAnotherScene() = moveToScene(compact = false)
+
+    private fun moveToScene(compact: Boolean) =
+        runDesktopComposeUiTest(width = if (compact) 412 else 1440, height = if (compact) 915 else 900) {
+            val session = ProjectSession(TestProjectFiles())
+            val state = session.state
+            val source = state.sceneId
+            val group = assertIs<OperationResult.Applied>(state.apply(EditOperation.AddObject(source, "Group"))).createdIds.single()
+            val coin = assertIs<OperationResult.Applied>(state.apply(EditOperation.AddObject(source, "Coin", group))).createdIds.single()
+            val level = assertIs<OperationResult.Applied>(state.apply(EditOperation.AddScene("Level 2"))).createdIds.single()
+            state.select(coin)
+            state.copySelection()
+            val before = state.project
+            setContent { StudioTheme { EditorScreen(state, projectSession = session) } }
+
+            openMenu()
+            tap("move-object-to-scene")
+            onNodeWithTag("move-object-dialog").screenshot(if (compact) "move-to-scene-phone.png" else "move-to-scene-desktop.png")
+            tap("move-object-cancel")
+            assertEquals(before, state.project)
+
+            openMenu()
+            tap("move-object-to-scene")
+            tap("move-object-to-scene:$level")
+            assertNull(state.project.scene(source)?.find(coin))
+            assertEquals(level, state.sceneId)
+            assertEquals(coin, state.selection)
+            assertNull(assertNotNull(state.scene.find(coin)).parent)
+            assertTrue(state.canPaste)
+
+            tap("undo")
+            assertEquals(before, state.project)
+            tap("redo")
+            assertNotNull(state.scene.find(coin))
+
+            state.loadProject(before)
+            assertFalse(state.canPaste, "a newly opened project starts with an empty clipboard")
+        }
 
     private fun check(compact: Boolean) =
         runDesktopComposeUiTest(width = if (compact) 412 else 1440, height = if (compact) 915 else 900) {
@@ -155,12 +201,14 @@ class BuildingFasterUiTest {
         selection = id
     }
 
-    private fun ComposeUiTest.screenshot(name: String) {
+    private fun ComposeUiTest.screenshot(name: String) = onRoot().screenshot(name)
+
+    private fun SemanticsNodeInteraction.screenshot(name: String) {
         val file =
             java.io
                 .File("build/screenshots")
                 .apply { mkdirs() }
                 .resolve(name)
-        javax.imageio.ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
+        javax.imageio.ImageIO.write(captureToImage().toAwtImage(), "png", file)
     }
 }
