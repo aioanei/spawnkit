@@ -1,7 +1,7 @@
 package dev.spawnkit.app.persistence
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -10,20 +10,26 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.FilterChip
 import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.app.ui.WarningText
+import dev.spawnkit.app.ui.focusRing
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.presets.GamePresets
 
@@ -150,41 +156,7 @@ fun GameWizard(
                 val chosen = choices
                 when (step) {
                     0 -> {
-                        // Each kind shows its example game, so a creator sees what it is before reading (#139).
-                        for (row in GameType.entries.chunked(2)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (type in row) {
-                                    val picked = chosen?.type == type
-                                    val pick = { choices = chosen?.copy(type = type) ?: WizardChoices(type) }
-                                    val colors = MaterialTheme.colorScheme
-                                    val outline = if (picked) colors.onSurface else colors.outlineVariant
-                                    Column(
-                                        Modifier
-                                            .weight(1f)
-                                            .border(
-                                                if (picked) 2.dp else 1.dp,
-                                                outline,
-                                                MaterialTheme.shapes.small,
-                                            ).clip(MaterialTheme.shapes.small)
-                                            .clickable(onClick = pick)
-                                            .padding(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Picture(
-                                            GamePresets.all.firstOrNull { it.name == type.example },
-                                            engine,
-                                            Modifier.fillMaxWidth().aspectRatio(9f / 8f).testTag("wizard-picture:${type.name}"),
-                                        )
-                                        FilterChip(picked, pick, { Text(type.label) }, Modifier.testTag("wizard-type:${type.name}"))
-                                        Text(
-                                            type.pitch,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        GameTypeOptions(engine, chosen?.type) { choices = chosen?.copy(type = it) ?: WizardChoices(it) }
                     }
 
                     1 -> {
@@ -250,6 +222,50 @@ fun GameWizard(
             }
         },
     )
+}
+
+@Composable
+private fun GameTypeOptions(
+    engine: StandardEngine,
+    selected: GameType?,
+    onSelect: (GameType) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.small
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (row in GameType.entries.chunked(2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (type in row) {
+                    val picked = selected == type
+                    val outline = if (picked) colors.onSurface else colors.outlineVariant
+                    val interaction = remember { MutableInteractionSource() }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .focusRing(interaction)
+                            .border(if (picked) 2.dp else 1.dp, outline, shape)
+                            .clip(shape)
+                            .selectable(picked, interaction, ripple(), role = Role.RadioButton) { onSelect(type) }
+                            .testTag("wizard-type:${type.name}")
+                            .padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Picture(
+                            GamePresets.all.firstOrNull { it.name == type.example },
+                            engine,
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(9f / 8f)
+                                .clipToBounds()
+                                .testTag("wizard-picture:${type.name}"),
+                        )
+                        Text(type.label, style = MaterialTheme.typography.titleSmall)
+                        Text(type.pitch, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

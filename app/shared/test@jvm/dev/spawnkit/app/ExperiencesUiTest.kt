@@ -5,8 +5,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -252,7 +256,10 @@ class ExperiencesUiTest {
                 },
                 "every kind shows its example game",
             )
-            tap("wizard-type:Adventure")
+            val adventure = "wizard-type:Adventure"
+            onAllNodes(hasClickAction() and hasAnyDescendant(hasTestTag(adventure)), useUnmergedTree = true).assertCountEquals(0)
+            tap(adventure)
+            onNodeWithTag(adventure).assertIsSelected()
             screenshot(if (compact) "wizard-types-phone" else "wizard-types-desktop", dialog = true)
             tap("wizard-next")
             tap("wizard-mood:Spooky")
