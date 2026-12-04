@@ -156,12 +156,14 @@ fun GameWizard(
                                 for (type in row) {
                                     val picked = chosen?.type == type
                                     val pick = { choices = chosen?.copy(type = type) ?: WizardChoices(type) }
+                                    val colors = MaterialTheme.colorScheme
+                                    val outline = if (picked) colors.onSurface else colors.outlineVariant
                                     Column(
                                         Modifier
                                             .weight(1f)
                                             .border(
                                                 if (picked) 2.dp else 1.dp,
-                                                if (picked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                                                outline,
                                                 MaterialTheme.shapes.small,
                                             ).clip(MaterialTheme.shapes.small)
                                             .clickable(onClick = pick)
