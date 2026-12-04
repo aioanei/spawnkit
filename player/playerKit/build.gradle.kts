@@ -10,6 +10,8 @@ kotlin {
             api(project(":core:editing"))
             api(project(":core:gameplay"))
             api(project(":render"))
+            // Stops background music while the app or tab is put away (#147).
+            implementation(libs.androidx.lifecycle.runtimeCompose)
         }
         jvmTest.dependencies {
             implementation(libs.compose.uiTest)

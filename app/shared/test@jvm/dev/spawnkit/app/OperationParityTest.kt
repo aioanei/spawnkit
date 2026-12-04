@@ -783,6 +783,30 @@ class OperationParityTest {
             ),
         )
         checkParity(
+            "add_component",
+            "Music",
+            Case(
+                { select("Score") },
+                { tap("add-component:gameplay:music") },
+                { target("Score") + ("component" to "gameplay:music") },
+            ),
+        )
+        checkParity(
+            "set_property",
+            "Music melody step",
+            Case(
+                {
+                    select("Score")
+                    apply(EditOperation.AddComponent(sceneId, id("Score"), "gameplay:music"))
+                },
+                {
+                    tap("music-step:melody:1")
+                    tap("music-choice:melody:2")
+                },
+                { target("Score") + mapOf("component" to "gameplay:music", "property" to "melody", "value" to "123.5.8.6.5.3.5.") },
+            ),
+        )
+        checkParity(
             "set_property",
             "Steady movement",
             Case(

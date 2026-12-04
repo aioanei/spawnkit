@@ -69,10 +69,20 @@ class ExperiencesUiTest {
     fun theWizardDescribesTheChoicesToTheGameArchitect() {
         val prompt =
             WizardChoices(GameType.Platformer, GameStyle.Kit, GameMood.Spooky, GameLives.Hearts, timer = true, levels = 2).prompt()
-        for (part in listOf("platformer", "Coin Dash", "pixel kit", "spooky", "hearts kit piece", "timer kit piece", "Make 2 levels")) {
+        for (part in listOf(
+            "platformer",
+            "Coin Dash",
+            "pixel kit",
+            "spooky",
+            "hearts kit piece",
+            "timer kit piece",
+            "Make 2 levels",
+            "spooky music kit piece",
+        )) {
             assertTrue(part in prompt, "the description mentions $part: $prompt")
         }
         assertTrue("timer" !in WizardChoices(GameType.Tycoon).prompt(), "no timer unless chosen")
+        assertTrue("the music kit piece" in WizardChoices(GameType.Tycoon).prompt(), "other moods get the cheerful music")
         assertEquals(6, GameType.entries.size)
     }
 

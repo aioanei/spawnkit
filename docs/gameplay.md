@@ -668,3 +668,56 @@ keys.
 - `StoryUiTest` (2, phone and desktop): a creator makes a sign that says two lines when the game starts, plays it,
   reads both while the game waits, taps them away, then adds the Timer piece.
 - `OperationParityTest`: After seconds, Say, Save a checkpoint here and the Countdown component.
+
+## Background music (#147)
+
+The tools plan left music for a second step after sound effects: a tiny step sequencer.
+
+### The Music component
+
+- **Tracks.** A Music component holds a short song in three tracks of 16 steps each, played as eighth notes at its
+  tempo (60 to 200 beats a minute):
+  - **Melody** and **Bass:** `1` to `8` are the notes of the scale, low to high, and `.` is a rest.
+  - **Drums:** `k` is a kick, `s` a snare, `h` a hi-hat, and `.` is silence.
+- **Scale.** Bright (major), dark (minor) or calm (pentatonic).
+- **Volume.** From 0 to 100. It changes the music only, not sound effects.
+- **When it plays.** While an object with Music is in the scene being played, players loop its song
+  (`StandardEngine.music`, `PlaySession.music`). The first such object wins. Going to a scene without music, or
+  removing the object, stops it, so rules control music with blocks they already have.
+- **Output only.** The component has no per-tick logic and does not change the saved-state fingerprint of worlds
+  without it.
+
+### Sound
+
+- **Synth.** `SoundSynth.renderSong` renders one loop with SpawnKit's own synthesizer: a square-wave melody, a
+  triangle bass, and drums made from a pitch-dropping sine and noise. A note that rings past the end continues at the
+  start, so the loop has no seam.
+- **Platforms.** `SoundOutput.music` loops the song:
+  - desktop: a looping Java Sound `Clip`;
+  - Android: a static `AudioTrack` with loop points;
+  - iOS: an `AVAudioPlayerNode` buffer scheduled to loop;
+  - web: a looping `Audio` element.
+
+  The same song again keeps playing. Leaving Play stops it, and so does putting the app or tab away. It keeps playing
+  while play waits for a dialogue line, an ad or a purchase.
+
+### In the builder
+
+- **The step grid.** The inspector shows a step grid: three tracks, eight steps to a line, so a step is big enough to
+  tap on a phone. Tapping a step selects it; the choices below set it.
+  - Each change is the `set_property` change agents make, with the same undo label.
+  - **Listen** loops the song while the grid is shown.
+  - The tracks as text are under advanced options.
+- **Kit pieces.** **Music** (a cheerful song) and **Spooky music** (slow, minor). Each replaces the scene's other
+  music in one undo step. They have no picture, so they are not seen in the game.
+- **Assistant.** The advice explains the track format. The wizard asks for the music piece that suits the mood.
+
+### Evidence (#147)
+
+- `MusicTest` (5): track parsing, the scene's song, kit pieces replacing music in one undo (and only taking Music off
+  objects that are more than music), and the descriptor.
+- `MusicPlayerTest` (4): loop length follows the tempo, rendering repeats, silence stays silent, and the session's song
+  changes with the scene.
+- `MusicUiTest` (2, phone and desktop): a creator adds the Music piece, sets a melody step and a drum step, undoes
+  one and listens.
+- `OperationParityTest`: adding the Music component, and a melody step by hand and by agent tool.

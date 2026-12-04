@@ -332,7 +332,9 @@ public class AgentSession(
                 "restarting at every hit, add the hearts kit piece: it gives the player Health, and enemies, spikes and water " +
                 "then Take damage; use Health is = 0 for losing. For stories, Say shows a line the player taps away; give it a " +
                 "condition that happens once (Key pressed, Game starts, or a number guard), never Touching alone; the door, " +
-                "checkpoint and timer kit pieces add locked doors, restart points and a countdown."
+                "checkpoint and timer kit pieces add locked doors, restart points and a countdown. For background music, " +
+                "add the music or spooky music kit piece to a scene, or a Music component, and change its melody, bass " +
+                "and drums: 16 steps each, notes 1 to 8 or . for a rest, drums k, s, h or ."
         private const val TOP_DOWN_ADVICE =
             "For top-down games use the top-down Hero (Controls) with a camera whose view is depth; " +
                 "enemies and villagers move with the Mover component, and characters animate with Animate. " +

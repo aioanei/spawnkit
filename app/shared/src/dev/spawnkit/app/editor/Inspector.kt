@@ -205,8 +205,12 @@ private fun ComponentSection(
             }
         }
         val doc = obj.component(descriptor.component.id) ?: return@Column
+        // Music is edited on its step grid (#147); its tracks as text stay under advanced options.
+        val music = descriptor.component.id == MUSIC
+        if (music) MusicGrid(state, obj, doc.values)
         for (property in descriptor.properties) {
             if (property.visibility == Visibility.Advanced && !state.showAdvanced) continue
+            if (music && property.id in MUSIC_TRACKS && !state.showAdvanced) continue
             val value = doc.values[property.id] ?: property.default
             PropertyControl(state, obj, descriptor.component.id, property, value)
         }

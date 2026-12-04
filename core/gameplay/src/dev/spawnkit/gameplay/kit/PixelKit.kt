@@ -14,6 +14,7 @@ import dev.spawnkit.editing.sceneParameter
 import dev.spawnkit.gameplay.Action
 import dev.spawnkit.gameplay.Comparison
 import dev.spawnkit.gameplay.Condition
+import dev.spawnkit.gameplay.Music
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
@@ -291,6 +292,23 @@ public object PixelKit {
                 KitView.Any,
                 sheet = "hourglass",
             ) { timer() },
+            recipe(
+                "music",
+                "Music",
+                "A cheerful song that loops while the scene plays. Change its notes, drums and tempo in its Music " +
+                    "properties. It replaces other music in the scene.",
+                KitCategory.Items,
+                KitView.Any,
+                sheet = "note",
+            ) { music(Music.SUNNY) },
+            recipe(
+                "music-spooky",
+                "Spooky music",
+                "A slow, dark song that loops while the scene plays. It replaces other music in the scene.",
+                KitCategory.Items,
+                KitView.Any,
+                sheet = "note",
+            ) { music(Music.SPOOKY) },
             recipe("chest", "Chest", "A treasure chest the player cannot walk through.", KitCategory.Items, KitView.Any) {
                 pieceObject(1.0, solid = true)
             },
@@ -875,6 +893,36 @@ public object PixelKit {
             )
         }
 
+        /**
+         * An object that plays [song] while the scene plays (#147), in place of the scene's other music. It has no picture,
+         * so it is not seen in the game; it is in the object list.
+         */
+        fun music(song: Music) {
+            // No picture, but a piece has a size for placing and the shelf: one unit.
+            if (size == null) size = 1.0 to 1.0
+            // Objects that are only music go; other objects keep everything but their Music.
+            for (other in scene.objects.filter { it.component(MUSIC) != null }) {
+                val onlyMusic = other.components.all { it.componentId == MUSIC || it.componentId == TRANSFORM }
+                val inside = scene.objects.any { it.parent == other.id }
+                operations +=
+                    if (onlyMusic && !inside) {
+                        EditOperation.RemoveObject(sceneId, other.id, "Replace the music")
+                    } else {
+                        EditOperation.RemoveComponent(sceneId, other.id, MUSIC, "Replace the music")
+                    }
+            }
+            val values =
+                mapOf(
+                    "melody" to song.melody,
+                    "bass" to song.bass,
+                    "drums" to song.drums,
+                    "tempo" to song.tempo,
+                    "scale" to song.scale,
+                    "volume" to song.volume,
+                )
+            obj(piece.name, listOf(at(x, y), ComponentDoc(MUSIC, values)))
+        }
+
         /** The scene's player: the first object tagged player, or `null`. */
         fun player(): ObjectDoc? = scene.objects.firstOrNull { it.tagName() == PLAYER }
 
@@ -1033,6 +1081,7 @@ public object PixelKit {
     private const val FOLLOW = "gameplay:follow"
     private const val HEALTH = "gameplay:health"
     private const val COUNTDOWN = "gameplay:countdown"
+    private const val MUSIC = "gameplay:music"
     private const val TIMER_SECONDS = 30L
     private const val TIMER_WIDTH = 2.4
     private const val HOURGLASS_SIZE = 0.6
