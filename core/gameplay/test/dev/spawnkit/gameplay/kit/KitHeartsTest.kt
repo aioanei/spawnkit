@@ -108,6 +108,50 @@ class KitHeartsTest {
     }
 
     @Test
+    fun hazardsAndHeartsPlacedBeforeTheHeroSwitchWhenTheHeroArrives() {
+        put("spikes", 3.0, 2.0)
+        put("heart", 1.0, -2.0)
+        put("hearts")
+        assertEquals(listOf(Action.PlaySound(SoundEffect(SoundPreset.Hit)), Action.GoToScene(scene)), actions("Spikes"), "no player yet")
+
+        put("hero-side")
+
+        assertEquals(listOf(Action.TakeDamage(Target.Tagged("player"), 1)), actions("Spikes"))
+        assertEquals(Action.Heal(Target.Tagged("player"), 1), actions("Heart").first())
+        assertTrue(actions("Heart").none { it is Action.ChangeNumber || it is Action.ShowNumber }, "${actions("Heart")}")
+        assertTrue(
+            editor.project
+                .scene(scene)!!
+                .objects
+                .none { it.name == "Lives" },
+            "the Lives label goes with nothing using it",
+        )
+    }
+
+    @Test
+    fun heartPickupsPlacedBeforeTheHeartsGiveAHeartBack() {
+        put("hero-side")
+        put("heart", 1.0, -2.0)
+        assertNotNull(
+            editor.project
+                .scene(scene)!!
+                .objects
+                .firstOrNull { it.name == "Lives" },
+            "a heart first adds to Lives",
+        )
+
+        put("hearts")
+
+        assertEquals(Action.Heal(Target.Tagged("player"), 1), actions("Heart").first())
+        assertTrue(
+            editor.project
+                .scene(scene)!!
+                .objects
+                .none { it.name == "Lives" },
+        )
+    }
+
+    @Test
     fun spikesTakeAHeartAtATimeAndTheLastOneStartsTheSceneOver() {
         put("hero-side", 0.0, 0.0)
         put("grass-ground", 0.0, 1.0)

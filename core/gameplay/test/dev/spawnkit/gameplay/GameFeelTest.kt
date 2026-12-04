@@ -47,6 +47,14 @@ class GameFeelTest : PlayHarness() {
     }
 
     @Test
+    fun effectsOutsideTheBlockLimitsAreNotDecoded() {
+        assertNull(ScreenEffect.decode("""{"effect":"burst","color":0,"count":2000000000}"""))
+        assertNull(ScreenEffect.decode("""{"effect":"shake","strength":500,"seconds":1.0}"""))
+        assertNull(ScreenEffect.decode("""{"effect":"flash","color":0,"seconds":1000000.0}"""))
+        assertEquals(ScreenEffect.Burst(0, 50), ScreenEffect.decode(ScreenEffect.encode(ScreenEffect.Burst(0, 50))))
+    }
+
+    @Test
     fun soundsAndEffectsReachThePlayerWithoutChangingTheGame() {
         add(
             "Coin",
@@ -164,6 +172,28 @@ class GameFeelTest : PlayHarness() {
         val hit = played.body("player")
         assertTrue(hit.vx < 0.0, "pushed back against the way it was going, was ${hit.vx}")
         assertTrue(hit.vy < 0.0, "popped up, was ${hit.vy}")
+    }
+
+    @Test
+    fun aHitSeenFromAboveKnocksBackWithoutSlidingUp() {
+        add(
+            "Player",
+            0.0,
+            0.0,
+            extra = listOf(body("gravity" to 0.0), motion(0.0), health("knockback" to 8.0)),
+            rules = listOf(Rule(Condition.Always, actions = listOf(Action.SetSpeed(Direction.Right, 4.0)))),
+        )
+        add(
+            "Bat",
+            0.0,
+            0.0,
+            rules = listOf(Rule(Condition.EverySeconds(1), actions = listOf(Action.TakeDamage(Target.Tagged("player"), 1)))),
+        )
+        val played = play()
+        played.tick(60)
+        val hit = played.body("player")
+        assertTrue(hit.vx < 0.0, "pushed back against the way it was going, was ${hit.vx}")
+        assertEquals(0.0, hit.vy, "no pop up without gravity")
     }
 
     @Test

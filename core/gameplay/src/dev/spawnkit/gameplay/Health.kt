@@ -103,7 +103,10 @@ internal class HealthSystem(
         }
     }
 
-    /** Pops a hit body up and sends it back the way it was going. */
+    /**
+     * Sends a hit body back the way it was going. With gravity it also pops up; without (seen from above) it goes back
+     * along both axes, so a hit never slides it toward the top of the screen.
+     */
     private fun knockBack(
         world: World,
         entity: dev.spawnkit.runtime.EntityHandle,
@@ -111,15 +114,21 @@ internal class HealthSystem(
     ) {
         if (push <= 0.0) return
         val body = world.get(entity, gameplay.body) ?: return
-        val back =
+
+        fun back(speed: Double) =
             when {
-                body.vx > 0.0 -> -push
-                body.vx < 0.0 -> push
+                speed > 0.0 -> -push
+                speed < 0.0 -> push
                 else -> 0.0
             }
-        world.set(entity, gameplay.body, body.copy(vx = back, vy = -push))
-        // Controls keep their own speed across; turn it round too, or the next moment walks straight back in.
-        world.get(entity, gameplay.controls)?.let { world.set(entity, gameplay.controls, it.copy(vx = back)) }
+        val backX = back(body.vx)
+        val topDown = body.gravity == 0.0
+        val backY = if (topDown) back(body.vy) else -push
+        world.set(entity, gameplay.body, body.copy(vx = backX, vy = backY))
+        // Controls keep their own speed; turn it round too, or the next moment walks straight back in.
+        world.get(entity, gameplay.controls)?.let {
+            world.set(entity, gameplay.controls, if (topDown) it.copy(vx = backX, vy = backY) else it.copy(vx = backX))
+        }
     }
 
     override fun captureState(context: StateCaptureContext): StateValue = StateValue.Null

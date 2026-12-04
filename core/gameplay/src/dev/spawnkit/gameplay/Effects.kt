@@ -157,7 +157,10 @@ public sealed interface ScreenEffect {
                 }
             }.toString()
 
-        /** The effect [encode] wrote, or `null` when [payload] is not one. */
+        /**
+         * The effect [encode] wrote, or `null` when [payload] is not one or is outside the limits of the Show effect
+         * block (a program or a shared game can ask directly, and a huge burst would freeze the player).
+         */
         public fun decode(payload: String): ScreenEffect? =
             runCatching {
                 val json = Json.parseToJsonElement(payload).jsonObject
@@ -171,7 +174,7 @@ public sealed interface ScreenEffect {
                     "burst" -> Burst(whole("color"), whole("count"))
                     "blink" -> Blink(seconds())
                     else -> null
-                }
+                }?.let { Action.ShowEffect(it).effect }
             }.getOrNull()
     }
 }
