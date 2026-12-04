@@ -9,6 +9,7 @@ import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.SceneWorld
 import dev.spawnkit.editing.buildSceneWorld
 import dev.spawnkit.gameplay.PurchaseRequest
+import dev.spawnkit.gameplay.RequestWatch
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.runtime.InputAction
 import dev.spawnkit.runtime.InputFrame
@@ -175,10 +176,11 @@ fun StandardEngine.playSession(
     val kept = mutableMapOf<String, Long>()
     val played = playProject(project)
     lateinit var session: PlaySession
+    val watch = RequestWatch()
 
     // Each fresh world is watched from its start, so an object that asks for a sound and goes in its first moment counts.
     fun build(id: String): SceneWorld? =
-        played.scene(id)?.let { buildSceneWorld(runtime, played, it.id, programs) }?.also { takeRequests(it.world) }
+        played.scene(id)?.let { buildSceneWorld(runtime, played, it.id, programs) }?.also { takeRequests(it.world, watch) }
     session =
         PlaySession(
             checkNotNull(build(sceneId)) { "Scene $sceneId does not exist" },
@@ -192,6 +194,7 @@ fun StandardEngine.playSession(
                     purchase = { session.offer(it) },
                     sound = { session.effects.sound(it) },
                     screen = { session.effects.show(it, it.at ?: if (world.isAlive(it.entity)) position(world, it.entity) else null) },
+                    watch = watch,
                 )
             },
             buildScene = ::build,

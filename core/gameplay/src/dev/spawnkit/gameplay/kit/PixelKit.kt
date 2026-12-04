@@ -116,6 +116,7 @@ public object PixelKit {
                         listOf(Action.PlaySound(SoundEffect(SoundPreset.Jump))),
                     )
                 rules(hero, listOf(jump) + heroHealthRules())
+                if (heartsIfShown().isNotEmpty()) switchToHearts(except = null)
                 camera(down = false)
             },
             recipe(
@@ -137,7 +138,10 @@ public object PixelKit {
                                 ComponentDoc(ANIMATE, mapOf("style" to "topdown")),
                             ) + heartsIfShown(),
                     )
-                heroHealthRules().takeIf { it.isNotEmpty() }?.let { rules(hero, it) }
+                heroHealthRules().takeIf { it.isNotEmpty() }?.let {
+                    rules(hero, it)
+                    switchToHearts(except = null)
+                }
                 camera(down = true)
             },
             recipe(
@@ -812,12 +816,46 @@ public object PixelKit {
             if (hero.component(HEALTH) != null) return
             operations += EditOperation.AddComponent(sceneId, hero.id, HEALTH, "Add Health")
             setRules(hero, RuleBlocks.decompile(hero.rules) + heroHealthRules(sceneId).map { RuleItem.Blocks(it) })
+            switchToHearts(except = hero.id)
+        }
+
+        /**
+         * Every object of the scene but [except] switched to the player's hearts: hazards take a heart where they started
+         * the scene over, and heart pickups give a heart back where they added to Lives. The Lives label goes when no
+         * other rule uses it. Called when the player gets hearts, whether the hero or the hearts display came first.
+         */
+        fun switchToHearts(except: String?) {
+            var livesUsed = false
             for (other in scene.objects) {
-                if (other.id == hero.id) continue
+                if (other.id == except) continue
                 val items = RuleBlocks.decompile(other.rules)
-                val hurting = items.map { item -> (item as? RuleItem.Blocks)?.let { RuleItem.Blocks(hurt(it.rule)) } ?: item }
-                if (hurting != items) setRules(other, hurting)
+                val switched = items.map { item -> (item as? RuleItem.Blocks)?.let { RuleItem.Blocks(heal(hurt(it.rule))) } ?: item }
+                if (switched != items) setRules(other, switched)
+                if (switched.any { it !is RuleItem.Blocks || it.rule.usesLives() }) livesUsed = true
             }
+            if (livesUsed) return
+            scene.objects.filter { it.tagName() == Counter.Lives.tag }.forEach {
+                operations += EditOperation.RemoveObject(sceneId, it.id, "Remove the Lives label")
+            }
+        }
+
+        /** [rule] giving a heart back where a heart pickup added to Lives. */
+        private fun heal(rule: Rule): Rule {
+            val lives = Target.Tagged(Counter.Lives.tag)
+            if (rule.condition != Condition.Touching(PLAYER)) return rule
+            if (rule.actions.none { it is Action.ChangeNumber && it.target == lives && it.by > 0 }) return rule
+            val kept =
+                rule.actions.filterNot {
+                    (it is Action.ChangeNumber && it.target == lives) ||
+                        (it is Action.ShowNumber && it.target == lives)
+                }
+            return rule.copy(actions = listOf(Action.Heal(Target.Tagged(PLAYER), 1)) + kept)
+        }
+
+        private fun Rule.usesLives(): Boolean {
+            val lives = Target.Tagged(Counter.Lives.tag)
+            return (listOf(condition) + alsoIf).any { it is Condition.NumberIs && it.target == lives } ||
+                actions.any { (it is Action.ChangeNumber && it.target == lives) || (it is Action.ShowNumber && it.target == lives) }
         }
 
         /** [rule] taking a heart where it started the scene over when touching the player. */

@@ -22,6 +22,8 @@ object SoundSynth {
     /** The longest sound, in seconds; longer settings are cut off. */
     const val MAX_SECONDS: Double = 3.0
 
+    private const val FADE_SECONDS = 0.05
+
     /** [sound] as 16-bit mono samples at [SAMPLE_RATE]. */
     fun render(sound: SoundEffect): ShortArray {
         val recipe = recipe(sound)
@@ -84,6 +86,14 @@ object SoundSynth {
             val value = (mixed * envelope(recipe, t) * drive).coerceIn(-1.0, 1.0)
             if (i % hold == 0) held = (value * levels).roundToInt() / levels
             samples[i] = (held * VOLUME * Short.MAX_VALUE).roundToInt().toShort()
+        }
+        // A sound cut at MAX_SECONDS is still loud there: fade its last moment out instead of ending with a click.
+        if (total > MAX_SECONDS) {
+            val fade = minOf(count, (FADE_SECONDS * SAMPLE_RATE).roundToInt())
+            for (k in 0 until fade) {
+                val i = count - fade + k
+                samples[i] = (samples[i] * (fade - 1 - k).toDouble() / fade).roundToInt().toShort()
+            }
         }
         return samples
     }
