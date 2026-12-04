@@ -155,6 +155,17 @@ public class StandardEngine(
         entity: EntityHandle,
     ): Pair<Double, Double> = graphics.worldPose(world, entity).let { it.x to it.y }
 
+    /** Puts [entity] of [world] at world point ([x], [y]), whatever groups it is inside; for Play from here (#135). */
+    public fun moveTo(
+        world: World,
+        entity: EntityHandle,
+        x: Double,
+        y: Double,
+    ) {
+        val at = graphics.worldPose(world, entity)
+        graphics.translate(world, entity, x - at.x, y - at.y)
+    }
+
     /** Objects of [world] that are safe after a hit (see [Health]), which players show blinking. */
     public fun safeAfterHit(world: World): List<EntityHandle> =
         world.entities(gameplay.health).filter { world.get(it, gameplay.health)?.safe == true }

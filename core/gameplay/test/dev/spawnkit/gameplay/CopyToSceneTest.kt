@@ -41,6 +41,23 @@ class CopyToSceneTest {
     )
 
     @Test
+    fun anObjectInsideAGroupArrivesWhereItIsOnScreen() {
+        val button = add("Button")
+        val label = add("Label", parent = button)
+
+        assertIs<OperationResult.Applied>(copy(label, second))
+
+        val pasted =
+            editor.project
+                .scene(second)!!
+                .objects
+                .single()
+        assertNull(pasted.parent)
+        assertEquals(4.0, pasted.component("graphics:transform")!!.values["x"], "the Button's 2 plus the Label's 2")
+        assertEquals(6.0, pasted.component("graphics:transform")!!.values["y"])
+    }
+
+    @Test
     fun anObjectArrivesInAnotherSceneWithItsChildrenAndRules() {
         val button = add("Button")
         add("Label", parent = button)

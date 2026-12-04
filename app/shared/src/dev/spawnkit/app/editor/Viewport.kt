@@ -144,13 +144,24 @@ private fun ViewportContent(
                     focus.requestFocus()
                     val (wx, wy) = view.toWorld(down.position.x.toDouble(), down.position.y.toDouble())
                     if (s.playFromHere && s.assistantPreview == null) {
-                        // Play from here (#135): the tap chooses where the player starts.
-                        while (awaitPointerEvent().changes.any { it.pressed }) Unit
+                        // Play from here (#135): a tap chooses where the player starts; a drag or pinch moves the view.
+                        var travelled = Offset.Zero
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+                            travelled += pressed.first().positionChange()
+                            if (pressed.size >= 2 || travelled.getDistance() > viewConfiguration.touchSlop) {
+                                panAndZoom(s, size, ppu, event)
+                                return@awaitEachGesture
+                            }
+                        }
                         s.startPlay(wx to wy)
                         return@awaitEachGesture
                     }
                     if (s.brush != null && s.assistantPreview == null) {
-                        brushStroke(s, view, wx to wy)
+                        // A second finger hands the gesture to pan and zoom, as without the brush.
+                        brushStroke(s, view, wx to wy)?.let { panAndZoom(s, size, ppu, it) }
                         return@awaitEachGesture
                     }
                     val built = s.previewWorld()
@@ -270,26 +281,53 @@ private fun ViewportContent(
 }
 
 /**
+ * Pans with one finger and pinch-zooms with two, from [first] until every finger lifts; for gestures that start as a
+ * brush stroke or a Play from here tap and turn out to move the view (#135).
+ */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.panAndZoom(
+    state: EditorState,
+    size: IntSize,
+    pixelsPerUnit: Double,
+    first: androidx.compose.ui.input.pointer.PointerEvent,
+) {
+    var event = first
+    while (true) {
+        val pressed = event.changes.filter { it.pressed }
+        if (pressed.isEmpty()) return
+        if (pressed.size >= 2) {
+            state.camera = zoomAround(state, size, pixelsPerUnit, event.calculateCentroid(), event.calculateZoom(), event.calculatePan())
+        } else {
+            val delta = pressed.first().positionChange()
+            val scale = pixelsPerUnit * state.camera.zoom
+            state.camera =
+                state.camera.copy(centerX = state.camera.centerX - delta.x / scale, centerY = state.camera.centerY - delta.y / scale)
+        }
+        event.changes.forEach { it.consume() }
+        event = awaitPointerEvent()
+    }
+}
+
+/**
  * One brush stroke (#135): every grid cell the finger or mouse passes over joins the stroke, sampled finely enough that
- * a quick drag leaves no gaps. Lifting paints or erases them as one undo step; a second finger cancels the stroke.
+ * a quick drag leaves no gaps. Lifting paints or erases them as one undo step. A second finger cancels the stroke and
+ * returns its event, so the caller can pan and zoom instead; otherwise returns `null`.
  */
 private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.brushStroke(
     state: EditorState,
     view: ViewTransform,
     start: Pair<Double, Double>,
-) {
+): androidx.compose.ui.input.pointer.PointerEvent? {
     state.brushOver(listOf(start))
     var last = start
     while (true) {
         val event = awaitPointerEvent()
         val pressed = event.changes.filter { it.pressed }
         if (pressed.isEmpty()) break
-        event.changes.forEach { it.consume() }
         if (pressed.size >= 2) {
             state.cancelStroke()
-            while (awaitPointerEvent().changes.any { it.pressed }) Unit
-            return
+            return event
         }
+        event.changes.forEach { it.consume() }
         val position = pressed.first().position
         val now = view.toWorld(position.x.toDouble(), position.y.toDouble())
         val steps = (kotlin.math.hypot(now.first - last.first, now.second - last.second) / STROKE_STEP).toInt().coerceIn(1, MAX_STEPS)
@@ -302,6 +340,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.bru
         last = now
     }
     state.finishStroke()
+    return null
 }
 
 /** The stroke's cells, drawn over the scene until the stroke ends. */

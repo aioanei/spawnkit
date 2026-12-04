@@ -22,8 +22,9 @@ public object ObjectOperations {
 
     /**
      * Copies object [objectId] of scene [fromSceneId], with everything inside it, its components and its rules, to the
-     * top level of scene [toSceneId] as one undo step (#135). In the same scene the copy is moved one unit right and
-     * down, so it does not hide the original. New IDs are predicted from [project]'s `nextId`, as for kit pieces.
+     * top level of scene [toSceneId] as one undo step (#135), where it is on screen even when it sits inside a group. In
+     * the same scene the copy is moved one unit right and down, so it does not hide the original. New IDs are predicted
+     * from [project]'s `nextId`, as for kit pieces.
      */
     public fun copyToScene(
         project: Project,
@@ -41,13 +42,17 @@ public object ObjectOperations {
         for ((original, copy) in ids) {
             val obj = checkNotNull(from.find(original))
             val components =
-                if (original == root.id && from.id == to.id) {
+                if (original == root.id) {
+                    // The copy goes to the top level: where the original is on screen, with its scale on screen, even when
+                    // it sits inside a group.
+                    val at = place(from, obj)
+                    val shift = if (from.id == to.id) 1.0 else 0.0
                     obj.components.map { component ->
                         if (component.componentId != TRANSFORM) {
                             component
                         } else {
-                            val at = transform(obj)
-                            component.copy(values = component.values + mapOf("x" to at.getValue("x") + 1.0, "y" to at.getValue("y") + 1.0))
+                            val scale = if (obj.parent != null) mapOf("scaleX" to at.scaleX, "scaleY" to at.scaleY) else emptyMap()
+                            component.copy(values = component.values + mapOf("x" to at.x + shift, "y" to at.y + shift) + scale)
                         }
                     }
                 } else {

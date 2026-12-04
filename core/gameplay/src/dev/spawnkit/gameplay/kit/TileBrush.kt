@@ -87,9 +87,11 @@ public object TileBrush {
     }
 
     /**
-     * Removes painted tiles under [runs] of scene [sceneId] as one undo step: every top-level object of repeating tiles
-     * whose box covers a cell's centre. A one-row run of tiles on the grid loses only the erased cells and is split
-     * around them, keeping its rules; anything else goes whole. Throws [IllegalArgumentException] when nothing is there.
+     * Removes painted tiles under [runs] of scene [sceneId] as one undo step: every top-level object of repeating kit tiles
+     * (the pictures of pieces the brush paints) whose box overlaps an erased cell. A one-row run of tiles on the grid
+     * loses only the erased cells and is split around them, keeping its rules; anything else goes whole. Other repeating
+     * pictures, such as the hearts display or an imported background, stay. Throws [IllegalArgumentException] when
+     * nothing is there.
      */
     public fun erase(
         project: Project,
@@ -100,10 +102,13 @@ public object TileBrush {
         val erased = runs.flatMap(::split).toSet()
         var next = project.nextId
         val operations = mutableListOf<EditOperation>()
+        val tiles = tileImages(project)
         for (tile in scene.objects) {
-            if (tile.parent != null || tile.component(SPRITE)?.values?.get("repeat") != true) continue
+            val sprite = tile.component(SPRITE)?.values ?: continue
+            if (tile.parent != null || sprite["repeat"] != true || sprite["asset"] !in tiles) continue
             val box = box(tile) ?: continue
-            val hit = erased.filter { (column, row) -> box.contains(column + 0.5, row + 0.5) }
+            // Overlap, not the cell's centre: a plank is half a cell high, at the top of its row.
+            val hit = erased.filter { (column, row) -> box.overlaps(column, row) }
             if (hit.isEmpty()) continue
             operations += EditOperation.RemoveObject(sceneId, tile.id, "Erase tiles")
             val row = box.row() ?: continue
@@ -126,6 +131,12 @@ public object TileBrush {
         }
         require(operations.isNotEmpty()) { "There are no tiles to erase there" }
         return EditOperation.Batch(operations, "Erase tiles")
+    }
+
+    /** The game's images that show a piece the brush paints. */
+    private fun tileImages(project: Project): Set<String> {
+        val hashes = PixelKit.pieces.filter { it.paintable }.mapTo(mutableSetOf()) { ProjectImages.check(it.sheet.png()).hash }
+        return project.images.filter { it.hash in hashes }.mapTo(mutableSetOf()) { it.id }
     }
 
     /** The `erase_tiles` entry. */
@@ -211,6 +222,12 @@ public object TileBrush {
             x: Double,
             y: Double,
         ) = x > left && x < right && y > top && y < bottom
+
+        /** Whether it overlaps the inside of grid cell ([column], [row]). */
+        fun overlaps(
+            column: Long,
+            row: Long,
+        ) = left < column + 1 - EPSILON && right > column + EPSILON && top < row + 1 - EPSILON && bottom > row + EPSILON
 
         /** The row it lies in when it is a run of whole cells one row high on the grid, else `null`. */
         fun row(): Long? {

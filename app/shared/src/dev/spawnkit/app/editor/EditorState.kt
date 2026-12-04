@@ -560,11 +560,10 @@ class EditorState(
         if (at != null) {
             val world = session.scene.world
             val player = engine.gameplay.tagged(world, PLAYER_TAG).firstOrNull()
-            val placed = player?.let { world.get(it, engine.graphics.transform) }
-            if (player == null || placed == null) {
+            if (player == null || world.get(player, engine.graphics.transform) == null) {
                 message = "Play from here moves the object tagged player, and this scene has none"
             } else {
-                world.set(player, engine.graphics.transform, placed.copy(x = at.first, y = at.second))
+                engine.moveTo(world, player, at.first, at.second)
             }
         }
         play = session
@@ -582,10 +581,11 @@ class EditorState(
         stroke = emptySet()
         val chosen = brush ?: return
         if (cells.isEmpty()) return
-        val runs = TileBrush.runs(cells)
         val project = editor.catalogContext().project
         val operation =
             try {
+                // Grouping throws too: a row longer than a run may be.
+                val runs = TileBrush.runs(cells)
                 when (chosen) {
                     is Brush.Paint -> PixelKit.paint(project, sceneId, chosen.pieceId, runs)
                     Brush.Erase -> TileBrush.erase(project, sceneId, runs)
