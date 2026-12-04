@@ -248,6 +248,16 @@ class OperationParityTest {
                     },
                     { target("Coin") + ("parent" to id("Player")) },
                 ),
+            "move_object_to_scene" to
+                Case(
+                    { coinRules(tapped) },
+                    { state ->
+                        tap("more-menu")
+                        tap("move-object-to-scene")
+                        tap("move-object-to-scene:${state.sceneNamed("Bonus")}")
+                    },
+                    { target("Coin") + ("to_scene" to sceneNamed("Bonus")) },
+                ),
             "rename_object" to
                 Case(
                     { select("Coin") },
