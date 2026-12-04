@@ -132,6 +132,7 @@ class PresetGamesTest {
                         engine.gameplay.controlsDescriptor,
                         engine.gameplay.moverDescriptor,
                         engine.gameplay.animateDescriptor,
+                        engine.gameplay.musicDescriptor,
                     )) {
                         if (descriptor.component.id in components) add(descriptor.component.authoring.name)
                     }
