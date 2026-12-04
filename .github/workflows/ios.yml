@@ -85,22 +85,16 @@ jobs:
 
       - name: Launch the creator on an iPhone simulator
         run: |
-          # Prefer an iPhone on the runtime of the selected Xcode's SDK: runner images also carry newer runtimes, which the
-          # Toolchain rejects as "not a known/supported destination".
-          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
-          device=$(xcrun simctl list devices available --json | SDK="$sdk" python3 -c '
-          import json, os, sys
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
           runtimes = json.load(sys.stdin)["devices"]
-          wanted = "iOS-" + os.environ["SDK"].replace(".", "-")
-          keys = sorted(runtimes, reverse=True)
-          for key in [k for k in keys if k.endswith(wanted)] + keys:
-              for device in runtimes[key]:
+          for _, devices in sorted(runtimes.items(), reverse=True):
+              for device in devices:
                   if device["name"].startswith("iPhone"):
                       print(device["udid"])
                       sys.exit()
           sys.exit("No iPhone simulator is available")
           ')
-          echo "iOS SDK $sdk, simulator $device"
           xcrun simctl bootstatus "$device" -b
           ./kotlin run -m iosApp -p iosSimulatorArm64 -d "$device"
           application=$(xcrun simctl get_app_container "$device" dev.spawnkit.SpawnKit app)
