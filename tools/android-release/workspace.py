@@ -53,8 +53,8 @@ def clean_label(value, max_length, label):
 
 
 def module_dependencies(text):
-    """The `//path` module dependencies a module.yaml names."""
-    return set(re.findall(r"^\s*-\s*//([A-Za-z0-9_./-]+)\s*$", text, flags=re.MULTILINE))
+    """The `//path` dependencies, including entries with qualifiers or comments."""
+    return set(re.findall(r"^[ \t]*-[ \t]+//([A-Za-z0-9_./-]+)[ \t]*(?=[:#]|$)", text, flags=re.MULTILINE))
 
 
 def check_closed(commit):

@@ -4,10 +4,21 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from workspace import create_workspace
+from workspace import create_workspace, module_dependencies
 
 
 class WorkspaceTest(unittest.TestCase):
+    def test_module_dependencies_include_qualified_entries(self):
+        module = """
+dependencies:
+  - //core/editing: exported
+  - //render # Shared renderer
+  - org.example:library:1.0
+dependencies@android:
+  - //player/playerKit
+"""
+        self.assertEqual(module_dependencies(module), {"core/editing", "render", "player/playerKit"})
+
     def test_failed_preparation_allows_retry_at_the_same_destination(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
