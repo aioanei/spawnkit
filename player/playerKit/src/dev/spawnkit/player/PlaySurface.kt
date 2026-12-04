@@ -17,17 +17,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -46,16 +50,24 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.spawnkit.gameplay.StandardActions
 import dev.spawnkit.graphics.CameraView
 import dev.spawnkit.graphics.Graphics2D
 import dev.spawnkit.graphics.ViewTransform
 import dev.spawnkit.graphics.renderList
+import dev.spawnkit.render.CanvasStyle
 import dev.spawnkit.render.Grayscale
 import dev.spawnkit.render.RuntimeCanvas
+import dev.spawnkit.render.argb
+
+/** Where play sounds go. Hosts and tests can provide [SilentSound] or their own output. */
+val LocalSoundOutput = staticCompositionLocalOf<SoundOutput> { platformSoundOutput() }
 
 /**
- * The running game. Pointers are converted to world units through the camera the player sees and delivered to the
+ * The running game; with [showBoxes], every object's touching box is outlined (#135). Pointers are converted to world units through the camera the player sees and delivered to the
  * play world, so rules can use `tapped()`; on-screen controls hold the standard actions on touch screens. The scene's
  * own camera wins; [fallbackCamera] is used when the scene has none.
  */
@@ -68,12 +80,15 @@ fun PlaySurface(
     touchControls: Boolean,
     focus: FocusRequester? = null,
     images: Map<String, ImageBitmap> = emptyMap(),
+    showBoxes: Boolean = false,
 ) {
-    PlayLoop(session)
+    PlayLoop(session, LocalSoundOutput.current)
     // Reading frame subscribes to every presented frame.
     session.frame
     val frame = graphics.renderList(session.scene.world)
     val camera = frame.camera ?: fallbackCamera
+    val (shakeX, shakeY) = session.effects.cameraOffset()
+    val shaken = camera.copy(centerX = camera.centerX + shakeX, centerY = camera.centerY + shakeY)
     val view by rememberUpdatedState(camera)
     val shown by rememberUpdatedState(frame)
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -114,10 +129,13 @@ fun PlaySurface(
                         }
                     }
                 },
-            camera = camera,
+            camera = shaken,
             pixelsPerUnit = pixelsPerUnit.toFloat(),
             images = images,
+            hidden = session.effects.hidden(session.scene.world),
+            style = CanvasStyle(showBoxes = showBoxes),
         )
+        EffectsLayer(session.effects, shaken, pixelsPerUnit)
         if (touchControls) {
             TouchControls(session, Modifier.align(Alignment.BottomCenter))
         }
@@ -271,9 +289,57 @@ private fun ControlIcon(
     }
 }
 
-/** Steps the play world at a fixed 60 Hz, independent of the display refresh rate. */
+/** Burst pieces and the screen flash, drawn over the game through the same camera (#134). */
 @Composable
-private fun PlayLoop(session: PlaySession) {
+private fun EffectsLayer(
+    effects: PlayEffects,
+    camera: CameraView,
+    pixelsPerUnit: Double,
+) {
+    val particles = effects.particles
+    val flash = effects.flash()
+    if (particles.isEmpty() && flash == null) return
+    Canvas(Modifier.fillMaxSize().testTag("play-effects")) {
+        val view = ViewTransform(camera, size.width.toDouble(), size.height.toDouble(), pixelsPerUnit)
+        val piece = (PIECE_SIZE * pixelsPerUnit).toFloat()
+        for (particle in particles) {
+            val (x, y) = view.worldToScreen.apply(particle.x, particle.y)
+            drawRect(argb(particle.color), Offset(x.toFloat() - piece / 2, y.toFloat() - piece / 2), Size(piece, piece))
+        }
+        flash?.let { (color, alpha) -> drawRect(argb(color).copy(alpha = alpha)) }
+    }
+}
+
+private const val PIECE_SIZE = 0.15
+
+/** Steps the play world at a fixed 60 Hz, independent of the display refresh rate, and plays the sounds rules ask for. */
+@Composable
+private fun PlayLoop(
+    session: PlaySession,
+    sound: SoundOutput,
+) {
+    // Music stops while the app or the browser tab is put away, and starts again when it comes back (#147).
+    var away by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, sound) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> {
+                        away = true
+                        sound.music(null)
+                    }
+
+                    Lifecycle.Event.ON_START -> {
+                        away = false
+                    }
+
+                    else -> {}
+                }
+            }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(session) {
         val stepNanos = 1_000_000_000L / 60
         var last = withFrameNanos { it }
@@ -290,8 +356,12 @@ private fun PlayLoop(session: PlaySession) {
                     }
                     accumulator -= stepNanos
                 }
+                session.effects.takeSounds().forEach(sound::play)
+                // The scene's song loops; the same song again keeps playing, another scene's song replaces it (#147).
+                sound.music(if (away) null else session.music)
                 session.frame++
             }
         }
     }
+    DisposableEffect(session, sound) { onDispose { sound.music(null) } }
 }

@@ -34,7 +34,7 @@ checked arguments into an `EditOperation`. The editor validates the operation ag
 |---|---|---|
 | Project | `rename_project` | `EditingOperations` |
 | Scenes (C9) | `add_scene`, `rename_scene`, `remove_scene`, `move_scene` (position 1 is the start scene) | `EditingOperations` |
-| Objects | `add_object`, `remove_object`, `rename_object`, `duplicate_object` | `EditingOperations` |
+| Objects | `add_object`, `remove_object`, `rename_object`, `duplicate_object`, `move_object_to_scene` | `EditingOperations` |
 | Components | `add_component`, `remove_component`, `set_property` | `EditingOperations` |
 | Release (C12) | `set_ads` (banner on the title screen, interstitial between scenes, scene changes apart) | `EditingOperations` |
 | Images (C15) | `add_image` (Base64 PNG), `rename_image`, `remove_image` (refused while a sprite shows it) | `EditingOperations` |
@@ -45,6 +45,10 @@ Operations join the catalog together with their builder controls, never for agen
 with the scene list, and `move_into` in C15 with "Move into…" in the inspector and dragging in the scene list. It
 applies `ReparentObject` and sets the object's position and scale relative to the new group, as one undo step. `OperationCatalogTest` classifies every
 `EditOperation` subtype with an exhaustive `when`, so a new operation does not compile until it is placed.
+
+`move_object_to_scene` takes `scene`, `object` and `to_scene`. One `MoveObjectToScene` step transfers the subtree
+to the destination's top level while keeping its IDs, components and rules. The builder uses the same catalog entry
+from **Move object to scene…**, and `OperationParityTest` checks both entry points.
 
 `core/gameplay` now depends on `core/editing`, as any extension package that adds editor capabilities will. Rule
 edits live next to the blocks because block rules are renumbered by position. A generic move in `core/editing` would

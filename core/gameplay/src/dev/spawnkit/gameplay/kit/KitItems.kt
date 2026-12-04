@@ -170,6 +170,87 @@ internal object KitItems {
             """,
         )
 
+    /** A locked wooden door with a brass handle and a keyhole (#136). */
+    val door: PixelSheet =
+        kitSheet(
+            "door",
+            "Door",
+            16,
+            16,
+            """
+            ................
+            ...kkkkkkkkkk...
+            ..knnnnnnnnnnk..
+            ..knNNNNNNNNnk..
+            ..knNnnnnnnNnk..
+            ..knNnnnnnnNnk..
+            ..knNnnnnnnNnk..
+            ..knNNNNNNNNnk..
+            ..knnnnnnnyynk..
+            ..knNNNNNNkNnk..
+            ..knNnnnnnknnk..
+            ..knNnnnnnnNnk..
+            ..knNnnnnnnNnk..
+            ..knNNNNNNNNnk..
+            ..kkkkkkkkkkkk..
+            ................
+            """,
+        )
+
+    /** An hourglass, the Timer piece's picture (#136). */
+    val hourglass: PixelSheet =
+        kitSheet(
+            "hourglass",
+            "Hourglass",
+            16,
+            16,
+            """
+            ................
+            ...kkkkkkkkkk...
+            ...knnnnnnnnk...
+            ....kyyyyyyk....
+            ....kwyyyyyk....
+            .....kyyyyk.....
+            ......kyyk......
+            .......kk.......
+            .......kk.......
+            ......kwyk......
+            .....kwyyyk.....
+            ....kwyyyyyk....
+            ....kyyyyyyk....
+            ...knnnnnnnnk...
+            ...kkkkkkkkkk...
+            ................
+            """,
+        )
+
+    /** Two beamed notes, the Music pieces' picture (#147). */
+    val note: PixelSheet =
+        kitSheet(
+            "note",
+            "Music note",
+            16,
+            16,
+            """
+            ................
+            .....kkkkkkkkkk.
+            .....kmmmmmmmmk.
+            .....kmkkkkkkmk.
+            .....kmk....kmk.
+            .....kmk....kmk.
+            .....kmk....kmk.
+            .....kmk....kmk.
+            .....kmk....kmk.
+            ..kkkkmk.kkkkmk.
+            .kmwmmmk.kmwmmk.
+            kmmmmmmk.kmmmmmk
+            kmmmmmmk.kmmmmmk
+            .kmmmmk...kmmmk.
+            ..kkkk.....kkk..
+            ................
+            """,
+        )
+
     /** A flag waving on its pole. */
     val flag: PixelSheet =
         kitSheet(

@@ -42,7 +42,10 @@ class RuleEditorUiTest {
     }
 
     private fun ComposeUiTest.tapInDialog(tag: String) {
-        onNodeWithTag(tag).performClick()
+        // The block list scrolls inside the dialog on short screens; a chip below the fold is scrolled to first.
+        val node = onNodeWithTag(tag)
+        runCatching { node.performScrollTo() }
+        node.performClick()
         waitForIdle()
     }
 

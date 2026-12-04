@@ -57,9 +57,11 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   Done: C19 grayscale ([#98](https://github.com/aioanei/spawnkit/issues/98), PR #129): the owner's grayscale
   direction in the builder, player chrome and Arcade ([design](docs/design/2026-12-01-c19-grayscale.md)). Then
   sign-in that stays signed in (PR #130, [design](docs/design/2026-12-01-sign-in.md)). Track K: K3 iOS app (PR #126)
-  and K5 Android release workspace (PR #127) are done; K4 removed Gradle
-  ([#61](https://github.com/aioanei/spawnkit/issues/61)). Check the latest checkpoint in `PROGRESS.md` before
-  continuing.
+  and K5 Android release workspace (PR #127) are merged; K4, retiring Gradle, is PR #133 and merges only after the
+  contest tag. Game-making tools ([plan](docs/design/2026-12-02-game-tools-proposal.md), PR #131) are merged:
+  game feel (PR #137), building faster (PR #138), story and progress (PR #140) and the two ways to create (PR #141).
+  Background music (PR #149) and moving objects between scenes (PR #148) are also merged.
+  Check the latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.
 - **Preserve:** completed work and player checkpoint `b2bf830` on `feat/6-player-shells`.
@@ -106,7 +108,6 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
 | `core/graphics` | KMP, all targets | general 2D presentation: transform, shape, sprite, text and camera components with descriptors; render lists, hit testing, view transforms |
 | `core/gameplay` | KMP, all targets | tags, numbers (kept across scenes), seeded random, touching/tapping, templates, spawning and steady movement, platform physics (body, solid) and follow, and rule functions; friendly rule blocks (`RuleBlocks`) with their catalog (`RuleBlockCatalog`) and `RuleOperations`; `StandardEngine` installs presentation, gameplay, input actions and rules, and exposes the operation catalog; depends on `core/editing` |
 | `samples/runtimeProbe` | KMP, all targets | separately compiled public-API consumer and cross-target extension evidence |
-| `benchmarks/runtimeStorage` | KMP executable (jvm, js, wasmJs, mingwX64, linuxX64) | unshipped runtime storage benchmark harness; public `World` API only |
 | `core/validation` | KMP, all targets | integrity checks, reachability solver, playtest, economy check |
 | `core/editing` | KMP, all targets | workspace model (project/scenes/objects/component values/rules), typed validated operations, undo/redo, scene→world building with identity mapping; operation catalog, parameter metadata and derived JSON-Schema agent tools ([catalog](docs/operation-catalog.md)) |
 | `core/api` | KMP, all targets | client/server DTOs |
@@ -154,9 +155,8 @@ holds a `package.json` (known issue 1 in the Toolchain doc); CI covers Wasm, lin
 - Builder UI uses `StudioTheme` tokens and the `dev.spawnkit.app.ui` controls (`Button`, `OutlinedButton`,
   `TextButton`, `FilterChip`, `StudioTabs`, `listRow`, `WarningText`), never Material's controls, colour literals,
   tonal elevation or colour emoji; `ThemeGuardTest` enforces it ([C19](docs/design/2026-12-01-c19-grayscale.md)).
-- Root package `dev.spawnkit`; Kotlin official code style enforced by ktlint (`.editorconfig`) through the
-  Toolchain `ktlint` plugin and Spotless.
-- Both builds use the Kotlin Toolchain source layout: `src/`, `src@jvm/`, `src@android/`, `src@ios/`,
+- Root package `dev.spawnkit`. The Toolchain `ktlint` plugin enforces the Kotlin style in `.editorconfig`.
+- Modules use the Kotlin Toolchain source layout: `src/`, `src@jvm/`, `src@android/`, `src@ios/`,
   `src@web/`, `test/`, `test@jvm/`, `composeResources/`. `app/desktopApp` and `server` use `layout: maven-like`.
   Shared configuration goes in `toolchain/*.module-template.yaml`, and build logic goes in local plugins under
   `plugins/`. Versions pinned outside the catalog must change together with it: Kotlin and Compose in
@@ -242,7 +242,6 @@ tooling and the like) to show the teams that the project uses them.
 - Acceptance criteria of the issue met and demonstrated (test, screenshot or command output in the PR).
 - From C7/R7 on, every manual builder capability added or changed has its derived agent tool and a passing parity
   test (ADR-0009). Before C7, record the gap in the issue instead.
-- `spotlessCheck`, `allJvmAndWebTests`, `kotlin check ktlint` and the Toolchain tests above green; new public API
-  documented.
+- `kotlin check ktlint` and the Toolchain tests above pass. Document new public API.
 - Docs updated when behavior, commands or architecture changed (`docs/ARCHITECTURE.md`, ADRs, README).
 - Known limitations stated honestly in the PR.

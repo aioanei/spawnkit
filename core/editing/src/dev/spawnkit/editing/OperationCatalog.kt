@@ -155,6 +155,7 @@ public object EditingOperations {
                 moveScene,
                 addObject,
                 removeObject,
+                moveObjectToScene,
                 renameObject,
                 duplicateObject,
                 addComponent,
@@ -255,6 +256,26 @@ public object EditingOperations {
             listOf(sceneParameter(), objectParameter()),
             listOf("Delete the second coin", "Remove the wall"),
         ) { EditOperation.RemoveObject(text(SCENE), text(OBJECT), "Delete ${obj().name}") }
+
+    private val moveObjectToScene =
+        OperationSpec(
+            "move_object_to_scene",
+            AuthoringInfo(
+                "Move object to another scene",
+                "Transfers an object and everything inside it to the top level of another scene. It keeps its IDs, " +
+                    "components and rules. If the object was in a group, its position and other values are kept as authored.",
+                OBJECTS,
+            ),
+            listOf(
+                sceneParameter(),
+                objectParameter(),
+                Parameter("to_scene", "Destination scene", "ID of a different scene in this game.", ParameterType.Scene),
+            ),
+            listOf("Move the coin to the bonus scene", "Move the platform and everything on it to Level 2"),
+        ) {
+            val to = project.scene(text("to_scene")) ?: reject("That scene no longer exists")
+            EditOperation.MoveObjectToScene(text(SCENE), text(OBJECT), to.id, "Move ${obj().name} to ${to.name}")
+        }
 
     private val renameObject =
         OperationSpec(

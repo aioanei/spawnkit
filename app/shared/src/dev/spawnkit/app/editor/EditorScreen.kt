@@ -62,6 +62,8 @@ import dev.spawnkit.ai.AccountClient
 import dev.spawnkit.ai.AccountService
 import dev.spawnkit.ai.AgentModel
 import dev.spawnkit.ai.KoogModel
+import dev.spawnkit.app.CreatorModeState
+import dev.spawnkit.app.LocalCreatorMode
 import dev.spawnkit.app.StudioDimens
 import dev.spawnkit.app.StudioTheme
 import dev.spawnkit.app.account.AccountIntent
@@ -85,6 +87,7 @@ import dev.spawnkit.app.release.ReleaseManager
 import dev.spawnkit.app.release.ReleasePlatform
 import dev.spawnkit.app.release.rememberReleasePlatform
 import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.FilterChip
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.StudioTabs
 import dev.spawnkit.app.ui.TextButton
@@ -119,7 +122,13 @@ fun EditorScreen(
     initialAccount: AccountIntent? = null,
     browser: Boolean = false,
     defaultServer: String = "",
+    creatorMode: CreatorModeState? = null,
 ) {
+    val modes = creatorMode ?: remember(secrets) { CreatorModeState(secrets) }
+    // Build it myself (#139): AI stays hidden until the creator asks for it with the small Ask AI button.
+    // Opened by Ask AI or a build in this mode; switching mode starts closed, so Build it myself hides the tab again.
+    var aiOpen by remember(modes.mode) { mutableStateOf(false) }
+    val showAi = !modes.plain || aiOpen
     var releasing by remember { mutableStateOf(false) }
     var accountIntent by remember { mutableStateOf(initialAccount) }
     val scope = rememberCoroutineScope()
@@ -150,13 +159,20 @@ fun EditorScreen(
                 launch == "ai" -> projectSession.chooseNew()
 
             launch == "open" -> projectSession.request(ProjectAction.Open)
+
+            launch == "wizard" -> projectSession.openWizard()
         }
     }
     // Bumped to bring the assistant forward, for example when New game hands it a description (C13b).
     var assistantFocus by remember { mutableIntStateOf(0) }
+    val openAi: () -> Unit = {
+        aiOpen = true
+        assistantFocus++
+    }
     val buildRequest = projectSession?.buildRequest
     LaunchedEffect(buildRequest) {
         val request = projectSession?.takeBuildRequest() ?: return@LaunchedEffect
+        aiOpen = true
         assistantFocus++
         if (request.replay) {
             assistant.watchReplay()
@@ -166,7 +182,7 @@ fun EditorScreen(
         }
     }
     StudioTheme {
-        CompositionLocalProvider(LocalAccounts provides accounts, LocalCloudProjects provides cloud) {
+        CompositionLocalProvider(LocalAccounts provides accounts, LocalCloudProjects provides cloud, LocalCreatorMode provides modes) {
             BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
                 if (maxWidth < CompactWidth) {
                     CompactLayout(
@@ -179,14 +195,31 @@ fun EditorScreen(
                         signInForAi,
                         assets = launch == "assets",
                         startWithTools = initialTemplate == null,
+                        ai = AiPlace(showAi, modes.plain, openAi),
                     )
                 } else {
-                    ExpandedLayout(state, projectSession, assistant, assistantFocus, openAccount, openRelease, signInForAi)
+                    ExpandedLayout(
+                        state,
+                        projectSession,
+                        assistant,
+                        assistantFocus,
+                        openAccount,
+                        openRelease,
+                        signInForAi,
+                        AiPlace(showAi, modes.plain, openAi),
+                    )
                 }
             }
         }
         if (projectSession != null) {
-            ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = { openAccount(AccountIntent.Generate) }))
+            ProjectDialogs(
+                projectSession,
+                NewGameAi(
+                    ready = !assistant.needsSignIn,
+                    signIn = { openAccount(AccountIntent.Generate) },
+                    signInFromWizard = { openAccount(AccountIntent.Wizard) },
+                ),
+            )
         }
         cloud?.let { AccountProjectsDialog(it) }
         if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
@@ -196,6 +229,7 @@ fun EditorScreen(
                     AccountIntent.SaveProject -> cloud?.let { { it.save() } }
                     AccountIntent.OpenProject -> cloud?.let { { it.choose() } }
                     AccountIntent.Release -> ({ releasing = true })
+                    AccountIntent.Wizard -> projectSession?.let { { it.resumeWizard() } }
                     else -> null
                 }
             AccountScreen(
@@ -227,10 +261,11 @@ private fun ExpandedLayout(
     onAccount: (AccountIntent) -> Unit,
     onRelease: () -> Unit,
     signInForAi: (() -> Unit)?,
+    ai: AiPlace,
 ) {
     var scenePanelOpen by remember { mutableStateOf(true) }
     Column(Modifier.fillMaxSize()) {
-        Toolbar(state, compact = false, session, onAccount, onRelease)
+        Toolbar(state, compact = false, session, onAccount, onRelease, ai.askButton())
         Row(Modifier.weight(1f)) {
             if (scenePanelOpen) {
                 Panel(Modifier.width(StudioDimens.LeftColumn).fillMaxHeight().testTag("scene-tools")) {
@@ -266,20 +301,23 @@ private fun ExpandedLayout(
             }
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Panel(Modifier.width(StudioDimens.RightPanel).fillMaxHeight()) {
-                var panel by remember { mutableStateOf(SidePanel.Assistant) }
+                var chosen by remember { mutableStateOf(if (ai.plain) SidePanel.Properties else SidePanel.Assistant) }
                 // Selecting an object opens its properties, so manual editing works as before (C13b).
-                LaunchedEffect(state.selection) { if (state.selection != null) panel = SidePanel.Properties }
-                LaunchedEffect(assistantFocus) { if (assistantFocus > 0) panel = SidePanel.Assistant }
+                LaunchedEffect(state.selection) { if (state.selection != null) chosen = SidePanel.Properties }
+                LaunchedEffect(assistantFocus) { if (assistantFocus > 0) chosen = SidePanel.Assistant }
                 val askAi = { prompt: String ->
                     assistant.prompt = prompt
-                    panel = SidePanel.Assistant
+                    ai.open()
+                    chosen = SidePanel.Assistant
                 }
+                val panels = SidePanel.entries.filter { ai.shown || it != SidePanel.Assistant }
+                val panel = chosen.takeIf { it in panels } ?: SidePanel.Properties
                 Column {
                     StudioTabs(
-                        SidePanel.entries.map { if (it == SidePanel.Assistant) "AI" else it.name },
-                        panel.ordinal,
-                        { panel = SidePanel.entries[it] },
-                        SidePanel.entries.map { "panel:${it.name}" },
+                        panels.map { if (it == SidePanel.Assistant) "AI" else it.name },
+                        panels.indexOf(panel),
+                        { chosen = panels[it] },
+                        panels.map { "panel:${it.name}" },
                         Modifier.fillMaxWidth(),
                     )
                     when (panel) {
@@ -312,23 +350,28 @@ private fun CompactLayout(
     signInForAi: (() -> Unit)?,
     assets: Boolean,
     startWithTools: Boolean,
+    ai: AiPlace,
 ) {
-    var tab by remember { mutableIntStateOf(if (assets) 1 else 0) }
+    // Tabs are chosen by name: in Build it myself, AI is not among them until the creator asks for it (#139).
+    var chosen by remember { mutableStateOf(if (assets || ai.plain) "Add" else "AI") }
     var expanded by remember { mutableStateOf(startWithTools) }
     LaunchedEffect(assistantFocus) {
         if (assistantFocus == 0) return@LaunchedEffect
-        tab = 0
+        chosen = "AI"
         expanded = true
     }
     val askAi = { prompt: String ->
         assistant.prompt = prompt
-        tab = 0
+        ai.open()
+        chosen = "AI"
         expanded = true
     }
+    val tabs = if (ai.shown) CompactTabs else CompactTabs - "AI"
+    val tab = tabs.indexOf(chosen).takeIf { it >= 0 } ?: tabs.indexOf("Add")
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val panelHeight = (maxHeight * 0.40f).coerceAtMost(if (tab == 0) 360.dp else 280.dp)
+        val panelHeight = (maxHeight * 0.40f).coerceAtMost(if (tabs[tab] == "AI") 360.dp else 280.dp)
         Column(Modifier.fillMaxSize()) {
-            Toolbar(state, compact = true, session, onAccount, onRelease)
+            Toolbar(state, compact = true, session, onAccount, onRelease, ai.askButton())
             Stage(compact = true, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) {
                 Viewport(state, touchControls = true)
             }
@@ -338,13 +381,13 @@ private fun CompactLayout(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             StudioTabs(
-                                CompactTabs,
+                                tabs,
                                 tab,
                                 {
-                                    tab = it
+                                    chosen = tabs[it]
                                     expanded = true
                                 },
-                                CompactTabs.map { "tab:$it" },
+                                tabs.map { "tab:$it" },
                                 Modifier.weight(1f),
                             )
                             TextButton(
@@ -358,18 +401,18 @@ private fun CompactLayout(
                         if (expanded) {
                             // The conversation needs more room than the other tabs (C13b).
                             Box(Modifier.height(panelHeight).fillMaxWidth()) {
-                                when (tab) {
-                                    0 -> {
+                                when (tabs[tab]) {
+                                    "AI" -> {
                                         AssistantPanel(assistant, Modifier.fillMaxSize(), signInForAi) {
                                             onAccount(AccountIntent.Generate)
                                         }
                                     }
 
-                                    1 -> {
+                                    "Add" -> {
                                         Palette(state)
                                     }
 
-                                    2 -> {
+                                    "Scene" -> {
                                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                                             SceneList(state)
                                             SectionTitle("In this scene")
@@ -377,7 +420,7 @@ private fun CompactLayout(
                                         }
                                     }
 
-                                    3 -> {
+                                    "Object" -> {
                                         Inspector(state, Modifier.fillMaxSize(), onAskAi = askAi)
                                     }
 
@@ -401,8 +444,11 @@ private fun Toolbar(
     session: ProjectSession?,
     onAccount: (AccountIntent) -> Unit,
     onRelease: () -> Unit,
+    onAskAi: (() -> Unit)? = null,
 ) {
     val divider = MaterialTheme.colorScheme.outlineVariant
+    val selected = state.selection?.let(state.scene::find)
+    var choosingScene by remember(state.projectGeneration, state.sceneId, selected?.id) { mutableStateOf(false) }
     Surface(Modifier.testTag("toolbar"), color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier
@@ -426,17 +472,28 @@ private fun Toolbar(
             val editing = state.play == null
             // Undo/redo availability lives in the editor, so subscribe to every revision explicitly.
             state.revision
-            ToolButton(ToolIcon.Undo, "Undo", enabled = editing && state.editor.undoLabel != null, tag = "undo") { state.undo() }
-            ToolButton(ToolIcon.Redo, "Redo", enabled = editing && state.editor.redoLabel != null, tag = "redo") { state.redo() }
-            if (compact && session != null) {
-                CompactObjectMenu(state)
+            // While playing, the editing tools give their room to Boxes and Stop, so Stop fits on a phone (#135).
+            if (editing && onAskAi != null) {
+                // Build it myself keeps one small way to AI (#139).
+                ToolButton(ToolIcon.Sparkle, "Ask AI", enabled = true, tag = "ask-ai", onClick = onAskAi)
+            }
+            if (editing) {
+                ToolButton(ToolIcon.Undo, "Undo", enabled = state.editor.undoLabel != null, tag = "undo") { state.undo() }
+                ToolButton(ToolIcon.Redo, "Redo", enabled = state.editor.redoLabel != null, tag = "redo") { state.redo() }
+                if (compact && session != null) {
+                    CompactObjectMenu(state) { choosingScene = true }
+                } else {
+                    ToolButton(ToolIcon.Copy, "Duplicate", enabled = state.selection != null, tag = "duplicate") {
+                        state.duplicateSelection()
+                    }
+                    ToolButton(ToolIcon.Delete, "Delete", enabled = state.selection != null, tag = "delete") {
+                        state.deleteSelection()
+                    }
+                    MoreMenu(state) { choosingScene = true }
+                }
             } else {
-                ToolButton(ToolIcon.Copy, "Duplicate", enabled = editing && state.selection != null, tag = "duplicate") {
-                    state.duplicateSelection()
-                }
-                ToolButton(ToolIcon.Delete, "Delete", enabled = editing && state.selection != null, tag = "delete") {
-                    state.deleteSelection()
-                }
+                // Show boxes (#135): outlines what touching and tapping use, while playing.
+                FilterChip(state.showBoxes, { state.showBoxes = !state.showBoxes }, { Text("Boxes") }, Modifier.testTag("show-boxes"))
             }
             if (editing) {
                 Button(
@@ -471,6 +528,9 @@ private fun Toolbar(
             }
         }
     }
+    if (choosingScene && selected != null && state.play == null) {
+        MoveToSceneDialog(state, selected) { choosingScene = false }
+    }
 }
 
 @Composable
@@ -496,7 +556,10 @@ private fun ToolButton(
 }
 
 @Composable
-private fun CompactObjectMenu(state: EditorState) {
+private fun CompactObjectMenu(
+    state: EditorState,
+    chooseScene: () -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ToolButton(ToolIcon.More, "Object actions", enabled = state.play == null, tag = "object-menu") { expanded = true }
@@ -519,8 +582,101 @@ private fun CompactObjectMenu(state: EditorState) {
                     state.deleteSelection()
                 },
             )
+            ObjectActionItems(state, chooseScene) { expanded = false }
         }
     }
+}
+
+@Composable
+private fun MoreMenu(
+    state: EditorState,
+    chooseScene: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        ToolButton(ToolIcon.More, "More actions", enabled = state.play == null, tag = "more-menu") { expanded = true }
+        DropdownMenu(expanded, { expanded = false }) { ObjectActionItems(state, chooseScene) { expanded = false } }
+    }
+}
+
+@Composable
+private fun ObjectActionItems(
+    state: EditorState,
+    chooseScene: () -> Unit,
+    close: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text("Copy object") },
+        enabled = state.selection != null,
+        modifier = Modifier.testTag("copy"),
+        onClick = {
+            close()
+            state.copySelection()
+        },
+    )
+    DropdownMenuItem(
+        text = { Text("Paste object") },
+        enabled = state.canPaste,
+        modifier = Modifier.testTag("paste"),
+        onClick = {
+            close()
+            state.paste()
+        },
+    )
+    DropdownMenuItem(
+        text = { Text("Move object to scene…") },
+        enabled = state.selection != null && state.project.scenes.size > 1,
+        modifier = Modifier.testTag("move-object-to-scene"),
+        onClick = {
+            close()
+            chooseScene()
+        },
+    )
+    DropdownMenuItem(
+        text = { Text("Play from here") },
+        modifier = Modifier.testTag("play-from-here"),
+        onClick = {
+            close()
+            state.brush = null
+            state.playFromHere = true
+        },
+    )
+}
+
+@Composable
+private fun MoveToSceneDialog(
+    state: EditorState,
+    objectToMove: ObjectDoc,
+    close: () -> Unit,
+) {
+    val scenes = state.project.scenes
+    val nameCounts = scenes.groupingBy { it.name }.eachCount()
+    AlertDialog(
+        onDismissRequest = close,
+        modifier = Modifier.testTag("move-object-dialog"),
+        title = { Text("Move ${objectToMove.name} to scene") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (objectToMove.parent != null) Text("The object will leave its current group.")
+                scenes.forEachIndexed { index, scene ->
+                    if (scene.id != state.sceneId) {
+                        val name = if (nameCounts.getValue(scene.name) == 1) scene.name else "${scene.name} (scene ${index + 1})"
+                        OutlinedButton(
+                            {
+                                close()
+                                state.moveSelectionToScene(scene.id)
+                            },
+                            Modifier.fillMaxWidth().testTag("move-object-to-scene:${scene.id}"),
+                        ) { Text(name) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(close, Modifier.testTag("move-object-cancel")) { Text("Cancel") } },
+    )
 }
 
 @Composable
@@ -537,6 +693,7 @@ private fun Palette(
         modifier.verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (LocalCreatorMode.current?.plain == true) FirstLevelGuide(state)
         KitShelf(state, enabled = editing)
         // The design's tray: two even columns of 48 dp outlined buttons (C19).
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -834,4 +991,17 @@ private fun Panel(
 private fun playProblem(state: EditorState): String? {
     state.play?.frame
     return state.playProblem()
+}
+
+/**
+ * Where AI is in the builder (#139): whether its tab is [shown], whether the creator chose Build it myself ([plain]),
+ * and how to bring it forward.
+ */
+private class AiPlace(
+    val shown: Boolean,
+    val plain: Boolean,
+    val open: () -> Unit,
+) {
+    /** The top bar's Ask AI button, in Build it myself only. */
+    fun askButton(): (() -> Unit)? = if (plain) open else null
 }

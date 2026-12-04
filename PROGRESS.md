@@ -1,9 +1,9 @@
 # SpawnKit progress
 
-## Current checkpoint — K4, Gradle removed (2026-12-02)
+## K4 Gradle retirement (updated 2026-12-04)
 
 - **Branch.** `chore/61-retire-gradle`, for [#61](https://github.com/aioanei/spawnkit/issues/61). The owner asked
-  for it to merge only after the `v0.1.0-contest` tag (7 Dec 2026).
+  for [PR #133](https://github.com/aioanei/spawnkit/pull/133) to merge only after the `v0.1.0-contest` tag.
 - **Owner decisions (2026-12-02).** Drop the Kotlin/JS target, the Gradle desktop installers and the Node Wasm test
   run; the benchmark becomes a JVM app.
 - **Changed.**
@@ -14,9 +14,59 @@
   - Deploy: `tools/server-distribution.py` turns the Toolchain's server JAR into the layout the host installer
     expects; checked by starting it with the systemd unit's classpath and `/health`.
   - Docs describe Toolchain commands only.
-- **Not runnable any more.** `tools/render-smoke` needs a small fixture module (its README says how).
-- **Next.** New game-making tools (proposal for the owner), then the AI-assisted and plain creation experiences.
+- **Render smoke.** `tools/render-smoke` needs a small fixture module. Its README describes the remaining work.
+- **Integration.** The branch includes the game-making tools, background music and moving objects between scenes.
+  The player keeps the lifecycle dependency for background music and its Wasm audio output.
 
+## Checkpoint — game-making tools reviewed and merged (2026-12-04)
+
+- **Merged.** The tools [plan](docs/design/2026-12-02-game-tools-proposal.md) (PR #131) and its four PRs, in order:
+  - game feel: sounds, screen effects, hearts (#137);
+  - building faster: tile brush, copy and paste, play from here, boxes (#138);
+  - story and progress: timers, dialogue, keys, doors, checkpoints (#140);
+  - the two ways to create: first-run choice, AI wizard, Build it myself (#141).
+- **Review.** On 2026-12-04 the owner asked for these to be reviewed and merged without waiting for them. A code review of each PR found real bugs,
+  fixed before merging; each PR's "Review fixes" section lists them. The main ones:
+  - Requests of removed objects use a per-session `RequestWatch`, so the engine holds no world state.
+  - "Hearts is" checks Has health first.
+  - Erase removes only kit tiles.
+  - Brush and Play from here pan and zoom.
+  - Grouped players restart and play from the right place.
+  - A held Jump no longer skips lines.
+  - The kit checkpoint does not celebrate after every restart.
+  - The AI tab hides again in Build it myself.
+- **Evidence.** For every PR, Toolchain `check ktlint` and `test -p jvm -p android` passed locally, plus `-p mingwX64`
+  where `core/*` changed. All CI checks were green before each merge: `build`, `kotlin-toolchain`, `android-release`,
+  `ios-app` and `ios-simulator`.
+- **Known limitations.**
+  - Copy keeps a reference, not a snapshot, so copy, delete, paste does not work.
+    - A snapshot paste (PR #144) was closed unmerged: it would be a builder-only path (ADR-0009).
+  - The first-level guide is the same for every game type.
+- **Follow-ups merged the same day.**
+  - Signing in from the wizard's last step keeps the choices (PR #143). The account screen's "Back to my game
+    choices" reopens the wizard as it was.
+  - The iOS `ios-app` launch step retries once, with a warning (PR #145). Its intermittent "not a known/supported
+    destination" failure is not caused by the device choice.
+- **Later follow-ups.** The builder and AI tools can move an object and its children to another scene in one undo
+  step (PR #148). Games can play looping background music from the Music component (PR #149).
+
+## Checkpoint — tools Bundle A, game feel (2026-12-02)
+
+- **Approved plan.** The owner approved all three tool bundles, then the two creation experiences
+  ([proposal](docs/design/2026-12-02-game-tools-proposal.md), #131). Music comes later.
+- **Bundle A (#134).** Play sound with SpawnKit's own synthesizer; shake, flash, burst and blink; Health with Take
+  damage, Heal, Health is and Was hurt; a hearts display and the Hearts kit piece; sounds and sparkles on kit pieces;
+  requests of objects that remove themselves are delivered ([gameplay](docs/gameplay.md#game-feel-sound-effects-and-health-134)).
+- **Bundle B (#135).** Tile brush (paint and erase rows of kit tiles, one undo step per stroke), Copy and Paste
+  across scenes, Play from here and Boxes ([gameplay](docs/gameplay.md#building-faster-tile-brush-copy-and-paste-play-from-here-135)).
+- **Bundle C (#136).** After N seconds, Countdown, Say with a dialogue box, Save a checkpoint here, and the Door,
+  Checkpoint and Timer kit pieces ([gameplay](docs/gameplay.md#story-and-progress-timers-dialogue-keys-doors-and-checkpoints-136)).
+- **Two ways to create (#139).** The first-run choice (Make a game with AI or Build it myself, remembered, changeable
+  in the Project menu), the AI wizard (six game types, style and mood, three choices, then the Game Architect) and
+  Build it myself (no AI tab, a small Ask AI button, a guided first level)
+  ([design](docs/design/2026-12-02-two-ways-to-create.md)).
+- **Next.** The owner reviews and merges the stack #137, #138, #140 and #141 in order. Background music is planned
+  next. The C8 contest steps and K4 (#133, after the tag) are unchanged.
 ## Current checkpoint — sign-in that stays signed in (2026-12-01)
 
 - **Branch.** `feat/sign-in-session`, stacked on `feat/98-grayscale` (C19). Design:

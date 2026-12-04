@@ -26,7 +26,8 @@ are no genre-specific opcodes: every mechanic is an ordinary rule built from the
 - `x`, `y`, `rotation`, `scaleX`, `scaleY`, `depth`;
 - `shape_…`, `sprite_…`, `text_…` and `camera_…` (for example `shape_width`, `text_text`);
 - `tag` and `number`;
-- `body_…`, `solid_…`, `controls_…`, `climbable_…`, `mover_…` and `animate_…`.
+- `body_…`, `solid_…`, `controls_…`, `climbable_…`, `mover_…`, `animate_…`, `health_…` and `hearts_…`, plus
+  `health_damage` and `health_healing`, which hold the damage and healing asked for this moment (#134).
 
 Colors are not yet available to rules.
 
@@ -62,7 +63,8 @@ to agents. A `Rule` is a When block, optional And-if blocks and Do blocks; it is
 | Holding / pressing a standard action | Set a number |
 | A number compared with a value | Show a number in a text, after a prefix ("Score: n") |
 | How many objects have a tag, compared with a value | Remove this object |
-| | Set plain text on this object or a tagged one |
+| Hearts compared with a value · Was hurt ([#134](#health-and-hearts)) | Set plain text on this object or a tagged one |
+| | Play sound · Shake the camera · Flash the screen · Burst · Blink · Take damage · Heal ([#134](#game-feel-sound-effects-and-health-134)) |
 
 - **One executable model.** `RuleBlocks.compile` turns rules into ordinary every-tick handlers (one `if` each). Every
   node of a block carries the block's node ID (`rule<i>.if<k>` or `rule<i>.do<k>`) and its plain description, so
@@ -442,3 +444,288 @@ Collision boxes stay axis-aligned. Limits:
   controls, changes the camera view in the inspector, and builds a scene with the parallax Sky kit piece.
   [Depth view](media/android-forest-depth.png) · [Isometric view](media/android-forest-isometric.png) ·
   [Sky parallax](media/android-sky-parallax.png).
+
+## Game feel: sound, effects and health (#134)
+
+Bundle A of the [tools plan](design/2026-12-02-game-tools-proposal.md), approved by the owner on 2026-12-02.
+
+### Sound effects maker
+
+The **Play sound** block (Sound category) plays a sound made by SpawnKit's own synthesizer. Pick a starting sound,
+then change it:
+
+- **Sound.** Coin, Jump, Hit, Power-up, Explosion, Laser or Click.
+- **Pitch.** From 12 semitones lower to 12 higher.
+- **Length.** From 25% to 400% of the starting sound.
+- **Crunch.** From 0 (clean) to 100 (rough, like an old console).
+- **Variation.** 0 is the starting sound; any other number from 1 to 999 is a slightly different version, always the
+  same for the same number.
+
+In the block dialog, **Play** lets the creator hear the sound, and **New variation** picks a new variation number.
+
+- **No audio files.** A sound is these five settings, stored in the rule. `SoundSynth` (in `player/playerKit`)
+  renders them to 16-bit mono samples at 22,050 Hz, up to 3 seconds. It uses square, saw, triangle, sine and noise
+  waves with a pitch slide, a jump in pitch, vibrato and an envelope. All of it is SpawnKit's own code, so it is
+  Apache-2.0, and no sample pack is involved.
+- **Platforms.** On the web, a WAV data URI plays in an `Audio` element; on Android, a static `AudioTrack`; on the
+  desktop, Java Sound on a background thread; on iOS, `AVAudioEngine` with four player nodes, in the ambient category
+  so it follows the silent switch. Without a sound device, or when a browser blocks sound, the game stays silent
+  instead of failing. The JVM property `spawnkit.sound=off` silences the desktop player.
+- **Hosts and tests.** `LocalSoundOutput` chooses the output. UI tests provide a recorder; `SilentSound` plays nothing.
+- **Music.** Not yet, by the owner's choice: background music, a small step sequencer, comes later.
+
+### Screen effects
+
+| Block | What it does |
+|---|---|
+| Shake the camera | Moves the view by up to a tenth of a unit per strength point (1 to 10), fading out over the seconds. |
+| Flash the screen | Covers the screen in a colour that fades out over the seconds. |
+| Burst | Throws 1 to 50 small squares of a colour out from this object, falling under gravity for 0.6 seconds. |
+| Blink | Hides this object every other 4 moments for the seconds. |
+
+Effects never change the game: they are drawn over it by players (`PlayEffects`, kept per play session and advanced
+once per tick), so a game plays out the same with or without them, and checkpoints do not include them. A burst
+records where its object was when the rule ran, so a coin that bursts and removes itself in the same rule still
+sparkles where it was.
+
+### Health and hearts
+
+- **Health** (`gameplay:health`): most hearts, hearts at the start, seconds of safety after a hit (default 1) and
+  knockback (default 8).
+- **Take damage** and **Heal** ask for a change to an object's hearts. After the rules of that moment, the engine
+  applies it:
+  - a hit takes the hearts, unless the object is still safe from the last hit;
+  - it pushes a body up, and back against the way it was moving;
+  - it makes the object safe, and blinking, for the safe time.
+
+  Healing never goes past the most hearts. Hurting an object without Health does nothing, and the rule keeps running.
+- **Was hurt** is true for one moment after a hit, for a hit sound or a shake.
+- **Health is** compares the hearts with a value: Health is = 0 means no hearts left.
+- **Hearts display** (`gameplay:hearts`): it shows the hearts of the first object with a tag by making its sprite as
+  wide as that many hearts. With **Repeat** on, the sprite shows one heart picture per heart. With no hearts left, it
+  is hidden.
+
+Damage and healing are play state in the Health component (`damage`, `healing`, `safeTicks`, `hurt`), saved only
+when set. The new components keep the saved-state fingerprint of worlds without them (`hashWhenEmpty = false`), and
+the health step runs inside the movement system rather than as a new system, so existing checkpoints keep their
+hashes (`PhysicsUpgradesTest.oldBodiesAndSolidsCaptureAsBefore`).
+
+### The kit with game feel
+
+- **Sounds on kit pieces.**
+  - Coins, gems, stars, hearts and keys play a sound and burst as they are collected.
+  - The flag plays a power-up.
+  - The side-view hero plays a jump sound when it jumps from the ground.
+  - Enemies, spikes and water play a hit before starting the scene over.
+- **The Hearts piece** (Items) puts a three-heart display at the top right, inside the camera, and gives the scene's
+  player Health. It adds two rules to the player: Was hurt plays the hit and shakes the camera, and Health is = 0
+  starts the scene over. It also switches every enemy, spike and water piece already in the scene from starting over
+  to taking a heart.
+- **Pieces added later.** Hazards placed after the Hearts piece take a heart as well, a heart piece gives a heart
+  back, and a hero added after it gets hearts.
+- **Undo.** One undo takes back the display, the Health and the switched rules together.
+
+### Requests from removed objects
+
+Rules ask players for sounds, effects, copies, purchases and scene changes through effect requests kept with the
+object's rules. `StandardEngine.takeRequests` now remembers the rules it saw on its last call for the same world. It
+still delivers the requests of objects removed since then, such as a coin that plays a sound and removes itself in
+the same moment. `playSession` watches each new world from its start.
+
+### Evidence (#134)
+
+- **`GameFeelTest` (8).** The new blocks round-trip and describe themselves. Sounds and bursts reach players without
+  changing the game. Damage respects the safe time, healing stops at the most hearts, and hurting an object without
+  health keeps the rule running. A hit knocks a body up and back, the hearts display follows the hearts, and limits
+  are explained.
+- **`KitHeartsTest` (6).** Collectibles sound and sparkle, and spikes without hearts still restart with a hit sound.
+  Hearts switch existing and later hazards, and the heart piece heals. One undo takes it all back, a hero added
+  after the hearts gets them, and in play a player on spikes loses one heart per hit, with three hit sounds in all,
+  before the scene starts over.
+- **`GameFeelPlayerTest` (5).** Every preset is audible, short and repeatable, and pitch, length, crunch and
+  variation each change the sound. WAV files have a standard header. A collected coin's sound and burst reach the
+  session. Shakes and flashes fade, and a hit player blinks half the time while safe.
+- **`GameFeelUiTest` (2), phone and desktop.** The creator gives an object hearts, makes a Hit sound (hears it, then
+  rolls a variation), adds a shake, and hears the game's sound in Play.
+- **`OperationParityTest`.** Every new block and the Health component, by hand and through the agent tools.
+
+## Building faster: tile brush, copy and paste, play from here (#135)
+
+Bundle B of the [tools plan](design/2026-12-02-game-tools-proposal.md).
+
+### Tile brush
+
+In the Kit shelf's **Tiles** category, choose a mode:
+
+- **Add** places a tile as before.
+- **Paint**: tap a tile, such as Brick, Dirt, Grass ground, Water or Wall, then drag on the scene.
+- **Erase**: drag over tiles to remove them.
+
+A banner on the scene says what a drag does, with **Done** to go back to selecting and moving.
+
+- **The grid.** A cell is one world unit: cell (i, j) covers x from i to i + 1 and y from j to j + 1, matching the
+  builder's grid. A stroke collects every cell the finger passes, sampled every quarter unit so a quick drag leaves no
+  gaps, and shows them until the finger lifts. A second finger cancels the stroke and pans or zooms as usual.
+- **One undo step per stroke.** Lifting paints or erases the cells as one step.
+- **Small levels.** Each unbroken stretch of a row becomes one object of repeating tiles, as wide as the stretch,
+  with the piece's usual parts: a painted brick is solid, and painted spikes and water keep their rules. Cells
+  already covered by the same tile are skipped.
+- **Erasing.** It removes top-level objects of repeating tiles. A one-row run on the grid is split around the
+  erased cells, and each part keeps its rules; anything else is removed whole.
+- **Which pieces paint.** Only Tiles pieces drawn as repeating tiles can be painted (`KitPiece.paintable`). A crate
+  cannot, because it is one pushable box.
+- **Operations.** `PixelKit.paint` and `TileBrush.erase` build the steps. Agents use `paint_tiles` and `erase_tiles`,
+  one row of cells per call.
+
+### Copy and paste
+
+- **Copy object** remembers the selected object. On the desktop that is Ctrl+C or the **More** menu; on a phone it
+  is the object menu.
+- **Paste object** (Ctrl+V) copies it, with everything inside it, its components and its rules, to the top level of
+  the scene being edited, as one undo step. Pasting into the same scene moves the copy one unit right and down.
+- **Duplicate** (Ctrl+D) still copies within a scene.
+- **Agents** use `copy_to_scene`.
+
+### Move an object to another scene
+
+Select the object and choose **Move object to scene…** from the desktop **More** menu or the phone object menu.
+Choose a destination. The builder opens that scene with the moved object selected. One **Undo** puts the object back.
+The move takes the object, everything inside it, its components and its rules. A grouped object arrives at the top
+level with its authored position and scale. If its rules use tags on objects in the original scene, check that the
+destination has objects with the same tags. Agents use `move_object_to_scene`.
+
+### Play from here and show boxes
+
+- **Play from here** (in the same menus) asks for a tap on the scene. Play then starts with the first object tagged
+  `player` at that spot. Only the play world moves; the game is not changed.
+- **Boxes**, a toggle beside Stop while playing, outlines every object's box: the box touching and tapping use.
+  `CanvasStyle.showBoxes` draws it; players pass `PlaySurface(showBoxes = true)`.
+
+### Evidence (#135)
+
+- `TileBrushTest` (8):
+  - cells group into runs, and a stroke becomes one tiled object per run in one undo step;
+  - painting over painted cells fills only the gaps, and spikes keep their rules;
+  - only tiles paint;
+  - erasing the middle splits a row and keeps its rules, and erasing empty cells is explained;
+  - a painted floor holds a hero.
+- `CopyToSceneTest` (3): an object arrives in another scene with its children and rules, pasting into the same
+  scene moves the copy aside, and a removed object cannot be pasted.
+- `BuildingFasterUiTest` (2, phone and desktop):
+  - one drag paints a row of bricks, and erasing the middle and undoing work;
+  - copy and paste reach a new scene;
+  - Play from here starts the hero at the tap, and Boxes turns on while playing.
+- `OperationParityTest`: `paint_tiles`, `erase_tiles` and `copy_to_scene`, by hand and through the agent tools.
+
+## Story and progress: timers, dialogue, keys, doors and checkpoints (#136)
+
+Bundle C of the [tools plan](design/2026-12-02-game-tools-proposal.md).
+
+### Timers
+
+- **After … seconds** (Time) is true once, that many whole seconds after the scene starts: tick `60 · N`.
+- **Countdown** (`gameplay:countdown`) counts an object's number down by one every few seconds (**Every**, default 1)
+  until it reaches 0. "Number is = 0" then tells that time is up. Its moments since the last step are play state,
+  saved only when set. Like Health, it runs inside the movement system and is fingerprint-neutral for worlds without
+  it.
+
+### Dialogue
+
+**Say** (Story) shows a box at the bottom of the game, with the speaker's name (up to 40 characters, or none for a
+narrator) and the words (up to 200).
+
+- **Waiting.** The game waits while a line shows. A tap anywhere, Jump, or Space closes it.
+- **Several lines.** Lines asked for together show one after another, with up to 20 waiting.
+- **Changing scene** clears any lines still waiting.
+- **Where it appears.** The box is `DialogueLayer`: in exported players and in the builder's Play. It is announced
+  politely to screen readers.
+
+### Keys, doors and checkpoints
+
+- **Save a checkpoint here** (Story) remembers where its object is. When the scene starts again ("Go to scene" to the
+  same scene, as hazards and Health is = 0 do), the first object tagged `player` starts there. Going to another
+  scene forgets the checkpoint.
+- **Door** (kit Items): a solid door, with a new door picture. Touching it with at least one key takes a key, plays a
+  sound, bursts and opens. It brings the Keys label when the scene has none, and a kit key adds to Keys.
+- **Checkpoint** (kit Items): the flag picture. The first time the player touches it, it saves the checkpoint, plays
+  a sound and bursts. A number on it remembers that it was reached.
+- **Timer** (kit Items): "Time: 30" at the top centre, inside the camera, with a new hourglass picture beside it. It
+  counts down and starts the scene again at 0.
+- **The villager** now says "Hello! Lovely day for an adventure." when the player presses Jump beside it. Forest
+  Quest's file was regenerated for this.
+
+**Changed from the proposal.** Keys are the kit's existing Keys number rather than a separate inventory list: a key
+adds to Keys and a door uses one. A general inventory with "has item" can come later if templates need more than
+keys.
+
+### Evidence (#136)
+
+- `StoryTest` (4) covers:
+  - the blocks round trip and their descriptions, with Game starts still itself;
+  - After N seconds is true exactly once;
+  - a countdown steps down to 0 and stops;
+  - lines and checkpoints reach players.
+- `KitStoryTest` (4) covers:
+  - a key opens the door and is used up;
+  - without a key, the door stops the hero;
+  - the timer reaches "Time: 0" and starts the scene over;
+  - the villager talks, and the checkpoint saves.
+- `StoryPlayerTest` (2) covers:
+  - lines show in turn while play waits, and Jump shows the next;
+  - a restarted scene starts the player at the checkpoint.
+- `StoryUiTest` (2, phone and desktop): a creator makes a sign that says two lines when the game starts, plays it,
+  reads both while the game waits, taps them away, then adds the Timer piece.
+- `OperationParityTest`: After seconds, Say, Save a checkpoint here and the Countdown component.
+
+## Background music (#147)
+
+The tools plan left music for a second step after sound effects: a tiny step sequencer.
+
+### The Music component
+
+- **Tracks.** A Music component holds a short song in three tracks of 16 steps each, played as eighth notes at its
+  tempo (60 to 200 beats a minute):
+  - **Melody** and **Bass:** `1` to `8` are the notes of the scale, low to high, and `.` is a rest.
+  - **Drums:** `k` is a kick, `s` a snare, `h` a hi-hat, and `.` is silence.
+- **Scale.** Bright (major), dark (minor) or calm (pentatonic).
+- **Volume.** From 0 to 100. It changes the music only, not sound effects.
+- **When it plays.** While an object with Music is in the scene being played, players loop its song
+  (`StandardEngine.music`, `PlaySession.music`). The first such object wins. Going to a scene without music, or
+  removing the object, stops it, so rules control music with blocks they already have.
+- **Output only.** The component has no per-tick logic and does not change the saved-state fingerprint of worlds
+  without it.
+
+### Sound
+
+- **Synth.** `SoundSynth.renderSong` renders one loop with SpawnKit's own synthesizer: a square-wave melody, a
+  triangle bass, and drums made from a pitch-dropping sine and noise. A note that rings past the end continues at the
+  start, so the loop has no seam.
+- **Platforms.** `SoundOutput.music` loops the song:
+  - desktop: a looping Java Sound `Clip`;
+  - Android: a static `AudioTrack` with loop points;
+  - iOS: an `AVAudioPlayerNode` buffer scheduled to loop;
+  - web: a looping `Audio` element.
+
+  The same song again keeps playing. Leaving Play stops it, and so does putting the app or tab away. It keeps playing
+  while play waits for a dialogue line, an ad or a purchase.
+
+### In the builder
+
+- **The step grid.** The inspector shows a step grid: three tracks, eight steps to a line, so a step is big enough to
+  tap on a phone. Tapping a step selects it; the choices below set it.
+  - Each change is the `set_property` change agents make, with the same undo label.
+  - **Listen** loops the song while the grid is shown.
+  - The tracks as text are under advanced options.
+- **Kit pieces.** **Music** (a cheerful song) and **Spooky music** (slow, minor). Each replaces the scene's other
+  music in one undo step. They have no picture, so they are not seen in the game.
+- **Assistant.** The advice explains the track format. The wizard asks for the music piece that suits the mood.
+
+### Evidence (#147)
+
+- `MusicTest` (5): track parsing, the scene's song, kit pieces replacing music in one undo (and only taking Music off
+  objects that are more than music), and the descriptor.
+- `MusicPlayerTest` (4): loop length follows the tempo, rendering repeats, silence stays silent, and the session's song
+  changes with the scene.
+- `MusicUiTest` (2, phone and desktop): a creator adds the Music piece, sets a melody step and a drum step, undoes
+  one and listens.
+- `OperationParityTest`: adding the Music component, and a melody step by hand and by agent tool.

@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.spawnkit.app.CreatorMode
+import dev.spawnkit.app.LocalCreatorMode
 import dev.spawnkit.app.account.AccountIntent
 import dev.spawnkit.app.editor.StudioIcon
 import dev.spawnkit.app.editor.ToolIcon
@@ -73,6 +75,20 @@ fun ProjectMenu(
         MenuAction("New game…", "project-new") {
             expanded = false
             session.chooseNew()
+        }
+        val mode = LocalCreatorMode.current
+        if (mode != null) {
+            if (!mode.plain) {
+                MenuAction("Make a game with AI…", "project-wizard") {
+                    expanded = false
+                    session.openWizard()
+                }
+            }
+            // The first-run choice can be changed here at any time (#139).
+            MenuAction(if (mode.plain) "Switch to making games with AI" else "Switch to building it myself", "project-mode") {
+                expanded = false
+                mode.choose(if (mode.plain) CreatorMode.WithAi else CreatorMode.Plain)
+            }
         }
         MenuAction("Open project file…", "project-open", session.files.picker != null) {
             expanded = false
@@ -228,6 +244,7 @@ fun ProjectDialogs(
         else -> {}
     }
     NewGamePicker(session, ai = newGameAi)
+    if (session.wizard) GameWizard(session, newGameAi)
     val action = session.pending ?: return
     AlertDialog(
         onDismissRequest = session::cancelNavigation,

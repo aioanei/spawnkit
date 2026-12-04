@@ -159,14 +159,14 @@ public data class PurchaseRequest(
  * stop being recognised as a block.
  */
 @OptIn(ExperimentalSerializationApi::class)
-private fun decimal(value: Double): JsonElement =
+internal fun decimal(value: Double): JsonElement =
     if (value == floor(value) && abs(value) < 1e15) {
         JsonUnquotedLiteral("${if (value < 0.0 || 1.0 / value < 0.0) "-" else ""}${abs(value).toLong()}.0")
     } else {
         JsonPrimitive(value)
     }
 
-/** What the rules of one tick asked players to do: switch scene, make copies and offer test purchases. */
+/** What the rules of one tick asked players to do: switch scene, make copies, offer test purchases, play sounds and show effects. */
 public data class EngineRequests(
     /** The scene a "Go to scene" block asked for (the last one wins), or `null`. */
     public val scene: String?,
@@ -174,6 +174,16 @@ public data class EngineRequests(
     public val spawns: List<SpawnRequest>,
     /** Test purchases to offer, in the order rules asked. */
     public val purchases: List<PurchaseRequest> = emptyList(),
+    /** Sounds to play, in the order rules asked (#134). */
+    public val sounds: List<SoundEffect> = emptyList(),
+    /** Shakes, flashes, bursts and blinks to show, in the order rules asked (#134). */
+    public val screen: List<ScreenRequest> = emptyList(),
+    /** Lines to say, in the order rules asked (#136). */
+    public val lines: List<DialogueLine> = emptyList(),
+    /** Where a checkpoint was saved, the last one this moment (#136), or `null`. */
+    public val checkpoint: Pair<Double, Double>? = null,
+    /** The object whose rule saved [checkpoint], or `null`. */
+    public val checkpointBy: EntityHandle? = null,
 )
 
 /** The tag of an authored object, normalised, or `null`. */

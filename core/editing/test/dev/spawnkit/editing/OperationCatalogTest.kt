@@ -79,6 +79,7 @@ class OperationCatalogTest {
                 EditOperation.RenameProject("x"),
                 EditOperation.AddObject("s", "x"),
                 EditOperation.RemoveObject("s", "o"),
+                EditOperation.MoveObjectToScene("s", "o", "t"),
                 EditOperation.RenameObject("s", "o", "x"),
                 EditOperation.ReparentObject("s", "o", null),
                 EditOperation.DuplicateObject("s", "o"),
@@ -104,6 +105,8 @@ class OperationCatalogTest {
                     is EditOperation.AddObject -> "add_object"
 
                     is EditOperation.RemoveObject -> "remove_object"
+
+                    is EditOperation.MoveObjectToScene -> "move_object_to_scene"
 
                     is EditOperation.RenameObject -> "rename_object"
 
