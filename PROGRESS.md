@@ -11,8 +11,12 @@
   across scenes, Play from here and Boxes ([gameplay](docs/gameplay.md#building-faster-tile-brush-copy-and-paste-play-from-here-135)).
 - **Bundle C (#136).** After N seconds, Countdown, Say with a dialogue box, Save a checkpoint here, and the Door,
   Checkpoint and Timer kit pieces ([gameplay](docs/gameplay.md#story-and-progress-timers-dialogue-keys-doors-and-checkpoints-136)).
-- **Next.** The two creation experiences: a first-run choice, the AI wizard (six game types) and the plain mode with a
-  small Ask AI button.
+- **Two ways to create (#139).** The first-run choice (Make a game with AI or Build it myself, remembered, changeable
+  in the Project menu), the AI wizard (six game types, style and mood, three choices, then the Game Architect) and
+  Build it myself (no AI tab, a small Ask AI button, a guided first level)
+  ([design](docs/design/2026-12-02-two-ways-to-create.md)).
+- **Next.** The owner reviews and merges the stack #137, #138, #140 and #141 in order. Background music is planned
+  next. The C8 contest steps and K4 (#133, after the tag) are unchanged.
 
 ## Current checkpoint — sign-in that stays signed in (2026-12-01)
 

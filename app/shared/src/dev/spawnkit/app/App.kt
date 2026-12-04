@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.spawnkit.app.account.AccountIntent
 import dev.spawnkit.app.account.AccountState
+import dev.spawnkit.app.assistant.rememberSecretStore
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.persistence.ProjectSession
 import dev.spawnkit.app.persistence.rememberProjectFiles
@@ -49,6 +50,8 @@ private fun CreatorApp(
     initialTemplate: String? = null,
 ) {
     val files = rememberProjectFiles()
+    val secrets = rememberSecretStore()
+    val modes = remember(secrets) { CreatorModeState(secrets) }
     val session =
         remember(files) {
             ProjectSession(files).apply {
@@ -56,7 +59,8 @@ private fun CreatorApp(
             }
         }
     var showWelcome by remember(session) {
-        mutableStateOf(welcome && session.recovery == null && !session.dirty)
+        // The first-run choice (#139): shown until the creator chooses how they make games.
+        mutableStateOf(welcome && modes.mode == null && session.recovery == null && !session.dirty)
     }
     var selection by remember { mutableStateOf(entry) }
 
@@ -67,7 +71,27 @@ private fun CreatorApp(
     }
     StudioTheme {
         if (showWelcome) {
-            CreatorWelcome(onChoose = ::enter, openFile = files.picker != null, showBrand = !browser)
+            CreatorWelcome(
+                onChoose = { choice ->
+                    when (choice) {
+                        "mode:ai" -> {
+                            modes.choose(CreatorMode.WithAi)
+                            enter("wizard")
+                        }
+
+                        "mode:plain" -> {
+                            modes.choose(CreatorMode.Plain)
+                            enter("")
+                        }
+
+                        else -> {
+                            enter(choice)
+                        }
+                    }
+                },
+                openFile = files.picker != null,
+                showBrand = !browser,
+            )
         } else {
             EditorScreen(
                 session.state,
@@ -82,6 +106,8 @@ private fun CreatorApp(
                     },
                 browser = browser,
                 defaultServer = serverAddress.orEmpty(),
+                secrets = secrets,
+                creatorMode = modes,
             )
         }
     }

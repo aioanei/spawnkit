@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -23,10 +24,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
 
+/**
+ * The first-run choice (#139): "Make a game with AI" or "Build it myself", with neither preselected. The choice is
+ * remembered and can be changed in the Project menu. A blank game, a template or a file can still be opened directly;
+ * those leave the choice for next time. [onChoose] receives `mode:ai`, `mode:plain`, `""` (blank), `templates` or
+ * `open`.
+ */
 @Composable
 internal fun CreatorWelcome(
     onChoose: (String) -> Unit,
@@ -51,27 +57,54 @@ internal fun CreatorWelcome(
                     )
                 }
                 Text(
-                    "Start a game",
+                    "How do you want to make games?",
                     Modifier.semantics { heading() }.testTag("creator-welcome"),
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Start with an empty scene, change a ready-to-play game, or describe what you want to make.",
+                    "You can change this later in the Project menu.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Choice(
+                    "Make a game with AI",
+                    "Pick a kind of game, a look and a few options; the AI builds it and you keep changing it with it.",
+                    "welcome-mode:ai",
+                ) { onChoose("mode:ai") }
+                Choice(
+                    "Build it myself",
+                    "Place pieces, paint levels and make rules by hand, with a short guide for the first level. AI stays " +
+                        "out of the way behind a small Ask AI button.",
+                    "welcome-mode:plain",
+                ) { onChoose("mode:plain") }
+                Text("Or open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ onChoose("") }, Modifier.heightIn(min = 48.dp).testTag("welcome-blank")) { Text("Blank game") }
-                    OutlinedButton({ onChoose("templates") }, Modifier.heightIn(min = 48.dp).testTag("welcome-templates")) {
-                        Text("Choose a template")
+                    TextButton({ onChoose("") }, Modifier.heightIn(min = 48.dp).testTag("welcome-blank")) { Text("A blank game") }
+                    TextButton({ onChoose("templates") }, Modifier.heightIn(min = 48.dp).testTag("welcome-templates")) {
+                        Text("A template")
                     }
-                    OutlinedButton({ onChoose("ai") }, Modifier.heightIn(min = 48.dp).testTag("welcome-ai")) { Text("Create with AI") }
-                }
-                if (openFile) {
-                    TextButton({ onChoose("open") }, Modifier.heightIn(min = 48.dp)) { Text("Open a project file") }
+                    if (openFile) {
+                        TextButton({ onChoose("open") }, Modifier.heightIn(min = 48.dp).testTag("welcome-open")) { Text("A project file") }
+                    }
                 }
             }
+        }
+    }
+}
+
+/** One of the two ways to create: a large outlined card with a title and what it means. */
+@Composable
+private fun Choice(
+    title: String,
+    description: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(onClick, Modifier.fillMaxWidth().testTag(tag), contentPadding = PaddingValues(20.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

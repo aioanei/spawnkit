@@ -114,6 +114,22 @@ class ProjectSession(
         choosing = true
     }
 
+    /** Whether the AI wizard (#139) is open. */
+    var wizard by mutableStateOf(false)
+        private set
+
+    /** Opens "Make a game with AI" (#139). */
+    fun openWizard() {
+        if (busy || state.play != null || recovery != null) return
+        choosing = false
+        wizard = true
+    }
+
+    /** Closes the wizard without changing anything. */
+    fun closeWizard() {
+        wizard = false
+    }
+
     /** Closes the picker without changing anything. */
     fun closeChooser() {
         choosing = false
