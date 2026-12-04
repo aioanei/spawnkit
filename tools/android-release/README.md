@@ -30,7 +30,8 @@ The build produces a debug APK for installation. The package command produces an
 
 The generator takes the wrapper, templates, dependency catalog and runtime sources from one Git commit. It writes the
 commit and hashes of the two supplied files in `release-lock.json`. The current checkout's `HEAD` is the default.
-Operators can pin a reviewed commit with `--revision`. Only fixed resource paths receive the game and icon.
+Operators can pin a reviewed commit with `--revision`. The generator reads the dependency catalog from that revision,
+including `gradle/libs.versions.toml` in revisions before K4. Only fixed resource paths receive the game and icon.
 
 This command runs at a developer or build-worker terminal. The hosted job API, sandbox, signing and creator's
 Release Manager flow are upcoming parts of K5. The generated app uses the existing test ad and purchase behavior.
