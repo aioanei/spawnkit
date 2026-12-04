@@ -32,7 +32,11 @@ class MusicTest {
             ),
         )
 
-    private fun musicObjects() = editor.project.scene(scene)!!.objects.filter { it.component("gameplay:music") != null }
+    private fun musicObjects() =
+        editor.project
+            .scene(scene)!!
+            .objects
+            .filter { it.component("gameplay:music") != null }
 
     private fun played() = engine.music(buildSceneWorld(engine.runtime, engine.playProject(editor.project), scene, engine.programs).world)
 

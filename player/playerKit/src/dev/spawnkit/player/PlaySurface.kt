@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -331,8 +332,11 @@ private fun PlayLoop(
                     accumulator -= stepNanos
                 }
                 session.effects.takeSounds().forEach(sound::play)
+                // The scene's song loops; the same song again keeps playing, another scene's song replaces it (#147).
+                sound.music(session.music)
                 session.frame++
             }
         }
     }
+    DisposableEffect(session, sound) { onDispose { sound.music(null) } }
 }

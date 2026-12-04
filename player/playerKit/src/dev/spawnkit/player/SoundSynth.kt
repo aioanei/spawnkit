@@ -1,5 +1,6 @@
 package dev.spawnkit.player
 
+import dev.spawnkit.gameplay.Music
 import dev.spawnkit.gameplay.SoundEffect
 import dev.spawnkit.gameplay.SoundPreset
 import kotlin.math.PI
@@ -97,6 +98,100 @@ object SoundSynth {
         }
         return samples
     }
+
+    /**
+     * [music] as one loop of 16-bit mono samples at [SAMPLE_RATE] (#147): [Music.STEPS] eighth notes at its tempo. A
+     * note that rings past the end of the loop continues at its start, so the loop repeats without a seam. An empty or
+     * silent song gives silence of the same length.
+     */
+    fun renderSong(music: Music): ShortArray {
+        val step = 60.0 / music.tempo.coerceIn(Music.MIN_TEMPO, Music.MAX_TEMPO) / 2
+        val length = (Music.STEPS * step * SAMPLE_RATE).roundToInt()
+        val mix = DoubleArray(length)
+        val scale = scaleSemitones[music.scale] ?: scaleSemitones.getValue(Music.MAJOR)
+
+        fun frequency(
+            root: Double,
+            note: Int,
+        ) = root * 2.0.pow(scale[note] / 12.0)
+
+        fun add(
+            at: Int,
+            seconds: Double,
+            amplitude: Double,
+            voice: (t: Double) -> Double,
+        ) {
+            val count = (seconds * SAMPLE_RATE).roundToInt()
+            for (i in 0 until count) {
+                val t = i / SAMPLE_RATE.toDouble()
+                mix[(at + i) % length] += amplitude * voice(t)
+            }
+        }
+        val noise = Noise(music.hashCode().toLong())
+        for (k in 0 until Music.STEPS) {
+            val at = (k * step * SAMPLE_RATE).roundToInt()
+            music.melodySteps()[k]?.let { note ->
+                val hz = frequency(MELODY_ROOT, note)
+                add(at, step * 0.9, 0.22) { t -> square(hz * t, 0.25) * pluck(t, step * 0.9) }
+            }
+            music.bassSteps()[k]?.let { note ->
+                val hz = frequency(BASS_ROOT, note)
+                add(at, step * 1.8, 0.32) { t -> triangle(hz * t) * pluck(t, step * 1.8) }
+            }
+            when (music.drumSteps()[k]) {
+                Music.Drum.Kick -> {
+                    add(at, 0.14, 0.7) { t -> sin(2 * PI * (150.0 * t - 380.0 * t * t)) * (1 - t / 0.14) }
+                }
+
+                Music.Drum.Snare -> {
+                    add(at, 0.12, 0.3) { t -> (0.7 * noise.next() + 0.3 * sin(2 * PI * 190.0 * t)) * (1 - t / 0.12) }
+                }
+
+                Music.Drum.HiHat -> {
+                    add(at, 0.035, 0.12) { t -> noise.next() * (1 - t / 0.035) }
+                }
+
+                null -> {}
+            }
+        }
+        val gain = MUSIC_VOLUME * music.volume.coerceIn(0, 100) / 100.0
+        return ShortArray(length) { i ->
+            (mix[i] * gain)
+                .coerceIn(-1.0, 1.0)
+                .times(Short.MAX_VALUE)
+                .roundToInt()
+                .toShort()
+        }
+    }
+
+    private fun square(
+        cycles: Double,
+        duty: Double,
+    ) = if (cycles % 1.0 < duty) 1.0 else -1.0
+
+    private fun triangle(cycles: Double): Double {
+        val phase = cycles % 1.0
+        return if (phase < 0.5) 4.0 * phase - 1.0 else 3.0 - 4.0 * phase
+    }
+
+    /** A quick rise, then a fall to silence at [seconds]. */
+    private fun pluck(
+        t: Double,
+        seconds: Double,
+    ) = minOf(1.0, t / 0.005) * (1.0 - t / seconds).coerceAtLeast(0.0)
+
+    /** Semitones above the root of notes 1 to 8 of each scale. */
+    private val scaleSemitones: Map<String, List<Int>> =
+        mapOf(
+            Music.MAJOR to listOf(0, 2, 4, 5, 7, 9, 11, 12),
+            Music.MINOR to listOf(0, 2, 3, 5, 7, 8, 10, 12),
+            Music.PENTATONIC to listOf(0, 2, 4, 7, 9, 12, 14, 16),
+        )
+
+    /** Note 1 of the melody (C5) and of the bass (C3), in hertz. */
+    private const val MELODY_ROOT = 523.25
+    private const val BASS_ROOT = 130.81
+    private const val MUSIC_VOLUME = 0.6
 
     /** Loudness over time: a rise, a punchy hold, then a fade to silence. */
     private fun envelope(
@@ -243,6 +338,12 @@ fun wavFile(
 interface SoundOutput {
     /** Plays [sound] once, overlapping sounds already playing. */
     fun play(sound: SoundEffect)
+
+    /**
+     * Loops [music] as background music in place of any music playing, or stops the music when `null` (#147). Calling it
+     * again with the same song keeps it playing without starting over.
+     */
+    fun music(music: Music?) = Unit
 }
 
 /** Plays nothing; for tests and hosts without audio. */
@@ -261,6 +362,17 @@ internal object SoundBank {
         }
 
     private const val LIMIT = 64
+
+    private val songs = LinkedHashMap<Music, ShortArray>()
+
+    /** One loop of [music], rendered once while it is among the last few songs. */
+    fun song(music: Music): ShortArray =
+        songs.getOrPut(music) {
+            if (songs.size >= SONGS) songs.remove(songs.keys.first())
+            SoundSynth.renderSong(music)
+        }
+
+    private const val SONGS = 4
 }
 
 /** The platform's sound output: Web Audio elements, Android `AudioTrack`, Java Sound or `AVAudioEngine`. */

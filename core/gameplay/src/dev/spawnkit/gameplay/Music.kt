@@ -113,7 +113,8 @@ public data class Music(
         public fun isNoteTrack(track: String): Boolean = track.length <= STEPS && track.all { it == '.' || it in '1'..'8' }
 
         /** Whether [track] is a valid drum track: [STEPS] characters at most, each a drum or a rest. */
-        public fun isDrumTrack(track: String): Boolean = track.length <= STEPS && track.all { c -> c == '.' || Drum.entries.any { it.symbol == c } }
+        public fun isDrumTrack(track: String): Boolean =
+            track.length <= STEPS && track.all { c -> c == '.' || Drum.entries.any { it.symbol == c } }
     }
 }
 

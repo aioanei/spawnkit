@@ -9,6 +9,7 @@ import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.SceneWorld
 import dev.spawnkit.editing.buildSceneWorld
 import dev.spawnkit.gameplay.DialogueLine
+import dev.spawnkit.gameplay.Music
 import dev.spawnkit.gameplay.PurchaseRequest
 import dev.spawnkit.gameplay.RequestWatch
 import dev.spawnkit.gameplay.StandardActions
@@ -38,7 +39,12 @@ class PlaySession(
     val effects: PlayEffects = PlayEffects(),
     /** Starts the fresh world [to] at a saved checkpoint of the world [from] it replaces (#136). */
     private val startAt: (from: SceneWorld, to: SceneWorld, Checkpoint) -> Unit = { _, _, _ -> },
+    /** The song a world plays (#147), or `null` for none. */
+    private val musicOf: (World) -> Music? = { null },
 ) {
+    /** The background music of the scene being played (#147), or `null`; players loop it. */
+    val music: Music? get() = musicOf(scene.world)
+
     /** The line a "Say" block is showing (#136), or `null`; play waits while one shows. */
     var line by mutableStateOf<DialogueLine?>(null)
         private set
@@ -267,6 +273,7 @@ fun StandardEngine.playSession(
             onSceneChange = { from, to -> carryKeptNumbers(from, to, kept) },
             grant = { world, request -> grant(world, request) },
             effects = PlayEffects { world -> safeAfterHit(world) },
+            musicOf = { music(it) },
             startAt = { from, to, checkpoint ->
                 val (x, y) = checkpoint.at
                 gameplay.tagged(to.world, "player").firstOrNull()?.let { player -> moveTo(to.world, player, x, y) }
