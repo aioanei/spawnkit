@@ -126,7 +126,8 @@ fun EditorScreen(
 ) {
     val modes = creatorMode ?: remember(secrets) { CreatorModeState(secrets) }
     // Build it myself (#139): AI stays hidden until the creator asks for it with the small Ask AI button.
-    var aiOpen by remember { mutableStateOf(false) }
+    // Opened by Ask AI or a build in this mode; switching mode starts closed, so Build it myself hides the tab again.
+    var aiOpen by remember(modes.mode) { mutableStateOf(false) }
     val showAi = !modes.plain || aiOpen
     var releasing by remember { mutableStateOf(false) }
     var accountIntent by remember { mutableStateOf(initialAccount) }

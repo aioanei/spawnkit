@@ -12,7 +12,7 @@ enum class CreatorMode(
     /** Stored value. */
     val id: String,
 ) {
-    /** "Make a game with AI": the AI tab first, and new games start from the wizard. */
+    /** "Make a game with AI": the AI tab first; the first run opens the wizard, and the Project menu offers it. */
     WithAi("ai"),
 
     /** "Build it myself": no AI tab, a small Ask AI button, and a guided first level. */

@@ -80,7 +80,7 @@ data class WizardChoices(
      */
     fun prompt(): String =
         buildList {
-            add("Make a ${type.label.lowercase()} game: ${type.pitch.lowercase()}. Study the ${type.example} example first.")
+            add("Make this kind of game: ${type.label.lowercase()}, ${type.pitch.lowercase()}. Study the ${type.example} example first.")
             add(
                 when (style) {
                     GameStyle.Kit -> {

@@ -20,8 +20,8 @@ interface BrowserStorage {
 /**
  * The web Studio's secret store. The session itself is an HttpOnly cookie that page scripts cannot read, so the page
  * keeps only what a reload needs to show the creator signed in: the server address, the placeholder token
- * [AccountClient.COOKIE_SESSION] and who is signed in, plus the creator's [CreatorMode]. A real token or an AI model key is never written to [storage];
- * those stay in memory until the tab closes, as before.
+ * [AccountClient.COOKIE_SESSION] and who is signed in, plus the creator's [CreatorMode]. A real token or an AI model
+ * key is never written to [storage]; those stay in memory until the tab closes, as before.
  */
 class BrowserSessionStore(
     private val storage: BrowserStorage,

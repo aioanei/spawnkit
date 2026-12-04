@@ -837,6 +837,9 @@ class EditorState(
         sceneId = project.scenes.first().id
         camera = CameraView(zoom = 1.0)
         message = project.capabilityProblems(engine.runtime).firstOrNull()
+        // The first-level guide is per game: a game that already has ground, a hero and a coin does not need it.
+        played = false
+        guideDismissed = FirstLevelSteps.dropLast(1).all { it.done(this) }
     }
 }
 

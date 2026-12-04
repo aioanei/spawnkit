@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -131,6 +132,49 @@ class ExperiencesUiTest {
         }
 
     @Test
+    fun switchingBackToBuildItMyselfHidesTheAiTabAgain() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            val secrets = MemorySecretStore().apply { write(CreatorMode.NAME, CreatorMode.Plain.id) }
+            val session = ProjectSession(NoFiles())
+            setContent {
+                MaterialTheme(
+                    colorScheme = darkColorScheme(),
+                ) { EditorScreen(session.state, projectSession = session, secrets = secrets) }
+            }
+            tap("ask-ai")
+            assertTrue(has("tab:AI"))
+            tap("project-menu")
+            tap("project-mode")
+            tap("project-menu")
+            tap("project-mode")
+            assertEquals(CreatorMode.Plain, CreatorModeState(secrets).mode)
+            assertTrue(!has("tab:AI"), "Build it myself starts without the AI tab again")
+        }
+
+    @Test
+    fun theFirstLevelGuideStartsOverForEachNewGame() {
+        val state = EditorState()
+        state.guideDismissed = true
+        state.startPlay()
+        state.loadProject(EditorState().project)
+        assertTrue(!state.guideDismissed && !state.played, "a blank game gets the guide from the start")
+        val kit = EditorState()
+        for (piece in listOf("grass-ground", "hero-side", "coin")) {
+            kit.applyCatalog(
+                "add_kit_piece",
+                mapOf(
+                    "scene" to kit.sceneId,
+                    "piece" to piece,
+                    "x" to 0.0,
+                    "y" to 0.0,
+                ),
+            )
+        }
+        state.loadProject(kit.project)
+        assertTrue(state.guideDismissed, "a game that already has ground, a hero and a coin does not need it")
+    }
+
+    @Test
     fun aPhoneCreatorWalksThroughTheWizard() = wizard(compact = true)
 
     @Test
@@ -174,7 +218,7 @@ class ExperiencesUiTest {
                 .File("build/screenshots")
                 .apply { mkdirs() }
                 .resolve("$name.png")
-        val root = if (dialog) onAllNodes(isRoot()).onLast() else onAllNodes(isRoot()).onLast()
+        val root = if (dialog) onAllNodes(isRoot()).onLast() else onAllNodes(isRoot()).onFirst()
         javax.imageio.ImageIO.write(root.captureToImage().toAwtImage(), "png", file)
     }
 }
