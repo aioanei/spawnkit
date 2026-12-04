@@ -19,10 +19,17 @@ private object WebSound : SoundOutput {
 
     private var current: Music? = null
     private var playing: dynamic = null
+    private var calls = 0
 
     @OptIn(ExperimentalEncodingApi::class)
     override fun music(music: Music?) {
-        if (music == current) return
+        if (music == current) {
+            // A browser blocks sound until the visitor interacts with the page: try again about once a second.
+            if (playing != null && ++calls % 60 == 0 && playing.paused == true) {
+                js("(function (a) { try { var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} })")(playing)
+            }
+            return
+        }
         current = music
         try {
             playing?.pause()

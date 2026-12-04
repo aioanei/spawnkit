@@ -50,6 +50,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.spawnkit.gameplay.StandardActions
 import dev.spawnkit.graphics.CameraView
 import dev.spawnkit.graphics.Graphics2D
@@ -315,6 +318,28 @@ private fun PlayLoop(
     session: PlaySession,
     sound: SoundOutput,
 ) {
+    // Music stops while the app or the browser tab is put away, and starts again when it comes back (#147).
+    var away by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, sound) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> {
+                        away = true
+                        sound.music(null)
+                    }
+
+                    Lifecycle.Event.ON_START -> {
+                        away = false
+                    }
+
+                    else -> {}
+                }
+            }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(session) {
         val stepNanos = 1_000_000_000L / 60
         var last = withFrameNanos { it }
@@ -333,7 +358,7 @@ private fun PlayLoop(
                 }
                 session.effects.takeSounds().forEach(sound::play)
                 // The scene's song loops; the same song again keeps playing, another scene's song replaces it (#147).
-                sound.music(session.music)
+                sound.music(if (away) null else session.music)
                 session.frame++
             }
         }

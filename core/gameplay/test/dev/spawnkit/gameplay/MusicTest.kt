@@ -81,6 +81,27 @@ class MusicTest {
     }
 
     @Test
+    fun aMusicPieceTakesMusicOffOtherObjectsWithoutRemovingThem() {
+        val player =
+            assertIs<OperationResult.Applied>(
+                editor.apply(
+                    EditOperation.AddObject(
+                        scene,
+                        "Player",
+                        components = listOf(ComponentDoc("gameplay:tag", mapOf("tag" to "player")), ComponentDoc("gameplay:music")),
+                    ),
+                ),
+            ).createdIds.single()
+
+        put("music-spooky")
+
+        val kept = editor.project.scene(scene)!!.find(player)!!
+        assertTrue(kept.component("gameplay:tag") != null, "the player stays")
+        assertNull(kept.component("gameplay:music"), "only its music goes")
+        assertEquals(Music.SPOOKY, played())
+    }
+
+    @Test
     fun theMusicComponentIsDescribedForTheInspectorAndAgents() {
         val descriptor = engine.gameplay.musicDescriptor
         assertEquals(listOf("melody", "bass", "drums", "tempo", "scale", "volume"), descriptor.properties.map { it.id })

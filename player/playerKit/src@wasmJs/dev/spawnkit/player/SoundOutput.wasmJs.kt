@@ -17,10 +17,15 @@ private object WebSound : SoundOutput {
     }
 
     private var current: Music? = null
+    private var calls = 0
 
     @OptIn(ExperimentalEncodingApi::class)
     override fun music(music: Music?) {
-        if (music == current) return
+        if (music == current) {
+            // A browser blocks sound until the visitor interacts with the page: try again about once a second.
+            if (music != null && ++calls % RETRY_EVERY == 0) resumeMusic()
+            return
+        }
         current = music
         stopMusic()
         if (music == null || music.silent) return
@@ -34,6 +39,14 @@ private fun loopUri(uri: String): Unit =
         "{ try { var a = new Audio(uri); a.loop = true; globalThis.__spawnkitMusic = a; " +
             "var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }",
     )
+
+private fun resumeMusic(): Unit =
+    js(
+        "{ try { var a = globalThis.__spawnkitMusic; if (a && a.paused) { var p = a.play(); " +
+            "if (p && p.catch) p.catch(function () {}); } } catch (e) {} }",
+    )
+
+private const val RETRY_EVERY = 60
 
 private fun stopMusic(): Unit = js("{ try { if (globalThis.__spawnkitMusic) { globalThis.__spawnkitMusic.pause(); } } catch (e) {} }")
 

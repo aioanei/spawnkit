@@ -11,8 +11,9 @@ import dev.spawnkit.runtime.StateValue
  * the same without it.
  *
  * Each track has [STEPS] steps, one character per step, played as eighth notes at [tempo] beats a minute:
- * - [melody] and [bass]: `1` to `8` are the notes of the [scale] from its lowest (`8` is an octave above `1`), and `.` is a
- *   rest;
+ * - [melody] and [bass]: `1` to `8` are the notes of the [scale] from its lowest, and `.` is a rest. In the bright and
+ *   dark scales `8` is an octave above `1`; the calm scale has five notes to an octave, so there `6` is the octave and
+ *   `8` goes higher;
  * - [drums]: `k` kick, `s` snare, `h` hi-hat, and `.` silence.
  *
  * Other characters are rests, and a track shorter than [STEPS] is padded with rests.

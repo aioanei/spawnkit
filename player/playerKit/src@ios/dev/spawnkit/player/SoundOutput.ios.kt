@@ -62,11 +62,14 @@ private object IosSound : SoundOutput {
     }
 
     override fun music(music: Music?) {
-        if (music == current) return
-        current = music
+        // Called every frame: the same song that is still playing is left alone. After an interruption stopped the
+        // engine (a call, Siri), the player is no longer playing, so the song is scheduled again.
+        val quiet = music == null || music.silent
+        if (music == current && (quiet || musicPlayer.isPlaying())) return
         if (!ready()) return
         musicPlayer.stop()
-        if (music == null || music.silent) return
+        current = music
+        if (music == null || quiet) return
         val samples = SoundBank.song(music)
         val buffer = AVAudioPCMBuffer(pCMFormat = format, frameCapacity = samples.size.toUInt())
         buffer.frameLength = samples.size.toUInt()

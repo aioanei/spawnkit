@@ -900,8 +900,16 @@ public object PixelKit {
         fun music(song: Music) {
             // No picture, but a piece has a size for placing and the shelf: one unit.
             if (size == null) size = 1.0 to 1.0
-            scene.objects.filter { it.component(MUSIC) != null }.forEach {
-                operations += EditOperation.RemoveObject(sceneId, it.id, "Replace the music")
+            // Objects that are only music go; other objects keep everything but their Music.
+            for (other in scene.objects.filter { it.component(MUSIC) != null }) {
+                val onlyMusic = other.components.all { it.componentId == MUSIC || it.componentId == TRANSFORM }
+                val inside = scene.objects.any { it.parent == other.id }
+                operations +=
+                    if (onlyMusic && !inside) {
+                        EditOperation.RemoveObject(sceneId, other.id, "Replace the music")
+                    } else {
+                        EditOperation.RemoveComponent(sceneId, other.id, MUSIC, "Replace the music")
+                    }
             }
             val values =
                 mapOf(

@@ -46,8 +46,8 @@ private object DesktopSound : SoundOutput {
                 }
                 failures = 0
             } catch (_: LineUnavailableException) {
-                // Skip just this sound.
-                if (++failures >= MAX_FAILURES) unavailable = true
+                // Skip just this sound. While music holds a line, a busy line says nothing about the computer.
+                if (musicClip == null && ++failures >= MAX_FAILURES) unavailable = true
             } catch (_: Exception) {
                 unavailable = true
             } catch (_: LinkageError) {
@@ -59,13 +59,17 @@ private object DesktopSound : SoundOutput {
     @Volatile
     private var current: Music? = null
 
+    // When the music last failed to open, in milliseconds; a busy line is tried again a few seconds later.
+    @Volatile
+    private var musicFailedAt = 0L
+
     // Touched only on the worker.
     private var musicClip: Clip? = null
 
     override fun music(music: Music?) {
         if (music == current) return
+        if (unavailable || System.currentTimeMillis() - musicFailedAt < MUSIC_RETRY_MILLIS) return
         current = music
-        if (unavailable) return
         worker.execute {
             musicClip?.close()
             musicClip = null
@@ -81,6 +85,10 @@ private object DesktopSound : SoundOutput {
                 clip.open(AudioFormat(SoundSynth.SAMPLE_RATE.toFloat(), 16, 1, true, false), bytes, 0, bytes.size)
                 clip.loop(Clip.LOOP_CONTINUOUSLY)
                 musicClip = clip
+            } catch (_: LineUnavailableException) {
+                // Busy: forget the song, so a later frame tries again.
+                musicFailedAt = System.currentTimeMillis()
+                current = null
             } catch (_: Exception) {
                 // No music on this computer: the game plays the same without it.
             } catch (_: LinkageError) {
@@ -89,4 +97,5 @@ private object DesktopSound : SoundOutput {
     }
 
     private const val MAX_FAILURES = 20
+    private const val MUSIC_RETRY_MILLIS = 3_000L
 }

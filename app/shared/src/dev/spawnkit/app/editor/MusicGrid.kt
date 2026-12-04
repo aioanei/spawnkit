@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,18 +84,31 @@ internal fun MusicGrid(
             scale = values["scale"] as? String ?: Music.MAJOR,
             volume = values["volume"] as? Long ?: Music.DEFAULT_VOLUME,
         )
-    // Listening follows every change, and stops when the object is no longer shown.
+    // Play plays the game's own music, so Listen steps aside while the game runs.
+    val playing = state.play != null
+    LaunchedEffect(playing) { if (playing) listening = false }
+    // Listening follows every change, and stops when the object is no longer shown. It stops only what it started.
     DisposableEffect(listening, song) {
-        sound.music(if (listening) song else null)
-        onDispose { sound.music(null) }
+        if (listening) {
+            sound.music(song)
+            onDispose { sound.music(null) }
+        } else {
+            onDispose {}
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("music-grid")) {
-        OutlinedButton({ listening = !listening }, Modifier.testTag("music-listen")) {
-            Text(if (listening) "Stop listening" else "Listen")
+        if (!playing) {
+            OutlinedButton({ listening = !listening }, Modifier.testTag("music-listen")) {
+                Text(if (listening) "Stop listening" else "Listen")
+            }
         }
         for (track in Track.entries) {
             // A new Music component stores no tracks yet: it plays, and shows, the default song.
-            val steps = Music.steps(values[track.property] as? String ?: track.default(song))
+            // Anything but a note, a drum or a rest plays as a rest, so it shows as one.
+            val steps =
+                Music.steps(values[track.property] as? String ?: track.default(song)).map { step ->
+                    if (track.choices.any { it.first == step }) step else '.'
+                }
             Text(track.label, style = MaterialTheme.typography.labelMedium)
             for (line in 0 until Music.STEPS / LINE) {
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
