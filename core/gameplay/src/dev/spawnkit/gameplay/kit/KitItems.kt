@@ -224,6 +224,33 @@ internal object KitItems {
             """,
         )
 
+    /** Two beamed notes, the Music pieces' picture (#147). */
+    val note: PixelSheet =
+        kitSheet(
+            "note",
+            "Music note",
+            16,
+            16,
+            """
+            ................
+            .....kkkkkkkkkk.
+            .....kmmmmmmmmk.
+            .....kmkkkkkkmk.
+            .....kmk....kmk.
+            .....kmk....kmk.
+            .....kmk....kmk.
+            .....kmk....kmk.
+            .....kmk....kmk.
+            ..kkkkmk.kkkkmk.
+            .kmwmmmk.kmwmmk.
+            kmmmmmmk.kmmmmmk
+            kmmmmmmk.kmmmmmk
+            .kmmmmk...kmmmk.
+            ..kkkk.....kkk..
+            ................
+            """,
+        )
+
     /** A flag waving on its pole. */
     val flag: PixelSheet =
         kitSheet(

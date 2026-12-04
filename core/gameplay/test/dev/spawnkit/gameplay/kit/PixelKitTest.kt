@@ -159,6 +159,11 @@ class PixelKitTest {
             assertIs<OperationResult.Applied>(put(piece.id, 1.0, 2.0), piece.id)
             assertEquals("Add ${piece.name}", editor.undoLabel, piece.id)
             assertEquals(emptyMap(), play().diagnostics, "${piece.id}: its rules have no problems")
+            if (objects().none { it.component("graphics:sprite") != null }) {
+                // Only music is heard and not seen (#147).
+                assertTrue(objects().single().component("gameplay:music") != null, "${piece.id}: has a picture or music")
+                continue
+            }
             val sprite =
                 objects().first { it.component("graphics:sprite") != null }.component("graphics:sprite")!!.values
             assertEquals(true, sprite["pixelated"], "${piece.id}: pixelated")

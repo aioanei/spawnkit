@@ -647,6 +647,80 @@ public class Gameplay internal constructor(
             )
         }
 
+    /** Background music (#147). */
+    public val music: ComponentType<Music> =
+        builder.component(
+            "gameplay:music",
+            AuthoringInfo(
+                "Music",
+                "Background music: a short song that loops while this object is in the scene being played",
+                "Sound",
+            ),
+            MusicCodec,
+            // New in #147: worlds without it keep their saved-state fingerprint.
+            hashWhenEmpty = false,
+        )
+
+    /** Descriptor of [music]. */
+    public val musicDescriptor: ComponentDescriptor<Music> =
+        builder.describe(music) {
+            create { Music() }
+            property(
+                "melody",
+                ValueKind.Text(maxLength = Music.STEPS),
+                AuthoringInfo(
+                    "Melody",
+                    "${Music.STEPS} steps of the tune: 1 to 8 are notes of the scale from low to high, and . is a rest.",
+                ),
+                Music.SUNNY.melody,
+                { it.melody },
+                { m, v -> m.copy(melody = v) },
+                examples = listOf(Music.SUNNY.melody, Music.SPOOKY.melody),
+            )
+            property(
+                "bass",
+                ValueKind.Text(maxLength = Music.STEPS),
+                AuthoringInfo("Bass", "${Music.STEPS} steps of low notes: 1 to 8 are notes of the scale, and . is a rest."),
+                Music.SUNNY.bass,
+                { it.bass },
+                { m, v -> m.copy(bass = v) },
+                examples = listOf(Music.SUNNY.bass, Music.SPOOKY.bass),
+            )
+            property(
+                "drums",
+                ValueKind.Text(maxLength = Music.STEPS),
+                AuthoringInfo("Drums", "${Music.STEPS} steps of the beat: k is a kick, s a snare, h a hi-hat, and . is silence."),
+                Music.SUNNY.drums,
+                { it.drums },
+                { m, v -> m.copy(drums = v) },
+                examples = listOf(Music.SUNNY.drums, Music.SPOOKY.drums),
+            )
+            property(
+                "tempo",
+                ValueKind.WholeNumber(Music.MIN_TEMPO, Music.MAX_TEMPO, step = 10),
+                AuthoringInfo("Tempo", "Beats a minute; each step is half a beat."),
+                Music.DEFAULT_TEMPO,
+                { it.tempo },
+                { m, v -> m.copy(tempo = v) },
+            )
+            property(
+                "scale",
+                ValueKind.Choice(Music.SCALES.map { (id, label) -> ChoiceOption(id, label) }),
+                AuthoringInfo("Scale", "Which notes 1 to 8 are: bright, dark or calm."),
+                Music.MAJOR,
+                { it.scale },
+                { m, v -> m.copy(scale = v) },
+            )
+            property(
+                "volume",
+                ValueKind.WholeNumber(0, 100, step = 10),
+                AuthoringInfo("Volume", "How loud the music is, from 0 to 100; sound effects stay as they are."),
+                Music.DEFAULT_VOLUME,
+                { it.volume },
+                { m, v -> m.copy(volume = v) },
+            )
+        }
+
     init {
         // After rules, so a rule that changes the speed takes effect in the same moment.
         builder.system("gameplay:motion", after = setOf("program:execute")) { MotionSystem() }

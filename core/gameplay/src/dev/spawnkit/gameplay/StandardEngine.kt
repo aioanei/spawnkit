@@ -181,6 +181,12 @@ public class StandardEngine(
         graphics.translate(world, entity, x - at.x, y - at.y)
     }
 
+    /**
+     * The song players loop while [world] plays (#147): the Music of the first object that has it, or `null` for none.
+     * Removing that object, or going to a scene without one, stops the music.
+     */
+    public fun music(world: World): Music? = world.entities(gameplay.music).firstNotNullOfOrNull { world.get(it, gameplay.music) }
+
     /** Objects of [world] that are safe after a hit (see [Health]), which players show blinking. */
     public fun safeAfterHit(world: World): List<EntityHandle> =
         world.entities(gameplay.health).filter { world.get(it, gameplay.health)?.safe == true }

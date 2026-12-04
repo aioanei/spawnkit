@@ -153,6 +153,7 @@ class PixelSheetTest {
                 "flag",
                 "door",
                 "hourglass",
+                "note",
                 "grass-ground",
                 "dirt",
                 "brick",
