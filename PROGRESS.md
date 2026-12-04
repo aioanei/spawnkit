@@ -22,8 +22,15 @@
   `ios-app` and `ios-simulator`.
 - **Known limitations.**
   - Copy keeps a reference, not a snapshot, so copy, delete, paste does not work.
-  - Signing in from the wizard's last step closes the wizard, and the choices must be made again.
+    - A snapshot paste (PR #144) was closed unmerged: it would be a builder-only path (ADR-0009).
+    - The proper fix is a catalog operation that both the builder and agents use, such as moving an object to
+      another scene.
   - The first-level guide is the same for every game type.
+- **Follow-ups merged the same day.**
+  - Signing in from the wizard's last step keeps the choices (PR #143). The account screen's "Back to my game
+    choices" reopens the wizard as it was.
+  - The iOS `ios-app` launch step retries once, with a warning (PR #145). Its intermittent "not a known/supported
+    destination" failure is not caused by the device choice.
 - **Next.** K4 (PR #133) after the `v0.1.0-contest` tag. Merge main into it first, then rerun CI.
 
 ## Checkpoint — tools Bundle A, game feel (2026-12-02)
