@@ -78,6 +78,7 @@ fun Inspector(
         }
         NameField(state, obj)
         GroupRow(state, obj)
+        SceneRow(state, obj)
         if (onAskAi != null) AskAiButton { onAskAi("Help me change ${obj.name}.") }
         for (doc in obj.components) {
             val descriptor =
@@ -145,6 +146,44 @@ private fun GroupRow(
                         },
                         Modifier.testTag("move-into:${group.name}"),
                     ) { Text(group.name) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * "Move to scene…" (#135): moves the object, with everything inside it, to another scene with the `move_to_scene`
+ * operation agents use, then follows it there. Shown when the game has more than one scene.
+ */
+@Composable
+private fun SceneRow(
+    state: EditorState,
+    obj: ObjectDoc,
+) {
+    val others = state.project.scenes.filter { it.id != state.sceneId }
+    if (others.isEmpty()) return
+    var open by remember(obj.id) { mutableStateOf(false) }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("In ${state.scene.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            TextButton({ open = !open }, Modifier.testTag("move-to-scene")) { Text("Move to scene…") }
+        }
+        if (open) {
+            Text(
+                "Choose a scene. ${obj.name} and everything inside it go there, with their rules.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (scene in others) {
+                    OutlinedButton(
+                        {
+                            open = false
+                            state.moveToScene(obj.id, scene.id)
+                        },
+                        Modifier.testTag("move-to-scene:${scene.id}"),
+                    ) { Text(scene.name) }
                 }
             }
         }

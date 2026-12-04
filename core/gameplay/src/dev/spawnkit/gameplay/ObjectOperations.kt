@@ -18,7 +18,49 @@ import dev.spawnkit.runtime.AuthoringInfo
  */
 public object ObjectOperations {
     /** The entries. */
-    public val catalog: OperationCatalog by lazy { OperationCatalog(listOf(moveIntoSpec, copyToSceneSpec)) }
+    public val catalog: OperationCatalog by lazy { OperationCatalog(listOf(moveIntoSpec, copyToSceneSpec, moveToSceneSpec)) }
+
+    /**
+     * Moves object [objectId] of scene [fromSceneId], with everything inside it, its components and its rules, to the top
+     * level of another scene [toSceneId] as one undo step (#135): a copy there, where it is on screen, and the original
+     * removed. Throws [IllegalArgumentException] with a plain-language message when the move is not possible.
+     */
+    public fun moveToScene(
+        project: Project,
+        fromSceneId: String,
+        objectId: String,
+        toSceneId: String,
+    ): EditOperation {
+        require(fromSceneId != toSceneId) { "It is already in that scene" }
+        val copy = copyToScene(project, fromSceneId, objectId, toSceneId) as EditOperation.Batch
+        val name = project.scene(fromSceneId)?.find(objectId)?.name ?: "the object"
+        val to = project.scene(toSceneId)?.name ?: "the other scene"
+        val label = "Move $name to $to"
+        return EditOperation.Batch(copy.operations + EditOperation.RemoveObject(fromSceneId, objectId, label), label)
+    }
+
+    private val moveToSceneSpec =
+        OperationSpec(
+            "move_to_scene",
+            AuthoringInfo(
+                "Move to a scene",
+                "Moves an object and everything inside it, with its components and rules, to another scene, where it is on " +
+                    "screen. It is no longer in the scene it came from.",
+                "Objects",
+            ),
+            listOf(
+                sceneParameter(),
+                objectParameter(),
+                Parameter("to_scene", "To scene", "ID of the scene to move it to, for example scene-2.", ParameterType.Scene),
+            ),
+            listOf("Move the boss to level 2", "Put the key in the bonus scene instead"),
+        ) {
+            try {
+                moveToScene(project, text("scene"), text("object"), text("to_scene"))
+            } catch (problem: IllegalArgumentException) {
+                reject(problem.message ?: "That object cannot be moved")
+            }
+        }
 
     /**
      * Copies object [objectId] of scene [fromSceneId], with everything inside it, its components and its rules, to the

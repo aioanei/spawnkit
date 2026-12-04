@@ -41,6 +41,54 @@ class CopyToSceneTest {
     )
 
     @Test
+    fun movingToAnotherSceneTakesTheObjectAndItsChildrenAcrossInOneStep() {
+        val button = add("Button")
+        add("Label", parent = button)
+        val rule = Rule(Condition.Tapped, actions = listOf(Action.GoToScene(second)))
+        editor.apply(EditOperation.SetRules(first, button, RuleBlocks.compile(listOf(rule))))
+
+        val moved =
+            editor.apply(
+                engine.operations.build(
+                    "move_to_scene",
+                    mapOf("scene" to first, "object" to button, "to_scene" to second),
+                    editor.catalogContext(),
+                ),
+            )
+
+        assertIs<OperationResult.Applied>(moved)
+        assertEquals(emptyList(), editor.project.scene(first)!!.objects, "gone from where it was")
+        val arrived = editor.project.scene(second)!!.objects
+        assertEquals(listOf("Button", "Label"), arrived.map { it.name })
+        assertEquals(listOf(RuleItem.Blocks(rule)), RuleBlocks.decompile(arrived[0].rules))
+        assertEquals(2.0, arrived[0].component("graphics:transform")!!.values["x"], "not shifted: it is the same object")
+        assertEquals("Move Button to Level 2", editor.undoLabel)
+        editor.undo()
+        assertEquals(
+            listOf("Button", "Label"),
+            editor.project
+                .scene(first)!!
+                .objects
+                .map { it.name },
+        )
+        assertEquals(emptyList(), editor.project.scene(second)!!.objects)
+    }
+
+    @Test
+    fun movingIntoTheSameSceneIsExplained() {
+        val coin = add("Coin")
+        val result =
+            editor.apply(
+                engine.operations.build(
+                    "move_to_scene",
+                    mapOf("scene" to first, "object" to coin, "to_scene" to first),
+                    editor.catalogContext(),
+                ),
+            )
+        assertEquals("It is already in that scene", assertIs<OperationResult.Rejected>(result).message)
+    }
+
+    @Test
     fun anObjectInsideAGroupArrivesWhereItIsOnScreen() {
         val button = add("Button")
         val label = add("Label", parent = button)

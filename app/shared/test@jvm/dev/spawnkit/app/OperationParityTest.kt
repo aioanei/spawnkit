@@ -239,6 +239,15 @@ class OperationParityTest {
                     },
                     { target("Coin") + ("to_scene" to sceneId) },
                 ),
+            "move_to_scene" to
+                Case(
+                    { select("Coin") },
+                    {
+                        tap("move-to-scene")
+                        tap("move-to-scene:${it.sceneNamed("Bonus")}")
+                    },
+                    { target("Coin") + ("to_scene" to sceneNamed("Bonus")) },
+                ),
             "move_into" to
                 Case(
                     { select("Coin") },

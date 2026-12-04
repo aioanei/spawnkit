@@ -496,6 +496,22 @@ class EditorState(
         return apply(engine.operations.build("move_into", arguments, editor.catalogContext()))
     }
 
+    /**
+     * Moves object [objectId], with everything inside it, to scene [toSceneId] with the `move_to_scene` operation agents
+     * use (#135), then follows it there and selects it.
+     */
+    fun moveToScene(
+        objectId: String,
+        toSceneId: String,
+    ): OperationResult {
+        val result = applyCatalog("move_to_scene", mapOf("scene" to sceneId, "object" to objectId, "to_scene" to toSceneId))
+        if (result is OperationResult.Applied) {
+            sceneId = toSceneId
+            selection = result.createdIds.firstOrNull()
+        }
+        return result
+    }
+
     fun undo() {
         editor.undo()
         message = null

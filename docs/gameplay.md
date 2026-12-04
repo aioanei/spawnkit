@@ -584,7 +584,10 @@ A banner on the scene says what a drag does, with **Done** to go back to selecti
 - **Paste object** (Ctrl+V) copies it, with everything inside it, its components and its rules, to the top level of
   the scene being edited, as one undo step. Pasting into the same scene moves the copy one unit right and down.
 - **Duplicate** (Ctrl+D) still copies within a scene.
-- **Agents** use `copy_to_scene`.
+- **Move to scene…** in the inspector moves the object, with everything inside it and its rules, to another scene
+  where it is on screen, as one undo step, and follows it there. Copy keeps a reference to the object, so this is the
+  way to take something out of one scene and put it in another.
+- **Agents** use `copy_to_scene` and `move_to_scene`.
 
 ### Play from here and show boxes
 
@@ -607,7 +610,8 @@ A banner on the scene says what a drag does, with **Done** to go back to selecti
   - one drag paints a row of bricks, and erasing the middle and undoing work;
   - copy and paste reach a new scene;
   - Play from here starts the hero at the tap, and Boxes turns on while playing.
-- `OperationParityTest`: `paint_tiles`, `erase_tiles` and `copy_to_scene`, by hand and through the agent tools.
+- `OperationParityTest`: `paint_tiles`, `erase_tiles`, `copy_to_scene` and `move_to_scene`, by hand and through the
+  agent tools.
 
 ## Story and progress: timers, dialogue, keys, doors and checkpoints (#136)
 
