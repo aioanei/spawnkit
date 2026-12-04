@@ -25,7 +25,9 @@ cd /tmp/forest-release
 Use `kotlin.bat` on Windows. The generator finishes by running `./kotlin check android-release -m player-android`,
 which validates the package with the standard engine, checks the PNG, and prepares the embedded game and launcher
 resources; the Android build cannot run that step by itself, so run the check again after changing anything under
-`player-android/game`. `--no-prepare` leaves it to you. The launcher icon must be square and 512 to 1024 pixels on each side.
+`player-android/game`. The generator creates the destination only after the check passes, so you can fix rejected
+inputs and retry at the same path. `--no-prepare` writes the workspace for manual validation. The launcher icon must
+be square and 512 to 1024 pixels on each side.
 The build produces a debug APK for installation. The package command produces an unsigned release AAB.
 
 The generator takes the wrapper, templates, dependency catalog and runtime sources from one Git commit. It writes the
