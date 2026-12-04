@@ -56,7 +56,13 @@ internal object PresetRecipes {
                 ok(
                     state.applyCatalog(
                         "set_property",
-                        mapOf("scene" to scene.id, "object" to music, "component" to "gameplay:music", "property" to property, "value" to value),
+                        mapOf(
+                            "scene" to scene.id,
+                            "object" to music,
+                            "component" to "gameplay:music",
+                            "property" to property,
+                            "value" to value,
+                        ),
                     ),
                 )
             }
