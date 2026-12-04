@@ -1,5 +1,31 @@
 # SpawnKit progress
 
+## Current checkpoint — game-making tools reviewed and merged (2026-12-04)
+
+- **Merged.** The tools [plan](docs/design/2026-12-02-game-tools-proposal.md) (PR #131) and its four PRs, in order:
+  - game feel: sounds, screen effects, hearts (#137);
+  - building faster: tile brush, copy and paste, play from here, boxes (#138);
+  - story and progress: timers, dialogue, keys, doors, checkpoints (#140);
+  - the two ways to create: first-run choice, AI wizard, Build it myself (#141).
+- **Review.** On 2026-12-04 the owner asked for these to be reviewed and merged without waiting for them. A code review of each PR found real bugs,
+  fixed before merging; each PR's "Review fixes" section lists them. The main ones:
+  - Requests of removed objects use a per-session `RequestWatch`, so the engine holds no world state.
+  - "Hearts is" checks Has health first.
+  - Erase removes only kit tiles.
+  - Brush and Play from here pan and zoom.
+  - Grouped players restart and play from the right place.
+  - A held Jump no longer skips lines.
+  - The kit checkpoint does not celebrate after every restart.
+  - The AI tab hides again in Build it myself.
+- **Evidence.** For every PR, Toolchain `check ktlint` and `test -p jvm -p android` passed locally, plus `-p mingwX64`
+  where `core/*` changed. All CI checks were green before each merge: `build`, `kotlin-toolchain`, `android-release`,
+  `ios-app` and `ios-simulator`.
+- **Known limitations.**
+  - Copy keeps a reference, not a snapshot, so copy, delete, paste does not work.
+  - Signing in from the wizard's last step closes the wizard, and the choices must be made again.
+  - The first-level guide is the same for every game type.
+- **Next.** K4 (PR #133) after the `v0.1.0-contest` tag. Merge main into it first, then rerun CI.
+
 ## Checkpoint — tools Bundle A, game feel (2026-12-02)
 
 - **Approved plan.** The owner approved all three tool bundles, then the two creation experiences

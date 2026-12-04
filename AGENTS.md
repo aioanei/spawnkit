@@ -58,8 +58,9 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   direction in the builder, player chrome and Arcade ([design](docs/design/2026-12-01-c19-grayscale.md)). Then
   sign-in that stays signed in (PR #130, [design](docs/design/2026-12-01-sign-in.md)). Track K: K3 iOS app (PR #126)
   and K5 Android release workspace (PR #127) are merged; K4, retiring Gradle, is PR #133 and merges only after the
-  contest tag. Next tools: [proposal](https://github.com/aioanei/spawnkit/pull/131), waiting for the owner. Check the
-  latest checkpoint in `PROGRESS.md` before continuing.
+  contest tag. Game-making tools ([plan](docs/design/2026-12-02-game-tools-proposal.md), PR #131) are merged:
+  game feel (PR #137), building faster (PR #138), story and progress (PR #140) and the two ways to create (PR #141).
+  Check the latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.
 - **Preserve:** completed work and player checkpoint `b2bf830` on `feat/6-player-shells`.
