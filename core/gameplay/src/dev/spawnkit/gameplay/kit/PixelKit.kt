@@ -898,6 +898,8 @@ public object PixelKit {
          * so it is not seen in the game; it is in the object list.
          */
         fun music(song: Music) {
+            // No picture, but a piece has a size for placing and the shelf: one unit.
+            if (size == null) size = 1.0 to 1.0
             scene.objects.filter { it.component(MUSIC) != null }.forEach {
                 operations += EditOperation.RemoveObject(sceneId, it.id, "Replace the music")
             }

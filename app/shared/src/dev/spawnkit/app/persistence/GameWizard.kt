@@ -105,6 +105,14 @@ data class WizardChoices(
                     ", with a title screen and win and lose scenes.",
             )
             add("Give it feel: sounds and sparkles for collecting, a hit sound and a shake when hurt, and a power-up sound for winning.")
+            // Background music (#147) matching the mood.
+            add(
+                if (mood == GameMood.Spooky) {
+                    "Add the spooky music kit piece to each level."
+                } else {
+                    "Add the music kit piece to each level, and change its tune to suit a ${mood.label.lowercase()} game."
+                },
+            )
         }.joinToString(" ")
 }
 

@@ -105,7 +105,7 @@ public data class Music(
             Music(melody = "1.2.3.2.1...5.4.", bass = "1.......6...5...", drums = "k...s...k.k.s...", tempo = 90, scale = MINOR)
 
         /** [track] cut or padded to [STEPS] characters. */
-        internal fun steps(track: String): List<Char> = List(STEPS) { track.getOrElse(it) { '.' } }
+        public fun steps(track: String): List<Char> = List(STEPS) { track.getOrElse(it) { '.' } }
 
         private fun notes(track: String): List<Int?> = steps(track).map { c -> c.digitToIntOrNull()?.takeIf { it in 1..NOTES }?.minus(1) }
 

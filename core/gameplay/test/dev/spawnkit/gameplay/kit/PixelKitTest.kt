@@ -162,6 +162,7 @@ class PixelKitTest {
             if (objects().none { it.component("graphics:sprite") != null }) {
                 // Only music is heard and not seen (#147).
                 assertTrue(objects().single().component("gameplay:music") != null, "${piece.id}: has a picture or music")
+                assertTrue(piece.width > 0 && piece.height > 0, "${piece.id}: has a size")
                 continue
             }
             val sprite =
