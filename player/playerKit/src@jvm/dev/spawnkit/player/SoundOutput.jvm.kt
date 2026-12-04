@@ -5,6 +5,7 @@ import java.util.concurrent.Executors
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.LineEvent
+import javax.sound.sampled.LineUnavailableException
 
 /**
  * Plays sounds through Java Sound on a background thread; a computer without a sound device stays silent. The system
@@ -19,6 +20,9 @@ private object DesktopSound : SoundOutput {
     @Volatile
     private var unavailable = System.getProperty("spawnkit.sound") == "off"
 
+    // Busy lines fail now and then (overlapping sounds without a software mixer): only a run of failures means no sound.
+    private var failures = 0
+
     override fun play(sound: SoundEffect) {
         if (unavailable) return
         val samples = SoundBank.samples(sound)
@@ -30,9 +34,18 @@ private object DesktopSound : SoundOutput {
                     bytes[2 * i + 1] = (sample.toInt() shr 8).toByte()
                 }
                 val clip = AudioSystem.getClip()
-                clip.addLineListener { if (it.type == LineEvent.Type.STOP) clip.close() }
-                clip.open(AudioFormat(SoundSynth.SAMPLE_RATE.toFloat(), 16, 1, true, false), bytes, 0, bytes.size)
-                clip.start()
+                try {
+                    clip.addLineListener { if (it.type == LineEvent.Type.STOP) clip.close() }
+                    clip.open(AudioFormat(SoundSynth.SAMPLE_RATE.toFloat(), 16, 1, true, false), bytes, 0, bytes.size)
+                    clip.start()
+                } catch (busy: LineUnavailableException) {
+                    clip.close()
+                    throw busy
+                }
+                failures = 0
+            } catch (_: LineUnavailableException) {
+                // Skip just this sound.
+                if (++failures >= MAX_FAILURES) unavailable = true
             } catch (_: Exception) {
                 unavailable = true
             } catch (_: LinkageError) {
@@ -40,4 +53,6 @@ private object DesktopSound : SoundOutput {
             }
         }
     }
+
+    private const val MAX_FAILURES = 20
 }

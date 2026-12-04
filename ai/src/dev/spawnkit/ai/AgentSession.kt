@@ -330,7 +330,8 @@ public class AgentSession(
             "Give games feel: Play sound (presets such as Coin, Jump, Hit and Power-up, with pitch, length, crunch and a " +
                 "variation number) and the Shake the camera, Flash the screen, Burst and Blink blocks. For hearts instead of " +
                 "restarting at every hit, add the hearts kit piece: it gives the player Health, and enemies, spikes and water " +
-                "then Take damage; use Health is = 0 for losing. For stories, Say shows a line the player taps away; the door, " +
+                "then Take damage; use Health is = 0 for losing. For stories, Say shows a line the player taps away; give it a " +
+                "condition that happens once (Key pressed, Game starts, or a number guard), never Touching alone; the door, " +
                 "checkpoint and timer kit pieces add locked doors, restart points and a countdown."
         private const val TOP_DOWN_ADVICE =
             "For top-down games use the top-down Hero (Controls) with a camera whose view is depth; " +

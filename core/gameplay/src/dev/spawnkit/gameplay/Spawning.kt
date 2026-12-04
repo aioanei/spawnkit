@@ -182,6 +182,8 @@ public data class EngineRequests(
     public val lines: List<DialogueLine> = emptyList(),
     /** Where a checkpoint was saved, the last one this moment (#136), or `null`. */
     public val checkpoint: Pair<Double, Double>? = null,
+    /** The object whose rule saved [checkpoint], or `null`. */
+    public val checkpointBy: EntityHandle? = null,
 )
 
 /** The tag of an authored object, normalised, or `null`. */

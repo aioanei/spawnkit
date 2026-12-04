@@ -85,22 +85,27 @@ public class StandardEngine(
      */
     public fun takeSceneRequest(world: World): String? = takeRequests(world).scene
 
-    // The rules of the world last asked, so requests of objects removed since (a collected coin that plays a sound and
-    // goes) are still delivered: removing an object drops its rules, but this keeps their requests.
-    private var watched: World? = null
-    private var watchedRules: List<Pair<EntityHandle, ProgramInstance>> = emptyList()
-
     /**
      * What the rules asked for during the last ticks of [world]: a scene change (the last request wins), copies to
      * spawn, purchases, sounds and screen effects, in order. Delivered requests are acknowledged, so each is returned
-     * once. Requests of objects removed since the previous call for the same world are included, so call it after every
-     * tick (and once on a fresh world) to catch an object that asks and removes itself in the same moment.
+     * once. With a [watch], requests of objects removed since its previous call for the same world are included, so
+     * call it after every tick (and once on a fresh world) to catch an object that asks and removes itself in the same
+     * moment. Each caller keeps its own [RequestWatch], so the engine holds no state of any world.
      */
-    public fun takeRequests(world: World): EngineRequests {
-        val alive = world.entities(programs.behavior).mapNotNull { entity -> world.get(entity, programs.behavior)?.let { entity to it } }
-        val removed = if (watched === world) watchedRules.filter { (entity, _) -> !world.isAlive(entity) } else emptyList()
-        watched = world
-        watchedRules = alive
+    public fun takeRequests(
+        world: World,
+        watch: RequestWatch? = null,
+    ): EngineRequests {
+        val alive = rulesOf(world)
+        val removed =
+            if (watch != null &&
+                watch.world === world
+            ) {
+                watch.rules.filter { (entity, _) -> !world.isAlive(entity) }
+            } else {
+                emptyList()
+            }
+        watch?.remember(world, alive)
         var scene: String? = null
         val spawns = mutableListOf<SpawnRequest>()
         val purchases = mutableListOf<PurchaseRequest>()
@@ -108,6 +113,7 @@ public class StandardEngine(
         val screen = mutableListOf<ScreenRequest>()
         val lines = mutableListOf<DialogueLine>()
         var checkpoint: Pair<Double, Double>? = null
+        var checkpointBy: EntityHandle? = null
         for ((entity, instance) in removed + alive) {
             val pending = instance.pendingEffects
             if (pending.isEmpty()) continue
@@ -139,7 +145,10 @@ public class StandardEngine(
 
                     RuleBlocks.CHECKPOINT -> {
                         val (x, y) = payload.split('\n').map { it.toDoubleOrNull() } + listOf(null, null)
-                        if (x != null && y != null) checkpoint = x to y
+                        if (x != null && y != null) {
+                            checkpoint = x to y
+                            checkpointBy = entity
+                        }
                     }
 
                     RuleBlocks.SCREEN -> {
@@ -149,14 +158,28 @@ public class StandardEngine(
             }
             instance.acknowledgeEffects(pending.last().id)
         }
-        return EngineRequests(scene, spawns, purchases, sounds, screen, lines, checkpoint)
+        return EngineRequests(scene, spawns, purchases, sounds, screen, lines, checkpoint, checkpointBy)
     }
+
+    private fun rulesOf(world: World): List<Pair<EntityHandle, ProgramInstance>> =
+        world.entities(programs.behavior).mapNotNull { entity -> world.get(entity, programs.behavior)?.let { entity to it } }
 
     /** Where [entity] is in [world], with the moves and scales of the objects it is inside; for bursts (#134). */
     public fun position(
         world: World,
         entity: EntityHandle,
     ): Pair<Double, Double> = graphics.worldPose(world, entity).let { it.x to it.y }
+
+    /** Puts [entity] of [world] at world point ([x], [y]), whatever groups it is inside; for Play from here (#135). */
+    public fun moveTo(
+        world: World,
+        entity: EntityHandle,
+        x: Double,
+        y: Double,
+    ) {
+        val at = graphics.worldPose(world, entity)
+        graphics.translate(world, entity, x - at.x, y - at.y)
+    }
 
     /** Objects of [world] that are safe after a hit (see [Health]), which players show blinking. */
     public fun safeAfterHit(world: World): List<EntityHandle> =
@@ -195,7 +218,8 @@ public class StandardEngine(
     /**
      * What players do after each tick of [world], playing scene [sceneId] of [project]: makes the requested copies,
      * passes test purchases to [purchase] (players ask the player to confirm, then call [grant]), sounds to [sound] and
-     * screen effects to [screen], and returns the scene a rule asked for, or `null`.
+     * screen effects to [screen], and returns the scene a rule asked for, or `null`. Pass the session's [watch] (see
+     * [takeRequests]) so objects that ask and remove themselves in the same moment still count.
      */
     public fun handleRequests(
         world: World,
@@ -205,12 +229,15 @@ public class StandardEngine(
         sound: (SoundEffect) -> Unit = {},
         screen: (ScreenRequest) -> Unit = {},
         say: (DialogueLine) -> Unit = {},
-        checkpoint: (Pair<Double, Double>) -> Unit = {},
+        checkpoint: (at: Pair<Double, Double>, by: EntityHandle) -> Unit = { _, _ -> },
+        watch: RequestWatch? = null,
     ): String? {
-        val requests = takeRequests(world)
+        val requests = takeRequests(world, watch)
         requests.lines.forEach(say)
-        requests.checkpoint?.let(checkpoint)
+        requests.checkpoint?.let { at -> requests.checkpointBy?.let { checkpoint(at, it) } }
         requests.spawns.forEach { spawn(world, project, sceneId, it) }
+        // Watch the new copies from their first moment too: a bullet that hits, plays a sound and goes in its first tick.
+        if (requests.spawns.isNotEmpty()) watch?.remember(world, rulesOf(world))
         requests.purchases.forEach(purchase)
         requests.sounds.forEach(sound)
         requests.screen.forEach(screen)
@@ -276,5 +303,25 @@ public class StandardEngine(
 
         /** Most objects a play world holds; spawning stops there, so a runaway spawner cannot exhaust memory. */
         public const val MAX_OBJECTS: Int = 2_000
+    }
+}
+
+/**
+ * The rules of one world as [StandardEngine.takeRequests] last saw them, so the requests of objects removed since (a
+ * collected coin that plays a sound and goes) are still delivered: removing an object drops its rules. A play session
+ * keeps one; it follows whichever world it is passed with and forgets the previous one.
+ */
+public class RequestWatch {
+    internal var world: World? = null
+        private set
+    internal var rules: List<Pair<EntityHandle, ProgramInstance>> = emptyList()
+        private set
+
+    internal fun remember(
+        world: World,
+        rules: List<Pair<EntityHandle, ProgramInstance>>,
+    ) {
+        this.world = world
+        this.rules = rules
     }
 }

@@ -754,10 +754,12 @@ public object RuleBlocks {
             }
 
             is Condition.HealthIs -> {
+                // Checked for health first: reading hearts an object does not have would stop all its rules for good.
+                val who = target(condition.target, s)
                 Expr.Binary(
-                    condition.comparison.op,
-                    Expr.GetProperty(target(condition.target, s), HEALTH_CURRENT, s),
-                    int(condition.value, s),
+                    BinaryOp.And,
+                    call(HAS_HEALTH, s, who),
+                    Expr.Binary(condition.comparison.op, Expr.GetProperty(who, HEALTH_CURRENT, s), int(condition.value, s), s),
                     s,
                 )
             }
@@ -909,8 +911,13 @@ public object RuleBlocks {
         return Rule(conditions.first(), conditions.drop(1), actions)
     }
 
+    // A "hearts" condition is itself `hasHealth(t) and …`, so it stays one condition.
     private fun flatten(expr: Expr): List<Expr> =
-        if (expr is Expr.Binary && expr.op == BinaryOp.And) flatten(expr.left) + expr.right else listOf(expr)
+        if (expr is Expr.Binary && expr.op == BinaryOp.And && !expr.left.isCall(HAS_HEALTH)) {
+            flatten(expr.left) + expr.right
+        } else {
+            listOf(expr)
+        }
 
     private fun recogniseCondition(expr: Expr): Condition? =
         runCatching {
@@ -946,6 +953,10 @@ public object RuleBlocks {
                 expr.isCall("leftArea") -> {
                     val (width, height) = (expr as Expr.CallHost).arguments.map { ((it as Expr.Literal).value as DecimalValue).value }
                     Condition.LeftArea(width, height)
+                }
+
+                expr is Expr.Binary && expr.op == BinaryOp.And && expr.left.isCall(HAS_HEALTH) -> {
+                    (recogniseComparison(expr.right as Expr.Binary) as? Condition.HealthIs)
                 }
 
                 expr is Expr.Binary -> {

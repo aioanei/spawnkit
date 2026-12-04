@@ -5,6 +5,7 @@ import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.buildSceneWorld
 import dev.spawnkit.gameplay.Action
+import dev.spawnkit.gameplay.RequestWatch
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
@@ -176,12 +177,13 @@ public class RuleTrace(
         val counts = LongArray(probes.size)
         val first = arrayOfNulls<Long>(probes.size)
         val ticks = (seconds * TICKS_PER_SECOND).toLong()
+        val watch = RequestWatch()
         for (tick in 1..ticks) {
             val time = (tick - 1).toDouble() / TICKS_PER_SECOND
             val down = input.filter { time >= it.fromSecond && time < it.toSecond }.mapNotNull { engine.actions[it.action] }.toSet()
             world.submitInput(InputFrame(down = down))
             world.step()
-            engine.handleRequests(world, copy, sceneId)
+            engine.handleRequests(world, copy, sceneId, watch = watch)
             probes.forEachIndexed { i, probe ->
                 val value = built.entity(probe.tag)?.let { world.get(it, engine.gameplay.number)?.value } ?: 0L
                 if (value > counts[i]) {

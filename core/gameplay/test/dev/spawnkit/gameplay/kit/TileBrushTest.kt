@@ -104,6 +104,28 @@ class TileBrushTest {
     }
 
     @Test
+    fun halfHighPlanksCanBeErased() {
+        paint("plank", *row(0, 1, 2))
+        erase(1L to 0L)
+        assertEquals(listOf(1.0, 1.0), objects().filter { it.name.startsWith("Plank") }.map { it.number("graphics:sprite", "width") })
+    }
+
+    @Test
+    fun erasingLeavesTheHeartsDisplayAlone() {
+        val placed =
+            engine.operations.build(
+                "add_kit_piece",
+                mapOf("scene" to scene, "piece" to "hearts", "x" to 0.0, "y" to 0.0),
+                editor.catalogContext(),
+            )
+        assertIs<OperationResult.Applied>(editor.apply(placed))
+        paint("brick", *row(0, 1))
+        erase(*row(-1, 0, 1, 2))
+        assertTrue(objects().any { it.name == "Hearts" }, "the hearts are not tiles")
+        assertTrue(objects().none { it.name.startsWith("Brick") })
+    }
+
+    @Test
     fun erasingEmptyCellsIsExplained() {
         val problem = assertFailsWith<IllegalArgumentException> { TileBrush.erase(editor.project, scene, listOf(TileRun(0, 3, 0))) }
         assertEquals("There are no tiles to erase there", problem.message)
