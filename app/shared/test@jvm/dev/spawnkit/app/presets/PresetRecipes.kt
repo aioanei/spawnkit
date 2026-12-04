@@ -29,10 +29,10 @@ internal object PresetRecipes {
             "tap-targets" to { withMusic(tapTargets(), "music", "tempo" to 140L) },
             "maze-run" to { withMusic(mazeRun(), "music", "scale" to Music.PENTATONIC, "tempo" to 100L) },
             "aura-farmer" to { withMusic(auraFarmer(), "music", "tempo" to 130L) },
-            "npc-dodge" to { withMusic(npcDodge(), "music-spooky", "tempo" to 150L) },
+            "npc-dodge" to { withMusic(npcDodge(), "music", "scale" to Music.MINOR, "tempo" to 150L) },
             "toaster-tycoon" to { withMusic(toasterTycoon(), "music", "tempo" to 110L) },
             "sky-hopper" to { withMusic(skyHopper(), "music", "scale" to Music.PENTATONIC, "tempo" to 130L) },
-            "star-defender" to { withMusic(starDefender(), "music-spooky", "tempo" to 140L) },
+            "star-defender" to { withMusic(starDefender(), "music-spooky", "tempo" to 110L) },
             "forest-quest" to { withMusic(forestQuest(), "music", "scale" to Music.PENTATONIC, "tempo" to 100L) },
         )
 

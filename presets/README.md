@@ -15,8 +15,8 @@ project file, the same format the builder saves, embedded into the app by `core/
 | `toaster-tycoon` | Toaster Tycoon (complete game, C17): tap, buy upgrades, unlock the Bakery, reach 5000 toast in 3 minutes |
 | `forest-quest` | Forest Quest (C21): collect three coins, push a crate, and reach a flag in a top-down forest |
 
-Every scene of every preset has background music (#147): the Music kit piece, or Spooky music for NPC Dodge and Star
-Defender, with a tempo and scale that suit the game. The same song in every scene carries on across scene changes.
+Every scene of every preset has background music (#147): the Music kit piece (Spooky music for Star Defender), with a
+tempo and scale that suit the game; NPC Dodge plays it fast in a minor scale. The same song in every scene carries on across scene changes.
 
 Every preset's title screen has a How it works button. It opens a scene that explains the rules and suggests one
 change to try. `GamePresets` lists the blocks and gameplay features each example teaches, and a test checks that
