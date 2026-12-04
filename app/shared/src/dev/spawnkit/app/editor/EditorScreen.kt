@@ -212,7 +212,14 @@ fun EditorScreen(
             }
         }
         if (projectSession != null) {
-            ProjectDialogs(projectSession, NewGameAi(ready = !assistant.needsSignIn, signIn = { openAccount(AccountIntent.Generate) }))
+            ProjectDialogs(
+                projectSession,
+                NewGameAi(
+                    ready = !assistant.needsSignIn,
+                    signIn = { openAccount(AccountIntent.Generate) },
+                    signInFromWizard = { openAccount(AccountIntent.Wizard) },
+                ),
+            )
         }
         cloud?.let { AccountProjectsDialog(it) }
         if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
@@ -222,6 +229,7 @@ fun EditorScreen(
                     AccountIntent.SaveProject -> cloud?.let { { it.save() } }
                     AccountIntent.OpenProject -> cloud?.let { { it.choose() } }
                     AccountIntent.Release -> ({ releasing = true })
+                    AccountIntent.Wizard -> projectSession?.let { { it.resumeWizard() } }
                     else -> null
                 }
             AccountScreen(

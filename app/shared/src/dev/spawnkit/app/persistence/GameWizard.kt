@@ -9,11 +9,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -116,20 +111,21 @@ data class WizardChoices(
 /**
  * "Make a game with AI" (#139): three short steps (the kind of game; its style and mood; lives, a timer and how many
  * levels), then the Game Architect builds it from a description of the choices, in a new game. Without a model it
- * offers sign-in instead.
+ * offers sign-in instead; once signed in, the account screen's "Back to my game choices" brings it back as it was.
  */
 @Composable
 fun GameWizard(
     session: ProjectSession,
     ai: NewGameAi?,
 ) {
-    var step by remember { mutableIntStateOf(0) }
-    var choices by remember { mutableStateOf<WizardChoices?>(null) }
+    // Kept in the session, so signing in from the last step comes back to the same choices.
+    var step by session::wizardStep
+    var choices by session::wizardChoices
     val ready = ai?.ready == true
     AlertDialog(
         onDismissRequest = session::closeWizard,
         modifier = Modifier.testTag("wizard"),
-        title = { Text(listOf("What kind of game?", "How does it look?", "A few choices")[step]) },
+        title = { Text(listOf("What kind of game?", "How does it look?", "A few choices")[step.coerceIn(0, 2)]) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val chosen = choices
@@ -192,8 +188,8 @@ fun GameWizard(
                 else -> {
                     Button(
                         {
-                            session.closeWizard()
-                            ai?.signIn?.invoke()
+                            session.closeWizardForSignIn()
+                            ai?.signInFromWizard?.invoke()
                         },
                         Modifier.testTag("wizard-sign-in"),
                     ) { Text("Sign in") }

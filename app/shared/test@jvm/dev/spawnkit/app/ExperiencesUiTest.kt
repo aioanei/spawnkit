@@ -175,6 +175,51 @@ class ExperiencesUiTest {
     }
 
     @Test
+    fun signingInFromTheWizardComesBackToTheSameChoices() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            val secrets = MemorySecretStore().apply { write(CreatorMode.NAME, CreatorMode.WithAi.id) }
+            val session = ProjectSession(NoFiles())
+            setContent {
+                MaterialTheme(colorScheme = darkColorScheme()) {
+                    EditorScreen(session.state, projectSession = session, secrets = secrets, launch = "wizard")
+                }
+            }
+            waitForIdle()
+            tap("wizard-type:Runner")
+            tap("wizard-next")
+            tap("wizard-mood:Spooky")
+            tap("wizard-next")
+            tap("wizard-levels:2")
+            tap("wizard-sign-in")
+            assertTrue(!has("wizard"), "the wizard steps aside for signing in")
+            assertTrue(has("account-back"), "the account screen opens")
+            assertTrue(session.wizardAwaitsSignIn)
+
+            // Signed in, the account screen's "Back to my game choices" brings the wizard back as it was.
+            tap("account-back")
+            session.resumeWizard()
+            waitForIdle()
+            assertTrue(has("wizard-levels:2"), "back on the last step")
+            assertEquals(WizardChoices(GameType.Runner, mood = GameMood.Spooky, levels = 2), session.wizardChoices)
+            tap("wizard-back")
+            tap("wizard-back")
+            tap("wizard-cancel")
+            assertNull(session.wizardChoices, "Cancel forgets the choices")
+
+            // Opened from the Project menu, the wizard always starts from the beginning.
+            session.openWizard()
+            waitForIdle()
+            tap("wizard-type:Runner")
+            tap("wizard-next")
+            tap("wizard-next")
+            tap("wizard-sign-in")
+            tap("account-back")
+            session.openWizard()
+            waitForIdle()
+            assertTrue(has("wizard-type:Runner") && session.wizardStep == 0 && session.wizardChoices == null)
+        }
+
+    @Test
     fun aPhoneCreatorWalksThroughTheWizard() = wizard(compact = true)
 
     @Test

@@ -1,6 +1,7 @@
 package dev.spawnkit.app.persistence
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.spawnkit.ai.CloudProject
@@ -118,16 +119,51 @@ class ProjectSession(
     var wizard by mutableStateOf(false)
         private set
 
-    /** Opens "Make a game with AI" (#139). */
+    /** The wizard's step (0 to 2) and choices so far; they outlive the dialog, so signing in does not lose them. */
+    var wizardStep by mutableIntStateOf(0)
+
+    /** The choices made in the wizard so far, or `null` before a kind of game is picked. */
+    var wizardChoices by mutableStateOf<WizardChoices?>(null)
+
+    /** Whether the wizard closed to let the creator sign in, and [resumeWizard] can bring it back as it was. */
+    var wizardAwaitsSignIn by mutableStateOf(false)
+        private set
+
+    /** Opens "Make a game with AI" (#139) from the start. */
     fun openWizard() {
-        if (busy || state.play != null || recovery != null) return
+        if (!canOpenWizard()) return
+        wizardAwaitsSignIn = false
+        wizardStep = 0
+        wizardChoices = null
         choosing = false
         wizard = true
     }
 
-    /** Closes the wizard without changing anything. */
+    private fun canOpenWizard() = !busy && state.play == null && recovery == null
+
+    /** Closes the wizard without changing anything, and forgets its choices. */
     fun closeWizard() {
         wizard = false
+        wizardAwaitsSignIn = false
+        wizardStep = 0
+        wizardChoices = null
+    }
+
+    /** Closes the wizard for signing in, keeping its step and choices for [resumeWizard]. */
+    fun closeWizardForSignIn() {
+        wizard = false
+        wizardAwaitsSignIn = true
+    }
+
+    /**
+     * Reopens the wizard on the step and with the choices it had when it closed for signing in (the account screen's
+     * "Back to my game choices"). It stays waiting while something else holds the builder, such as Play.
+     */
+    fun resumeWizard() {
+        if (!wizardAwaitsSignIn || !canOpenWizard()) return
+        wizardAwaitsSignIn = false
+        choosing = false
+        wizard = true
     }
 
     /** Closes the picker without changing anything. */
