@@ -30,7 +30,8 @@ Approved with the tools plan (#131) and built after bundles A, B and C.
     the top bar brings the assistant forward when the creator wants it, as do the inspector's and rules' Ask AI
     links.
   - **First-level guide.** A short, skippable guide at the top of the Add panel shows the next step and "n of 4":
-    add ground, add the hero, add a coin, press Play. Each step ticks itself off from the scene.
+    add ground, add the hero, add a coin, press Play. The Play step counts once the creator plays the scene with all
+    three pieces in place.
 
 Evidence:
 

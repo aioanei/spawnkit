@@ -26,14 +26,19 @@ internal class GuideStep(
     val done: (EditorState) -> Boolean,
 )
 
-/** The guided first level of Build it myself: place ground, place the hero, add a coin, press Play. */
-internal val FirstLevelSteps =
+private val firstLevelPieces =
     listOf(
         GuideStep("Add ground: Kit, Tiles, Grass ground, or Paint a row of bricks") { it.hasGround() },
         GuideStep("Add the hero: Kit, Characters, Side-view hero") { it.hasTag("player") },
         GuideStep("Add a coin to collect: Kit, Items, Coin") { it.hasTag("coin") },
-        GuideStep("Press Play, walk with the arrows and jump with Space or the jump button") { it.played },
     )
+
+/** The guided first level of Build it myself: place ground, place the hero, add a coin, press Play. */
+internal val FirstLevelSteps =
+    firstLevelPieces + GuideStep("Press Play, walk with the arrows and jump with Space or the jump button") { it.played }
+
+/** Whether the current scene has the ground, hero and coin the guide asks for. */
+internal fun EditorState.hasFirstLevelPieces(): Boolean = firstLevelPieces.all { it.done(this) }
 
 /** The kit's tile pictures, so a door or a pushable box, solid as they are, does not count as ground. */
 private val tileHashes: Set<String> by lazy {
