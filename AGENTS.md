@@ -59,7 +59,8 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   sign-in that stays signed in (PR #130, [design](docs/design/2026-12-01-sign-in.md)). Track K: K3 iOS app (PR #126)
   and K5 Android release workspace (PR #127) are merged; K4, retiring Gradle, is PR #133 and merges only after the
   contest tag. Game-making tools ([plan](docs/design/2026-12-02-game-tools-proposal.md), PR #131) are merged:
-  game feel (PR #137), building faster (PR #138), story and progress (PR #140) and the two ways to create (PR #141).
+  game feel (PR #137), building faster (PR #138), story and progress (PR #140), the two ways to create (PR #141) and
+  background music (PR #149).
   Check the latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.
