@@ -246,7 +246,14 @@ class ExperiencesUiTest {
             }
             waitForIdle()
             assertTrue(has("wizard"), "Make a game with AI opens the wizard")
+            assertTrue(
+                GameType.entries.all {
+                    onAllNodesWithTag("wizard-picture:${it.name}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                },
+                "every kind shows its example game",
+            )
             tap("wizard-type:Adventure")
+            screenshot(if (compact) "wizard-types-phone" else "wizard-types-desktop", dialog = true)
             tap("wizard-next")
             tap("wizard-mood:Spooky")
             tap("wizard-next")
