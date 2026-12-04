@@ -125,16 +125,21 @@ class ProjectSession(
     /** The choices made in the wizard so far, or `null` before a kind of game is picked. */
     var wizardChoices by mutableStateOf<WizardChoices?>(null)
 
-    /** Whether the wizard closed to let the creator sign in, and reopens where it was once AI is ready. */
+    /** Whether the wizard closed to let the creator sign in, and [resumeWizard] can bring it back as it was. */
     var wizardAwaitsSignIn by mutableStateOf(false)
         private set
 
-    /** Opens "Make a game with AI" (#139). */
+    /** Opens "Make a game with AI" (#139) from the start. */
     fun openWizard() {
-        if (busy || state.play != null || recovery != null) return
+        if (!canOpenWizard()) return
+        wizardAwaitsSignIn = false
+        wizardStep = 0
+        wizardChoices = null
         choosing = false
         wizard = true
     }
+
+    private fun canOpenWizard() = !busy && state.play == null && recovery == null
 
     /** Closes the wizard without changing anything, and forgets its choices. */
     fun closeWizard() {
@@ -150,11 +155,15 @@ class ProjectSession(
         wizardAwaitsSignIn = true
     }
 
-    /** Reopens the wizard where it was before signing in, if it was waiting for that. */
+    /**
+     * Reopens the wizard on the step and with the choices it had when it closed for signing in (the account screen's
+     * "Back to my game choices"). It stays waiting while something else holds the builder, such as Play.
+     */
     fun resumeWizard() {
-        if (!wizardAwaitsSignIn) return
+        if (!wizardAwaitsSignIn || !canOpenWizard()) return
         wizardAwaitsSignIn = false
-        openWizard()
+        choosing = false
+        wizard = true
     }
 
     /** Closes the picker without changing anything. */

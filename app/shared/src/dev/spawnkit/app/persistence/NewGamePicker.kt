@@ -59,6 +59,8 @@ class NewGameAi(
     val ready: Boolean,
     /** Opens Project → Account. */
     val signIn: () -> Unit,
+    /** Opens Project → Account from the wizard; signed in, its Continue brings the wizard back (#139). */
+    val signInFromWizard: () -> Unit = signIn,
 )
 
 /** One choice in the picker: a blank game (`preset == null`) or a preset. */

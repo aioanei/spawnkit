@@ -244,9 +244,6 @@ fun ProjectDialogs(
         else -> {}
     }
     NewGamePicker(session, ai = newGameAi)
-    // After signing in from the wizard, it comes back where it was as soon as AI is ready (#139).
-    val aiReady = newGameAi?.ready == true
-    LaunchedEffect(aiReady) { if (aiReady) session.resumeWizard() }
     if (session.wizard) GameWizard(session, newGameAi)
     val action = session.pending ?: return
     AlertDialog(

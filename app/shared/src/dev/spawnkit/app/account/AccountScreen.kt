@@ -81,6 +81,7 @@ enum class AccountIntent(
     ),
     Generate("Sign in to send your prompt to SpawnKit AI when your server offers it. Your project stays open here."),
     Release("Sign in to create an Arcade release you can update or unpublish from your account.", "Open Release Manager"),
+    Wizard("Sign in to build your game with SpawnKit AI. Your choices are kept.", "Back to my game choices"),
 }
 
 /**

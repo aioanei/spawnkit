@@ -111,7 +111,7 @@ data class WizardChoices(
 /**
  * "Make a game with AI" (#139): three short steps (the kind of game; its style and mood; lives, a timer and how many
  * levels), then the Game Architect builds it from a description of the choices, in a new game. Without a model it
- * offers sign-in instead, and comes back with the same choices once AI is ready.
+ * offers sign-in instead; once signed in, the account screen's "Back to my game choices" brings it back as it was.
  */
 @Composable
 fun GameWizard(
@@ -125,7 +125,7 @@ fun GameWizard(
     AlertDialog(
         onDismissRequest = session::closeWizard,
         modifier = Modifier.testTag("wizard"),
-        title = { Text(listOf("What kind of game?", "How does it look?", "A few choices")[step]) },
+        title = { Text(listOf("What kind of game?", "How does it look?", "A few choices")[step.coerceIn(0, 2)]) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val chosen = choices
@@ -189,7 +189,7 @@ fun GameWizard(
                     Button(
                         {
                             session.closeWizardForSignIn()
-                            ai?.signIn?.invoke()
+                            ai?.signInFromWizard?.invoke()
                         },
                         Modifier.testTag("wizard-sign-in"),
                     ) { Text("Sign in") }

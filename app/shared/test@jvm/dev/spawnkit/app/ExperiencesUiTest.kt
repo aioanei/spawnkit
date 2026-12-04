@@ -192,9 +192,11 @@ class ExperiencesUiTest {
             tap("wizard-levels:2")
             tap("wizard-sign-in")
             assertTrue(!has("wizard"), "the wizard steps aside for signing in")
+            assertTrue(has("account-back"), "the account screen opens")
             assertTrue(session.wizardAwaitsSignIn)
 
-            // Signed in with SpawnKit AI: the wizard comes back on its last step with every choice kept.
+            // Signed in, the account screen's "Back to my game choices" brings the wizard back as it was.
+            tap("account-back")
             session.resumeWizard()
             waitForIdle()
             assertTrue(has("wizard-levels:2"), "back on the last step")
@@ -203,6 +205,18 @@ class ExperiencesUiTest {
             tap("wizard-back")
             tap("wizard-cancel")
             assertNull(session.wizardChoices, "Cancel forgets the choices")
+
+            // Opened from the Project menu, the wizard always starts from the beginning.
+            session.openWizard()
+            waitForIdle()
+            tap("wizard-type:Runner")
+            tap("wizard-next")
+            tap("wizard-next")
+            tap("wizard-sign-in")
+            tap("account-back")
+            session.openWizard()
+            waitForIdle()
+            assertTrue(has("wizard-type:Runner") && session.wizardStep == 0 && session.wizardChoices == null)
         }
 
     @Test
