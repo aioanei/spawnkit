@@ -91,6 +91,9 @@ class EditorTest {
                 EditOperation.ReparentObject(fixture.scene, hero, child),
                 EditOperation.RenameObject(fixture.scene, hero, "  "),
                 EditOperation.RemoveObject(fixture.scene, "obj-999"),
+                EditOperation.MoveObjectToScene(fixture.scene, hero, fixture.scene),
+                EditOperation.MoveObjectToScene(fixture.scene, hero, "scene-999"),
+                EditOperation.MoveObjectToScene("scene-999", hero, fixture.scene),
                 EditOperation.AddObject("scene-999", "Ghost"),
                 EditOperation.AddObject(
                     fixture.scene,
@@ -170,6 +173,36 @@ class EditorTest {
                 ?.objects
                 ?.map { it.id },
         )
+    }
+
+    @Test
+    fun movingBetweenScenesKeepsIdsAndAuthoredValuesAndUndoesAsOneStep() {
+        val fixture = Fixture()
+        val editor = fixture.editor
+        val group = fixture.add("Group", x = 20.0)
+        val hero = fixture.add("Hero", x = 2.0, parent = group)
+        val hat = fixture.add("Hat", x = 0.5, parent = hero)
+        val cape = fixture.add("Cape", parent = hero)
+        val destination = assertIs<OperationResult.Applied>(editor.apply(EditOperation.AddScene("Bonus"))).createdIds.single()
+        val wall = assertIs<OperationResult.Applied>(editor.apply(EditOperation.AddObject(destination, "Wall"))).createdIds.single()
+        val before = editor.project
+        val source = checkNotNull(before.scene(fixture.scene))
+
+        val result = editor.apply(EditOperation.MoveObjectToScene(source.id, hero, destination))
+
+        assertTrue(assertIs<OperationResult.Applied>(result).createdIds.isEmpty())
+        val after = editor.project
+        val moved = checkNotNull(after.scene(destination))
+        assertEquals(listOf(group), after.scene(source.id)?.objects?.map { it.id })
+        assertEquals(listOf(wall, hero, hat, cape), moved.objects.map { it.id })
+        assertEquals(source.find(hero)?.copy(parent = null), moved.find(hero))
+        assertEquals(source.find(hat), moved.find(hat))
+        assertEquals(source.find(cape), moved.find(cape))
+        assertEquals(before.nextId, after.nextId)
+        assertTrue(editor.undo())
+        assertEquals(before, editor.project)
+        assertTrue(editor.redo())
+        assertEquals(after, editor.project)
     }
 
     @Test

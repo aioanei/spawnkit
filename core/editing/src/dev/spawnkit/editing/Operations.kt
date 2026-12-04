@@ -37,6 +37,14 @@ public sealed interface EditOperation {
         override val label: String = "Delete object",
     ) : EditOperation
 
+    /** Transfers a subtree to the top level of another scene, keeping its IDs and authored values. */
+    public data class MoveObjectToScene(
+        public val sceneId: String,
+        public val objectId: String,
+        public val toSceneId: String,
+        override val label: String = "Move object to another scene",
+    ) : EditOperation
+
     /** Renames an object. */
     public data class RenameObject(
         public val sceneId: String,
@@ -294,6 +302,10 @@ internal class OperationApplier(
                 }
             }
 
+            is EditOperation.MoveObjectToScene -> {
+                moveObjectToScene(project, operation)
+            }
+
             is EditOperation.RenameObject -> {
                 requireName(operation.name)
                 editObject(project, operation.sceneId, operation.objectId) { it.copy(name = operation.name.trim()) }
@@ -384,6 +396,29 @@ internal class OperationApplier(
                 }
             }
         return next.copy(nextId = next.nextId + 1)
+    }
+
+    private fun moveObjectToScene(
+        project: Project,
+        operation: EditOperation.MoveObjectToScene,
+    ): Project {
+        val source = project.scene(operation.sceneId) ?: reject("That scene no longer exists")
+        val destination = project.scene(operation.toSceneId) ?: reject("That scene no longer exists")
+        if (source.id == destination.id) reject("Choose a different scene to move the object into")
+        requireObject(source, operation.objectId)
+        val subtree = source.subtree(operation.objectId).toSet()
+        val (moving, staying) = source.objects.partition { it.id in subtree }
+        val transferred = moving.map { if (it.id == operation.objectId) it.copy(parent = null) else it }
+        return project.copy(
+            scenes =
+                project.scenes.map { scene ->
+                    when (scene.id) {
+                        source.id -> scene.copy(objects = staying)
+                        destination.id -> scene.copy(objects = scene.objects + transferred)
+                        else -> scene
+                    }
+                },
+        )
     }
 
     private fun duplicate(
