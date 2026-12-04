@@ -137,9 +137,9 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
             "iconSha256": hashlib.sha256(icon).hexdigest(),
         }
         (workspace / "release-lock.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
+        if prepare:
+            prepare_release(workspace)
         workspace.rename(output)
-    if prepare:
-        prepare_release(output)
 
 
 def main():
