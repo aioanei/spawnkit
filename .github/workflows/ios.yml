@@ -96,7 +96,14 @@ jobs:
           sys.exit("No iPhone simulator is available")
           ')
           xcrun simctl bootstatus "$device" -b
-          ./kotlin run -m iosApp -p iosSimulatorArm64 -d "$device"
+          # The Toolchain sometimes rejects the booted simulator as "not a known/supported destination" although the same
+          # device passes on other runs (2026-12-04: one iPhone 17 Pro passed and failed on one runner image). The build is
+          # cached by then, so one logged retry costs little; a second failure still fails the job.
+          if ! ./kotlin run -m iosApp -p iosSimulatorArm64 -d "$device"; then
+            echo "::warning::The creator did not launch on simulator $device; retrying once"
+            sleep 20
+            ./kotlin run -m iosApp -p iosSimulatorArm64 -d "$device"
+          fi
           application=$(xcrun simctl get_app_container "$device" dev.spawnkit.SpawnKit app)
           test -s "$application/Assets.car"
           sleep 5
