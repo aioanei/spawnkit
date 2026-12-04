@@ -75,7 +75,11 @@ public class KitPiece(
     /** Its picture and thumbnail; Sky shows its hills and Night sky its stars. */
     public val sheet: PixelSheet,
     private val sizeOf: () -> Pair<Double, Double>,
+    private val paintableOf: () -> Boolean = { false },
 ) {
+    /** Whether the tile brush can paint it: a Tiles piece drawn as repeating tiles, such as brick or grass ground. */
+    public val paintable: Boolean get() = paintableOf()
+
     /** Width of the placed piece in world units (the main object's sprite or backdrop, before the camera or labels join). */
     public val width: Double get() = sizeOf().first
 
@@ -387,8 +391,67 @@ public object PixelKit {
         return EditOperation.Batch(placing.operations, "Add ${recipe.piece.name}")
     }
 
-    /** The `add_kit_piece` entry. The builder's Kit shelf and the agent tool both use it (ADR-0009). */
-    public val catalog: OperationCatalog by lazy { OperationCatalog(listOf(addKitPieceSpec)) }
+    /**
+     * Paints tile piece [pieceId] over [runs] of grid cells in scene [sceneId] as one undo step (#135): each run becomes
+     * one object of repeating tiles, as wide as the run, so a painted level stays small. A cell is one world unit, cell
+     * (i, j) covering x from i to i + 1 and y from j to j + 1. Cells already covered by the same piece are skipped.
+     * Throws [IllegalArgumentException] for a piece that cannot be painted or when every cell is already painted.
+     */
+    public fun paint(
+        project: Project,
+        sceneId: String,
+        pieceId: String,
+        runs: List<TileRun>,
+    ): EditOperation {
+        val recipe = requireNotNull(recipes.firstOrNull { it.piece.id == pieceId }) { "The pixel kit has no piece called $pieceId" }
+        require(recipe.piece.paintable) { "${recipe.piece.name} cannot be painted; paint tiles such as Brick or Grass ground" }
+        val scene = requireNotNull(project.scene(sceneId)) { "That scene no longer exists" }
+        val height = recipe.piece.height.coerceAtMost(1.0)
+        val covered = TileBrush.covered(project, scene, recipe.piece.sheet, height)
+        val free =
+            runs.flatMap { run -> TileBrush.split(run).filter { (column, row) -> (column to row) !in covered } }
+        require(free.isNotEmpty()) { "That is already painted with ${recipe.piece.name}" }
+        val placing = Placing(project, scene, recipe.piece, 0.0, 0.0)
+        for (run in TileBrush.runs(free)) {
+            val width = (run.toX - run.fromX + 1).toDouble()
+            placing.moveTo(run.fromX + width / 2, run.y + height / 2, width to height)
+            recipe.build(placing)
+        }
+        return EditOperation.Batch(placing.operations, "Paint ${recipe.piece.name}")
+    }
+
+    /** The `add_kit_piece`, `paint_tiles` and `erase_tiles` entries, used by the builder and agents alike (ADR-0009). */
+    public val catalog: OperationCatalog by lazy { OperationCatalog(listOf(addKitPieceSpec, paintTilesSpec, TileBrush.eraseSpec)) }
+
+    // Lazy: it lists the paintable pieces, which places each one once, so it must wait until the kit is set up.
+    private val paintTilesSpec by lazy {
+        OperationSpec(
+            "paint_tiles",
+            AuthoringInfo(
+                "Paint tiles",
+                "Paints a row of grid cells with a tile piece, such as brick, dirt, grass ground, water or wall, as one " +
+                    "object of repeating tiles. A cell is one unit: cell x covers x to x + 1. Cells already painted with " +
+                    "the same piece are skipped.",
+                "Objects",
+            ),
+            listOf(
+                sceneParameter(),
+                Parameter(
+                    "piece",
+                    "Piece",
+                    "Which tile to paint.",
+                    ParameterType.Value(ValueKind.Choice(pieces.filter { it.paintable }.map { ChoiceOption(it.id, it.name) })),
+                ),
+            ) + TileBrush.runParameters(),
+            listOf("Paint brick from cell -3 to 3 on row 2", "Paint water under the bridge"),
+        ) {
+            try {
+                paint(project, text("scene"), text("piece"), listOf(TileBrush.run(this)))
+            } catch (problem: IllegalArgumentException) {
+                reject(problem.message ?: "Those tiles cannot be painted")
+            }
+        }
+    }
 
     private val POSITION = ValueKind.Decimal(-1e6, 1e6)
 
@@ -436,13 +499,16 @@ public object PixelKit {
         val piece: KitPiece,
         val build: Placing.() -> Unit,
     ) {
-        /** The piece's size, found by placing it once into an empty game. */
-        val size: Pair<Double, Double> by lazy {
+        private val sample: Placing by lazy {
             val project = Project.blank()
-            val placing = Placing(project, project.scenes.single(), piece, 0.0, 0.0)
-            build(placing)
-            checkNotNull(placing.size) { "${piece.id} places no object" }
+            Placing(project, project.scenes.single(), piece, 0.0, 0.0).also(build)
         }
+
+        /** The piece's size, found by placing it once into an empty game. */
+        val size: Pair<Double, Double> by lazy { checkNotNull(sample.size) { "${piece.id} places no object" } }
+
+        /** Whether it is a Tiles piece whose own object repeats its picture as tiles. */
+        val paintable: Boolean by lazy { piece.category == KitCategory.Tiles && sample.repeats }
     }
 
     private fun recipe(
@@ -465,7 +531,7 @@ public object PixelKit {
         build: Placing.() -> Unit,
     ): Recipe {
         lateinit var recipe: Recipe
-        recipe = Recipe(KitPiece(id, name, help, category, view, KitArt.sheet(sheet)) { recipe.size }, build)
+        recipe = Recipe(KitPiece(id, name, help, category, view, KitArt.sheet(sheet), { recipe.size }, { recipe.paintable }), build)
         return recipe
     }
 
@@ -570,9 +636,36 @@ public object PixelKit {
         private val project: Project,
         private val scene: SceneDoc,
         val piece: KitPiece,
-        val x: Double,
-        val y: Double,
+        x: Double,
+        y: Double,
     ) {
+        /** Where the piece's centre goes. */
+        var x: Double = x
+            private set
+
+        /** Where the piece's centre goes. */
+        var y: Double = y
+            private set
+
+        // The size the tile brush paints the piece's own object at, instead of its usual size.
+        private var painted: Pair<Double, Double>? = null
+        private val added = mutableMapOf<String, Int>()
+
+        /** Whether the piece's own object repeats its picture as tiles. */
+        var repeats: Boolean = false
+            private set
+
+        /** Places the next copy of the piece at ([x], [y]) painted at [size] (the tile brush paints several in one step). */
+        fun moveTo(
+            x: Double,
+            y: Double,
+            size: Pair<Double, Double>,
+        ) {
+            this.x = x
+            this.y = y
+            painted = size
+        }
+
         private var next = project.nextId
         private val taken: Set<String> =
             (project.scenes.map { it.id } + project.scenes.flatMap { s -> s.objects.map { it.id } } + project.images.map { it.id }).toSet()
@@ -599,9 +692,13 @@ public object PixelKit {
             extra: List<ComponentDoc> = emptyList(),
             depth: Double = 1.0,
         ): String {
-            if (size == null) size = width to height
+            if (size == null) {
+                size = width to height
+                repeats = repeat
+            }
+            val (shownWidth, shownHeight) = painted?.takeIf { repeat } ?: (width to height)
             val components =
-                listOf(at(x, y, depth), sprite(piece.sheet, width, height, layer, repeat)) +
+                listOf(at(x, y, depth), sprite(piece.sheet, shownWidth, shownHeight, layer, repeat)) +
                     listOfNotNull(tag?.let(::tagged), if (solid) ComponentDoc(SOLID) else null) + extra
             return obj(numbered(piece.name), components)
         }
@@ -808,9 +905,10 @@ public object PixelKit {
             return id
         }
 
-        /** [name], numbered when the scene already has objects called that. */
+        /** [name], numbered when the scene (or this step) already has objects called that. */
         private fun numbered(name: String): String {
-            val taken = scene.objects.count { it.name == name || it.name.startsWith("$name ") }
+            val taken = scene.objects.count { it.name == name || it.name.startsWith("$name ") } + (added[name] ?: 0)
+            added[name] = (added[name] ?: 0) + 1
             return if (taken == 0) name else "$name ${taken + 1}"
         }
     }

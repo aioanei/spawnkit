@@ -26,6 +26,7 @@ import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
 import dev.spawnkit.gameplay.StandardEngine
 import dev.spawnkit.gameplay.kit.PixelKit
+import dev.spawnkit.gameplay.kit.TileBrush
 import dev.spawnkit.graphics.CameraView
 import dev.spawnkit.graphics.RenderList
 import dev.spawnkit.graphics.Text2D
@@ -218,6 +219,23 @@ class EditorState(
 
     /** Live offset of an object being dragged, applied to the preview without creating undo steps. */
     var dragging by mutableStateOf<Pair<String, Pair<Double, Double>>?>(null)
+
+    /** The tile brush (#135): dragging on the scene paints this kit tile or erases tiles; `null` when it is off. */
+    var brush by mutableStateOf<Brush?>(null)
+
+    /** Grid cells of the brush stroke in progress, shown on the scene until the finger lifts. */
+    var stroke by mutableStateOf<Set<Pair<Long, Long>>>(emptySet())
+        private set
+
+    /** The object Copy remembered, as its scene and ID, for Paste (#135). */
+    var clipboard by mutableStateOf<Pair<String, String>?>(null)
+        private set
+
+    /** Whether the next tap on the scene starts Play with the player there (#135). */
+    var playFromHere by mutableStateOf(false)
+
+    /** Whether Play outlines every object's box (#135). */
+    var showBoxes by mutableStateOf(false)
 
     init {
         editor.onChange {
@@ -486,6 +504,9 @@ class EditorState(
         apply(EditOperation.RemoveObject(sceneId, id, "Delete ${scene.find(id)?.name}"))
     }
 
+    /** Whether Paste has something to paste that still exists. */
+    val canPaste: Boolean get() = clipboard?.let { (scene, id) -> project.scene(scene)?.find(id) } != null
+
     fun duplicateSelection() {
         val id = selection ?: return
         val result = apply(EditOperation.DuplicateObject(sceneId, id))
@@ -523,13 +544,76 @@ class EditorState(
         if (canMove(id)) commitMove(id, dx, dy)
     }
 
-    fun startPlay() {
+    /**
+     * Starts Play. With [at], the first object tagged `player` starts there instead, for trying one part of a level
+     * ("Play from here"); the game itself is not changed.
+     */
+    fun startPlay(at: Pair<Double, Double>? = null) {
         project.capabilityProblems(engine.runtime).firstOrNull()?.let {
             message = it
             return
         }
         selection = null
-        play = engine.playSession(editor.project, sceneId)
+        brush = null
+        playFromHere = false
+        val session = engine.playSession(editor.project, sceneId)
+        if (at != null) {
+            val world = session.scene.world
+            val player = engine.gameplay.tagged(world, PLAYER_TAG).firstOrNull()
+            if (player == null || world.get(player, engine.graphics.transform) == null) {
+                message = "Play from here moves the object tagged player, and this scene has none"
+            } else {
+                engine.moveTo(world, player, at.first, at.second)
+            }
+        }
+        play = session
+    }
+
+    /** Adds the cells under world points [points] to the brush stroke. */
+    fun brushOver(points: List<Pair<Double, Double>>) {
+        if (brush == null || points.isEmpty()) return
+        stroke = stroke + points.map { (x, y) -> TileBrush.cell(x, y) }
+    }
+
+    /** Paints or erases the stroke's cells as one undo step, then starts a new stroke. */
+    fun finishStroke() {
+        val cells = stroke
+        stroke = emptySet()
+        val chosen = brush ?: return
+        if (cells.isEmpty()) return
+        val project = editor.catalogContext().project
+        val operation =
+            try {
+                // Grouping throws too: a row longer than a run may be.
+                val runs = TileBrush.runs(cells)
+                when (chosen) {
+                    is Brush.Paint -> PixelKit.paint(project, sceneId, chosen.pieceId, runs)
+                    Brush.Erase -> TileBrush.erase(project, sceneId, runs)
+                }
+            } catch (problem: IllegalArgumentException) {
+                message = problem.message
+                return
+            }
+        apply(operation)
+    }
+
+    /** Forgets the stroke in progress without changing the game, for example when a second finger lands. */
+    fun cancelStroke() {
+        stroke = emptySet()
+    }
+
+    /** Remembers the selected object for [paste]. */
+    fun copySelection() {
+        val id = selection ?: return
+        clipboard = sceneId to id
+        message = null
+    }
+
+    /** Pastes the copied object, with everything inside it and its rules, into the scene being edited, and selects it. */
+    fun paste() {
+        val (from, id) = clipboard ?: return
+        val result = applyCatalog("copy_to_scene", mapOf("scene" to from, "object" to id, "to_scene" to sceneId))
+        if (result is OperationResult.Applied) selection = result.createdIds.firstOrNull()
     }
 
     /**
@@ -750,3 +834,16 @@ class EditorState(
 
 /** Rounds to 0.01 world units so dragged positions stay tidy in the inspector. */
 private fun round(value: Double): Double = kotlin.math.round(value * 100.0) / 100.0
+
+/** What the tile brush does (#135). */
+sealed interface Brush {
+    /** Paints the kit tile [pieceId]. */
+    data class Paint(
+        val pieceId: String,
+    ) : Brush
+
+    /** Erases tiles. */
+    data object Erase : Brush
+}
+
+private const val PLAYER_TAG = "player"

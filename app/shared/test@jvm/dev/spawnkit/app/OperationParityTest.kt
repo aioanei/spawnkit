@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import dev.spawnkit.app.editor.Brush
 import dev.spawnkit.app.editor.DefaultPresets
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
@@ -36,6 +37,8 @@ import dev.spawnkit.gameplay.Condition
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleItem
 import dev.spawnkit.gameplay.Target
+import dev.spawnkit.gameplay.kit.PixelKit
+import dev.spawnkit.gameplay.kit.TileRun
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -200,6 +203,41 @@ class OperationParityTest {
                         }
                     },
                     tool = { mapOf("scene" to sceneId, "piece" to "hero-side", "x" to 2.0, "y" to 0.0) },
+                ),
+            // The tile brush (#135): a stroke over cells 0 to 2 of row 0. The drag itself is in BuildingFasterUiTest.
+            "paint_tiles" to
+                Case(
+                    ui = { state ->
+                        runOnIdle {
+                            state.brush = Brush.Paint("brick")
+                            state.brushOver(listOf(0.5 to 0.5, 1.5 to 0.5, 2.5 to 0.5))
+                            state.finishStroke()
+                        }
+                    },
+                    tool = { mapOf("scene" to sceneId, "piece" to "brick", "from_x" to 0L, "to_x" to 2L, "y" to 0L) },
+                ),
+            "erase_tiles" to
+                Case(
+                    setup = { apply(PixelKit.paint(editor.catalogContext().project, sceneId, "brick", listOf(TileRun(0, 4, 0)))) },
+                    ui = { state ->
+                        runOnIdle {
+                            state.brush = Brush.Erase
+                            state.brushOver(listOf(1.5 to 0.5, 2.5 to 0.5))
+                            state.finishStroke()
+                        }
+                    },
+                    tool = { mapOf("scene" to sceneId, "from_x" to 1L, "to_x" to 2L, "y" to 0L) },
+                ),
+            "copy_to_scene" to
+                Case(
+                    { select("Coin") },
+                    {
+                        tap("more-menu")
+                        tap("copy")
+                        tap("more-menu")
+                        tap("paste")
+                    },
+                    { target("Coin") + ("to_scene" to sceneId) },
                 ),
             "move_into" to
                 Case(

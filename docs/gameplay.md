@@ -548,3 +548,63 @@ the same moment. `playSession` watches each new world from its start.
 - **`GameFeelUiTest` (2), phone and desktop.** The creator gives an object hearts, makes a Hit sound (hears it, then
   rolls a variation), adds a shake, and hears the game's sound in Play.
 - **`OperationParityTest`.** Every new block and the Health component, by hand and through the agent tools.
+
+## Building faster: tile brush, copy and paste, play from here (#135)
+
+Bundle B of the [tools plan](design/2026-12-02-game-tools-proposal.md).
+
+### Tile brush
+
+In the Kit shelf's **Tiles** category, choose a mode:
+
+- **Add** places a tile as before.
+- **Paint**: tap a tile, such as Brick, Dirt, Grass ground, Water or Wall, then drag on the scene.
+- **Erase**: drag over tiles to remove them.
+
+A banner on the scene says what a drag does, with **Done** to go back to selecting and moving.
+
+- **The grid.** A cell is one world unit: cell (i, j) covers x from i to i + 1 and y from j to j + 1, matching the
+  builder's grid. A stroke collects every cell the finger passes, sampled every quarter unit so a quick drag leaves no
+  gaps, and shows them until the finger lifts. A second finger cancels the stroke and pans or zooms as usual.
+- **One undo step per stroke.** Lifting paints or erases the cells as one step.
+- **Small levels.** Each unbroken stretch of a row becomes one object of repeating tiles, as wide as the stretch,
+  with the piece's usual parts: a painted brick is solid, and painted spikes and water keep their rules. Cells
+  already covered by the same tile are skipped.
+- **Erasing.** It removes top-level objects of repeating tiles. A one-row run on the grid is split around the
+  erased cells, and each part keeps its rules; anything else is removed whole.
+- **Which pieces paint.** Only Tiles pieces drawn as repeating tiles can be painted (`KitPiece.paintable`). A crate
+  cannot, because it is one pushable box.
+- **Operations.** `PixelKit.paint` and `TileBrush.erase` build the steps. Agents use `paint_tiles` and `erase_tiles`,
+  one row of cells per call.
+
+### Copy and paste
+
+- **Copy object** remembers the selected object. On the desktop that is Ctrl+C or the **More** menu; on a phone it
+  is the object menu.
+- **Paste object** (Ctrl+V) copies it, with everything inside it, its components and its rules, to the top level of
+  the scene being edited, as one undo step. Pasting into the same scene moves the copy one unit right and down.
+- **Duplicate** (Ctrl+D) still copies within a scene.
+- **Agents** use `copy_to_scene`.
+
+### Play from here and show boxes
+
+- **Play from here** (in the same menus) asks for a tap on the scene. Play then starts with the first object tagged
+  `player` at that spot. Only the play world moves; the game is not changed.
+- **Boxes**, a toggle beside Stop while playing, outlines every object's box: the box touching and tapping use.
+  `CanvasStyle.showBoxes` draws it; players pass `PlaySurface(showBoxes = true)`.
+
+### Evidence (#135)
+
+- `TileBrushTest` (8):
+  - cells group into runs, and a stroke becomes one tiled object per run in one undo step;
+  - painting over painted cells fills only the gaps, and spikes keep their rules;
+  - only tiles paint;
+  - erasing the middle splits a row and keeps its rules, and erasing empty cells is explained;
+  - a painted floor holds a hero.
+- `CopyToSceneTest` (3): an object arrives in another scene with its children and rules, pasting into the same
+  scene moves the copy aside, and a removed object cannot be pasted.
+- `BuildingFasterUiTest` (2, phone and desktop):
+  - one drag paints a row of bricks, and erasing the middle and undoing work;
+  - copy and paste reach a new scene;
+  - Play from here starts the hero at the tap, and Boxes turns on while playing.
+- `OperationParityTest`: `paint_tiles`, `erase_tiles` and `copy_to_scene`, by hand and through the agent tools.

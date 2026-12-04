@@ -85,6 +85,7 @@ import dev.spawnkit.app.release.ReleaseManager
 import dev.spawnkit.app.release.ReleasePlatform
 import dev.spawnkit.app.release.rememberReleasePlatform
 import dev.spawnkit.app.ui.Button
+import dev.spawnkit.app.ui.FilterChip
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.StudioTabs
 import dev.spawnkit.app.ui.TextButton
@@ -426,17 +427,24 @@ private fun Toolbar(
             val editing = state.play == null
             // Undo/redo availability lives in the editor, so subscribe to every revision explicitly.
             state.revision
-            ToolButton(ToolIcon.Undo, "Undo", enabled = editing && state.editor.undoLabel != null, tag = "undo") { state.undo() }
-            ToolButton(ToolIcon.Redo, "Redo", enabled = editing && state.editor.redoLabel != null, tag = "redo") { state.redo() }
-            if (compact && session != null) {
-                CompactObjectMenu(state)
+            // While playing, the editing tools give their room to Boxes and Stop, so Stop fits on a phone (#135).
+            if (editing) {
+                ToolButton(ToolIcon.Undo, "Undo", enabled = state.editor.undoLabel != null, tag = "undo") { state.undo() }
+                ToolButton(ToolIcon.Redo, "Redo", enabled = state.editor.redoLabel != null, tag = "redo") { state.redo() }
+                if (compact && session != null) {
+                    CompactObjectMenu(state)
+                } else {
+                    ToolButton(ToolIcon.Copy, "Duplicate", enabled = state.selection != null, tag = "duplicate") {
+                        state.duplicateSelection()
+                    }
+                    ToolButton(ToolIcon.Delete, "Delete", enabled = state.selection != null, tag = "delete") {
+                        state.deleteSelection()
+                    }
+                    MoreMenu(state)
+                }
             } else {
-                ToolButton(ToolIcon.Copy, "Duplicate", enabled = editing && state.selection != null, tag = "duplicate") {
-                    state.duplicateSelection()
-                }
-                ToolButton(ToolIcon.Delete, "Delete", enabled = editing && state.selection != null, tag = "delete") {
-                    state.deleteSelection()
-                }
+                // Show boxes (#135): outlines what touching and tapping use, while playing.
+                FilterChip(state.showBoxes, { state.showBoxes = !state.showBoxes }, { Text("Boxes") }, Modifier.testTag("show-boxes"))
             }
             if (editing) {
                 Button(
@@ -519,8 +527,54 @@ private fun CompactObjectMenu(state: EditorState) {
                     state.deleteSelection()
                 },
             )
+            CopyPasteItems(state) { expanded = false }
         }
     }
+}
+
+/** Copy, Paste and Play from here, for the desktop top bar (#135). */
+@Composable
+private fun MoreMenu(state: EditorState) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        ToolButton(ToolIcon.More, "More actions", enabled = state.play == null, tag = "more-menu") { expanded = true }
+        DropdownMenu(expanded, { expanded = false }) { CopyPasteItems(state) { expanded = false } }
+    }
+}
+
+/** Menu items for copying the selected object, pasting it into the scene being edited, and Play from here (#135). */
+@Composable
+private fun CopyPasteItems(
+    state: EditorState,
+    close: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text("Copy object") },
+        enabled = state.selection != null,
+        modifier = Modifier.testTag("copy"),
+        onClick = {
+            close()
+            state.copySelection()
+        },
+    )
+    DropdownMenuItem(
+        text = { Text("Paste object") },
+        enabled = state.canPaste,
+        modifier = Modifier.testTag("paste"),
+        onClick = {
+            close()
+            state.paste()
+        },
+    )
+    DropdownMenuItem(
+        text = { Text("Play from here") },
+        modifier = Modifier.testTag("play-from-here"),
+        onClick = {
+            close()
+            state.brush = null
+            state.playFromHere = true
+        },
+    )
 }
 
 @Composable

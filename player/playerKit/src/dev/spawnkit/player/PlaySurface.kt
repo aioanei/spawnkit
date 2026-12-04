@@ -54,6 +54,7 @@ import dev.spawnkit.graphics.CameraView
 import dev.spawnkit.graphics.Graphics2D
 import dev.spawnkit.graphics.ViewTransform
 import dev.spawnkit.graphics.renderList
+import dev.spawnkit.render.CanvasStyle
 import dev.spawnkit.render.Grayscale
 import dev.spawnkit.render.RuntimeCanvas
 import dev.spawnkit.render.argb
@@ -62,7 +63,7 @@ import dev.spawnkit.render.argb
 val LocalSoundOutput = staticCompositionLocalOf<SoundOutput> { platformSoundOutput() }
 
 /**
- * The running game. Pointers are converted to world units through the camera the player sees and delivered to the
+ * The running game; with [showBoxes], every object's touching box is outlined (#135). Pointers are converted to world units through the camera the player sees and delivered to the
  * play world, so rules can use `tapped()`; on-screen controls hold the standard actions on touch screens. The scene's
  * own camera wins; [fallbackCamera] is used when the scene has none.
  */
@@ -75,6 +76,7 @@ fun PlaySurface(
     touchControls: Boolean,
     focus: FocusRequester? = null,
     images: Map<String, ImageBitmap> = emptyMap(),
+    showBoxes: Boolean = false,
 ) {
     PlayLoop(session, LocalSoundOutput.current)
     // Reading frame subscribes to every presented frame.
@@ -127,6 +129,7 @@ fun PlaySurface(
             pixelsPerUnit = pixelsPerUnit.toFloat(),
             images = images,
             hidden = session.effects.hidden(session.scene.world),
+            style = CanvasStyle(showBoxes = showBoxes),
         )
         EffectsLayer(session.effects, shaken, pixelsPerUnit)
         if (touchControls) {
