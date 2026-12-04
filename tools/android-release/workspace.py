@@ -53,8 +53,8 @@ def clean_label(value, max_length, label):
 
 
 def module_dependencies(text):
-    """The `//path` module dependencies a module.yaml names."""
-    return set(re.findall(r"^\s*-\s*//([A-Za-z0-9_./-]+)\s*$", text, flags=re.MULTILINE))
+    """The `//path` dependencies, including entries with qualifiers or comments."""
+    return set(re.findall(r"^[ \t]*-[ \t]+//([A-Za-z0-9_./-]+)[ \t]*(?=[:#]|$)", text, flags=re.MULTILINE))
 
 
 def check_closed(commit):
@@ -137,9 +137,9 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
             "iconSha256": hashlib.sha256(icon).hexdigest(),
         }
         (workspace / "release-lock.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
+        if prepare:
+            prepare_release(workspace)
         workspace.rename(output)
-    if prepare:
-        prepare_release(output)
 
 
 def main():
