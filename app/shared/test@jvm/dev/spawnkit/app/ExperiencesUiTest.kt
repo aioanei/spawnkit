@@ -175,6 +175,37 @@ class ExperiencesUiTest {
     }
 
     @Test
+    fun signingInFromTheWizardComesBackToTheSameChoices() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            val secrets = MemorySecretStore().apply { write(CreatorMode.NAME, CreatorMode.WithAi.id) }
+            val session = ProjectSession(NoFiles())
+            setContent {
+                MaterialTheme(colorScheme = darkColorScheme()) {
+                    EditorScreen(session.state, projectSession = session, secrets = secrets, launch = "wizard")
+                }
+            }
+            waitForIdle()
+            tap("wizard-type:Runner")
+            tap("wizard-next")
+            tap("wizard-mood:Spooky")
+            tap("wizard-next")
+            tap("wizard-levels:2")
+            tap("wizard-sign-in")
+            assertTrue(!has("wizard"), "the wizard steps aside for signing in")
+            assertTrue(session.wizardAwaitsSignIn)
+
+            // Signed in with SpawnKit AI: the wizard comes back on its last step with every choice kept.
+            session.resumeWizard()
+            waitForIdle()
+            assertTrue(has("wizard-levels:2"), "back on the last step")
+            assertEquals(WizardChoices(GameType.Runner, mood = GameMood.Spooky, levels = 2), session.wizardChoices)
+            tap("wizard-back")
+            tap("wizard-back")
+            tap("wizard-cancel")
+            assertNull(session.wizardChoices, "Cancel forgets the choices")
+        }
+
+    @Test
     fun aPhoneCreatorWalksThroughTheWizard() = wizard(compact = true)
 
     @Test
