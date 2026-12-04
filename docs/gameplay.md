@@ -698,7 +698,8 @@ The tools plan left music for a second step after sound effects: a tiny step seq
   - iOS: an `AVAudioPlayerNode` buffer scheduled to loop;
   - web: a looping `Audio` element.
 
-  The same song again keeps playing. Leaving Play stops it.
+  The same song again keeps playing. Leaving Play stops it, and so does putting the app or tab away. It keeps playing
+  while play waits for a dialogue line, an ad or a purchase.
 
 ### In the builder
 
@@ -713,7 +714,8 @@ The tools plan left music for a second step after sound effects: a tiny step seq
 
 ### Evidence (#147)
 
-- `MusicTest` (4): track parsing, the scene's song, the kit pieces replacing music in one undo, and the descriptor.
+- `MusicTest` (5): track parsing, the scene's song, kit pieces replacing music in one undo (and only taking Music off
+  objects that are more than music), and the descriptor.
 - `MusicPlayerTest` (4): loop length follows the tempo, rendering repeats, silence stays silent, and the session's song
   changes with the scene.
 - `MusicUiTest` (2, phone and desktop): a creator adds the Music piece, sets a melody step and a drum step, undoes
