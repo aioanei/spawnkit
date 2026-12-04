@@ -56,12 +56,13 @@ class CopyToSceneTest {
                 ),
             )
 
-        assertIs<OperationResult.Applied>(moved)
+        val created = assertIs<OperationResult.Applied>(moved).createdIds
         assertEquals(emptyList(), editor.project.scene(first)!!.objects, "gone from where it was")
         val arrived = editor.project.scene(second)!!.objects
         assertEquals(listOf("Button", "Label"), arrived.map { it.name })
+        assertEquals(arrived.map { it.id }, created, "the new IDs, the object itself first")
         assertEquals(listOf(RuleItem.Blocks(rule)), RuleBlocks.decompile(arrived[0].rules))
-        assertEquals(2.0, arrived[0].component("graphics:transform")!!.values["x"], "not shifted: it is the same object")
+        assertEquals(2.0, arrived[0].component("graphics:transform")!!.values["x"], "not shifted: it stays where it was on screen")
         assertEquals("Move Button to Level 2", editor.undoLabel)
         editor.undo()
         assertEquals(

@@ -506,8 +506,12 @@ class EditorState(
     ): OperationResult {
         val result = applyCatalog("move_to_scene", mapOf("scene" to sceneId, "object" to objectId, "to_scene" to toSceneId))
         if (result is OperationResult.Applied) {
-            sceneId = toSceneId
-            selection = result.createdIds.firstOrNull()
+            val from = sceneId
+            selectScene(toSceneId)
+            val moved = result.createdIds.firstOrNull()
+            selection = moved
+            // A copy of the moved object now pastes the object in its new scene.
+            if (clipboard == (from to objectId) && moved != null) clipboard = toSceneId to moved
         }
         return result
     }

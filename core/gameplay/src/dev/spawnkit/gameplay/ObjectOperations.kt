@@ -23,7 +23,7 @@ public object ObjectOperations {
     /**
      * Moves object [objectId] of scene [fromSceneId], with everything inside it, its components and its rules, to the top
      * level of another scene [toSceneId] as one undo step (#135): a copy there, where it is on screen, and the original
-     * removed. Throws [IllegalArgumentException] with a plain-language message when the move is not possible.
+     * removed. The moved objects get new IDs, the object itself first among the created ones. Throws [IllegalArgumentException] with a plain-language message when the move is not possible.
      */
     public fun moveToScene(
         project: Project,
@@ -45,7 +45,8 @@ public object ObjectOperations {
             AuthoringInfo(
                 "Move to a scene",
                 "Moves an object and everything inside it, with its components and rules, to another scene, where it is on " +
-                    "screen. It is no longer in the scene it came from.",
+                    "screen. It is no longer in the scene it came from. The moved objects get new IDs, listed as created, " +
+                    "the object itself first: use those for later changes.",
                 "Objects",
             ),
             listOf(
