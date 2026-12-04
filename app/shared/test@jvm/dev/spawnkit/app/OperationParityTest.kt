@@ -666,6 +666,42 @@ class OperationParityTest {
                             )
                     },
                 ),
+            // Bundle C (#136): timers, dialogue and checkpoints.
+            "AfterSeconds" to
+                Case(
+                    { coinRules(tapped) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-if")
+                        tap("kind:AfterSeconds")
+                        tap("inc:seconds")
+                        tap("block-done")
+                    },
+                    { target("Coin") + mapOf("rule" to 1L, "block" to Picked("AfterSeconds", mapOf("seconds" to 4L))) },
+                ),
+            "Say" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:Say")
+                        onNodeWithTag("speaker").performTextReplacement("Coin")
+                        tap("block-done")
+                    },
+                    { target("Coin") + mapOf("rule" to 1L, "block" to Picked("Say", mapOf("speaker" to "Coin", "text" to "Hello!"))) },
+                ),
+            "SaveCheckpoint" to
+                Case(
+                    { coinRules(touching) },
+                    {
+                        tap("panel:Rules")
+                        tap("rule:0:add-do")
+                        tap("kind:SaveCheckpoint")
+                        tap("block-done")
+                    },
+                    { target("Coin") + mapOf("rule" to 1L, "block" to Picked("SaveCheckpoint")) },
+                ),
             "WasHurt" to
                 Case(
                     { coinRules(tapped) },
@@ -714,6 +750,15 @@ class OperationParityTest {
             ),
         )
         checkParity(
+            "add_component",
+            "Countdown",
+            Case(
+                { select("Score") },
+                { tap("add-component:gameplay:countdown") },
+                { target("Score") + ("component" to "gameplay:countdown") },
+            ),
+        )
+        checkParity(
             "set_property",
             "Hearts",
             Case(
@@ -723,6 +768,18 @@ class OperationParityTest {
                 },
                 { tap("dec:${it.id("Player")}/gameplay:health/current") },
                 { target("Player") + mapOf("component" to "gameplay:health", "property" to "current", "value" to 2L) },
+            ),
+        )
+        checkParity(
+            "set_property",
+            "Countdown every",
+            Case(
+                {
+                    select("Score")
+                    apply(EditOperation.AddComponent(sceneId, id("Score"), "gameplay:countdown"))
+                },
+                { tap("inc:${it.id("Score")}/gameplay:countdown/seconds") },
+                { target("Score") + mapOf("component" to "gameplay:countdown", "property" to "seconds", "value" to 1.5) },
             ),
         )
         checkParity(

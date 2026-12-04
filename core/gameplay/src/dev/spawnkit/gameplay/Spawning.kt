@@ -178,6 +178,12 @@ public data class EngineRequests(
     public val sounds: List<SoundEffect> = emptyList(),
     /** Shakes, flashes, bursts and blinks to show, in the order rules asked (#134). */
     public val screen: List<ScreenRequest> = emptyList(),
+    /** Lines to say, in the order rules asked (#136). */
+    public val lines: List<DialogueLine> = emptyList(),
+    /** Where a checkpoint was saved, the last one this moment (#136), or `null`. */
+    public val checkpoint: Pair<Double, Double>? = null,
+    /** The object whose rule saved [checkpoint], or `null`. */
+    public val checkpointBy: EntityHandle? = null,
 )
 
 /** The tag of an authored object, normalised, or `null`. */

@@ -111,6 +111,9 @@ public class StandardEngine(
         val purchases = mutableListOf<PurchaseRequest>()
         val sounds = mutableListOf<SoundEffect>()
         val screen = mutableListOf<ScreenRequest>()
+        val lines = mutableListOf<DialogueLine>()
+        var checkpoint: Pair<Double, Double>? = null
+        var checkpointBy: EntityHandle? = null
         for ((entity, instance) in removed + alive) {
             val pending = instance.pendingEffects
             if (pending.isEmpty()) continue
@@ -136,6 +139,18 @@ public class StandardEngine(
                         SoundEffect.decode(payload)?.let(sounds::add)
                     }
 
+                    RuleBlocks.SAY -> {
+                        DialogueLine.decode(payload)?.let(lines::add)
+                    }
+
+                    RuleBlocks.CHECKPOINT -> {
+                        val (x, y) = payload.split('\n').map { it.toDoubleOrNull() } + listOf(null, null)
+                        if (x != null && y != null) {
+                            checkpoint = x to y
+                            checkpointBy = entity
+                        }
+                    }
+
                     RuleBlocks.SCREEN -> {
                         ScreenRequest.parse(payload, entity)?.let(screen::add)
                     }
@@ -143,7 +158,7 @@ public class StandardEngine(
             }
             instance.acknowledgeEffects(pending.last().id)
         }
-        return EngineRequests(scene, spawns, purchases, sounds, screen)
+        return EngineRequests(scene, spawns, purchases, sounds, screen, lines, checkpoint, checkpointBy)
     }
 
     private fun rulesOf(world: World): List<Pair<EntityHandle, ProgramInstance>> =
@@ -213,9 +228,13 @@ public class StandardEngine(
         purchase: (PurchaseRequest) -> Unit = {},
         sound: (SoundEffect) -> Unit = {},
         screen: (ScreenRequest) -> Unit = {},
+        say: (DialogueLine) -> Unit = {},
+        checkpoint: (at: Pair<Double, Double>, by: EntityHandle) -> Unit = { _, _ -> },
         watch: RequestWatch? = null,
     ): String? {
         val requests = takeRequests(world, watch)
+        requests.lines.forEach(say)
+        requests.checkpoint?.let { at -> requests.checkpointBy?.let { checkpoint(at, it) } }
         requests.spawns.forEach { spawn(world, project, sceneId, it) }
         // Watch the new copies from their first moment too: a bullet that hits, plays a sound and goes in its first tick.
         if (requests.spawns.isNotEmpty()) watch?.remember(world, rulesOf(world))

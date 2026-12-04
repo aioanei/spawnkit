@@ -78,6 +78,7 @@ fun GamePlayer(
         PlaySurface(session, engine.graphics, CameraView(zoom = 1.0), pixelsPerUnit, touchControls, focus, images)
         AdLayer(session, pkg.project.ads, pkg.startScene, adReporter)
         PurchaseLayer(session, purchaseReporter)
+        DialogueLayer(session)
         RuleProblemBanner(session, engine, pkg, Modifier.align(Alignment.TopCenter))
     }
     LaunchedEffect(session) { focus.requestFocus() }

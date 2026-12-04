@@ -53,6 +53,7 @@ import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.gameplay.kit.PixelKit
 import dev.spawnkit.graphics.ViewTransform
 import dev.spawnkit.player.AdLayer
+import dev.spawnkit.player.DialogueLayer
 import dev.spawnkit.player.PlaySurface
 import dev.spawnkit.player.PurchaseLayer
 import dev.spawnkit.player.handlePlayKey
@@ -125,6 +126,7 @@ private fun ViewportContent(
             reporter = null,
         )
         PurchaseLayer(session, reporter = null)
+        DialogueLayer(session)
         return
     }
     // Rebuilt for every project revision, scene change and drag step: preview worlds are cheap and never shared.
