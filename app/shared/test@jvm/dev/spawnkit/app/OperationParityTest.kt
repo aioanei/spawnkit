@@ -772,6 +772,18 @@ class OperationParityTest {
         )
         checkParity(
             "set_property",
+            "Countdown every",
+            Case(
+                {
+                    select("Score")
+                    apply(EditOperation.AddComponent(sceneId, id("Score"), "gameplay:countdown"))
+                },
+                { tap("inc:${it.id("Score")}/gameplay:countdown/seconds") },
+                { target("Score") + mapOf("component" to "gameplay:countdown", "property" to "seconds", "value" to 1.5) },
+            ),
+        )
+        checkParity(
+            "set_property",
             "Steady movement",
             Case(
                 {

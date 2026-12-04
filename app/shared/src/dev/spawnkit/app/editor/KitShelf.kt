@@ -88,7 +88,7 @@ internal fun KitShelf(
         val shown = PixelKit.pieces.filter { it.category == category && (filter.views?.contains(it.view) ?: true) }
         if (shown.isEmpty()) Text("Nothing here for this view.", style = MaterialTheme.typography.bodySmall)
         val brush = state.brush
-        if (category == KitCategory.Tiles) BrushModes(state)
+        if (category == KitCategory.Tiles) BrushModes(state, shown)
         BoxWithConstraints {
             // Gaps are not counted: three tiles of about 56 dp fit the 208 dp column, which keeps the shelf short.
             val columns = (maxWidth / KitTileWidth).toInt().coerceIn(2, KIT_COLUMNS)
@@ -119,13 +119,18 @@ internal fun KitShelf(
  * the scene paints it, and Erase makes dragging remove tiles.
  */
 @Composable
-private fun BrushModes(state: EditorState) {
+private fun BrushModes(
+    state: EditorState,
+    shown: List<KitPiece>,
+) {
+    // Paint starts with the first tile the shelf shows, so a top-down game does not start painting side-view ground.
+    val firstTile = (shown.firstOrNull { it.paintable } ?: PixelKit.pieces.first { it.paintable }).id
     val brush = state.brush
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FilterChip(brush == null, { state.brush = null }, { Text("Add") }, Modifier.testTag("brush:add"))
         FilterChip(
             brush is Brush.Paint,
-            { if (brush !is Brush.Paint) state.brush = Brush.Paint(PixelKit.pieces.first { it.paintable }.id) },
+            { if (brush !is Brush.Paint) state.brush = Brush.Paint(firstTile) },
             { Text("Paint") },
             Modifier.testTag("brush:paint"),
         )

@@ -39,7 +39,9 @@ private object IosSound : SoundOutput {
                     -1
                 }
         }
-        return state == 1
+        // iOS stops the engine on interruptions (a call, Siri) and route changes, and playing a node of a stopped engine
+        // raises an exception Kotlin cannot catch: start it again first, or skip this sound.
+        return state == 1 && (engine.isRunning() || engine.startAndReturnError(null))
     }
 
     override fun play(sound: SoundEffect) {

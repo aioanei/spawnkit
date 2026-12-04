@@ -677,7 +677,9 @@ public object RuleBlockCatalog {
                 AuthoringInfo(
                     "Say",
                     "Shows a box with what a character says. The game waits until the player taps or presses Jump; " +
-                        "several Say blocks show one after another.",
+                        "several Say blocks show one after another. Use it when something happens once (Game starts, " +
+                        "Key pressed, or with a number that changes), not with Touching or Always, or the line comes back " +
+                        "straight away.",
                     STORY,
                 ),
                 listOf(

@@ -76,6 +76,21 @@ class BuildingFasterUiTest {
             tap("brush:paint")
             tap("kit:brick")
             assertNotNull(onNodeWithTag("mode-banner"))
+            // Two fingers zoom the view as usual instead of painting.
+            val camera = state.camera
+            val zoom = camera.zoom
+            onNodeWithTag("viewport").performTouchInput {
+                down(0, center + Offset(-40f, 0f))
+                down(1, center + Offset(40f, 0f))
+                moveTo(1, center + Offset(10f, 0f))
+                up(1)
+                up(0)
+            }
+            waitForIdle()
+            assertTrue(state.named("Brick").isEmpty(), "two fingers do not paint")
+            assertTrue(state.camera.zoom < zoom, "a pinch zooms out while painting: ${state.camera.zoom}")
+            state.camera = camera
+            waitForIdle()
             drag(-100f, 100f)
             val bricks = state.named("Brick")
             assertEquals(1, bricks.size, "one drag paints one row as one object")
@@ -108,6 +123,10 @@ class BuildingFasterUiTest {
             tap("kit:hero-side")
             openMenu()
             tap("play-from-here")
+            val centre = state.camera.centerX
+            drag(-60f, 60f)
+            assertNull(state.play, "a drag moves the view instead of starting Play")
+            assertTrue(state.camera.centerX != centre, "the drag panned")
             mainClock.autoAdvance = false
             onNodeWithTag("viewport").performTouchInput {
                 down(center + Offset(96f, -96f))
