@@ -21,6 +21,7 @@ import dev.spawnkit.gameplay.BlockLocation
 import dev.spawnkit.gameplay.BlockPart
 import dev.spawnkit.gameplay.Bounds
 import dev.spawnkit.gameplay.Condition
+import dev.spawnkit.gameplay.ObjectOperations
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
@@ -227,8 +228,8 @@ class EditorState(
     var stroke by mutableStateOf<Set<Pair<Long, Long>>>(emptySet())
         private set
 
-    /** The object Copy remembered, as its scene and ID, for Paste (#135). */
-    var clipboard by mutableStateOf<Pair<String, String>?>(null)
+    /** The object Copy remembered, as it was when copied, for Paste (#135). */
+    var clipboard by mutableStateOf<Clip?>(null)
         private set
 
     /** Whether the next tap on the scene starts Play with the player there (#135). */
@@ -511,8 +512,8 @@ class EditorState(
         apply(EditOperation.RemoveObject(sceneId, id, "Delete ${scene.find(id)?.name}"))
     }
 
-    /** Whether Paste has something to paste that still exists. */
-    val canPaste: Boolean get() = clipboard?.let { (scene, id) -> project.scene(scene)?.find(id) } != null
+    /** Whether Paste has something to paste. The copy is kept as it was, so it can be pasted after the original goes. */
+    val canPaste: Boolean get() = clipboard != null
 
     fun duplicateSelection() {
         val id = selection ?: return
@@ -613,14 +614,24 @@ class EditorState(
     /** Remembers the selected object for [paste]. */
     fun copySelection() {
         val id = selection ?: return
-        clipboard = sceneId to id
+        clipboard = Clip(editor.project, sceneId, id)
         message = null
     }
 
-    /** Pastes the copied object, with everything inside it and its rules, into the scene being edited, and selects it. */
+    /**
+     * Pastes the copied object as it was when copied, with everything inside it and its rules, into the scene being
+     * edited, and selects it. It is the `copy_to_scene` operation agents use, reading the object from the copy.
+     */
     fun paste() {
-        val (from, id) = clipboard ?: return
-        val result = applyCatalog("copy_to_scene", mapOf("scene" to from, "object" to id, "to_scene" to sceneId))
+        val clip = clipboard ?: return
+        val operation =
+            try {
+                ObjectOperations.copyToScene(editor.project, clip.sceneId, clip.objectId, sceneId, source = clip.project)
+            } catch (problem: IllegalArgumentException) {
+                message = problem.message
+                return
+            }
+        val result = apply(operation)
         if (result is OperationResult.Applied) selection = result.createdIds.firstOrNull()
     }
 
@@ -845,6 +856,13 @@ class EditorState(
 
 /** Rounds to 0.01 world units so dragged positions stay tidy in the inspector. */
 private fun round(value: Double): Double = kotlin.math.round(value * 100.0) / 100.0
+
+/** What Copy remembered (#135): object [objectId] of scene [sceneId] in [project] as it was when copied. */
+class Clip(
+    val project: Project,
+    val sceneId: String,
+    val objectId: String,
+)
 
 /** What the tile brush does (#135). */
 sealed interface Brush {

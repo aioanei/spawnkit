@@ -24,15 +24,18 @@ public object ObjectOperations {
      * Copies object [objectId] of scene [fromSceneId], with everything inside it, its components and its rules, to the
      * top level of scene [toSceneId] as one undo step (#135), where it is on screen even when it sits inside a group. In
      * the same scene the copy is moved one unit right and down, so it does not hide the original. New IDs are predicted
-     * from [project]'s `nextId`, as for kit pieces.
+     * from [project]'s `nextId`, as for kit pieces. The object is read from [source], which is [project] unless the copy
+     * was taken earlier: the builder's Copy keeps the project as it was, so Paste still works after the original changed
+     * or was deleted.
      */
     public fun copyToScene(
         project: Project,
         fromSceneId: String,
         objectId: String,
         toSceneId: String,
+        source: Project = project,
     ): EditOperation {
-        val from = requireNotNull(project.scene(fromSceneId)) { "That scene no longer exists" }
+        val from = requireNotNull(source.scene(fromSceneId)) { "That scene no longer exists" }
         val to = requireNotNull(project.scene(toSceneId)) { "That scene no longer exists" }
         val root = requireNotNull(from.find(objectId)) { "That object no longer exists" }
         var next = project.nextId

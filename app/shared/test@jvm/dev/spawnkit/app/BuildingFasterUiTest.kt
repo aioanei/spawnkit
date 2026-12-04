@@ -151,6 +151,25 @@ class BuildingFasterUiTest {
             mainClock.autoAdvance = true
         }
 
+    @Test
+    fun copyKeepsTheObjectAsItWasSoCutAndPasteWorks() {
+        val state = EditorState()
+        state.applyCatalog("add_kit_piece", mapOf("scene" to state.sceneId, "piece" to "coin", "x" to 2.0, "y" to 1.0))
+        val coin = state.named("Coin").single()
+        state.select(coin.id)
+        state.copySelection()
+        state.apply(EditOperation.RemoveObject(state.sceneId, coin.id))
+        assertTrue(state.named("Coin").isEmpty())
+        assertTrue(state.canPaste, "the copy outlives the original")
+
+        state.paste()
+
+        val pasted = state.named("Coin").single()
+        assertEquals(coin.rules, pasted.rules, "with its rules")
+        assertEquals(3.0, pasted.component("graphics:transform")!!.values["x"], "one unit along, as a paste in the same scene")
+        assertEquals(pasted.id, state.selection)
+    }
+
     private fun EditorState.select(id: String) {
         selection = id
     }
