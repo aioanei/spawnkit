@@ -9,6 +9,7 @@ import dev.spawnkit.gameplay.Action
 import dev.spawnkit.gameplay.Comparison
 import dev.spawnkit.gameplay.Condition
 import dev.spawnkit.gameplay.Direction
+import dev.spawnkit.gameplay.Music
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleOperations
 import dev.spawnkit.gameplay.SpawnPlace
@@ -24,16 +25,44 @@ internal object PresetRecipes {
     /** Recipes by preset folder, in picker order. */
     val all: Map<String, () -> Project> =
         linkedMapOf(
-            "coin-dash" to ::coinDash,
-            "tap-targets" to ::tapTargets,
-            "maze-run" to ::mazeRun,
-            "aura-farmer" to ::auraFarmer,
-            "npc-dodge" to ::npcDodge,
-            "toaster-tycoon" to ::toasterTycoon,
-            "sky-hopper" to ::skyHopper,
-            "star-defender" to ::starDefender,
-            "forest-quest" to ::forestQuest,
+            "coin-dash" to { withMusic(coinDash(), "music") },
+            "tap-targets" to { withMusic(tapTargets(), "music", "tempo" to 140L) },
+            "maze-run" to { withMusic(mazeRun(), "music", "scale" to Music.PENTATONIC, "tempo" to 100L) },
+            "aura-farmer" to { withMusic(auraFarmer(), "music", "tempo" to 130L) },
+            "npc-dodge" to { withMusic(npcDodge(), "music-spooky", "tempo" to 150L) },
+            "toaster-tycoon" to { withMusic(toasterTycoon(), "music", "tempo" to 110L) },
+            "sky-hopper" to { withMusic(skyHopper(), "music", "scale" to Music.PENTATONIC, "tempo" to 130L) },
+            "star-defender" to { withMusic(starDefender(), "music-spooky", "tempo" to 140L) },
+            "forest-quest" to { withMusic(forestQuest(), "music", "scale" to Music.PENTATONIC, "tempo" to 100L) },
         )
+
+    /**
+     * [project] with background music (#147), as a creator adds it: the [piece] kit piece in every scene, so one song
+     * carries on across scenes without starting over, then [changes] to its Music properties.
+     */
+    private fun withMusic(
+        project: Project,
+        piece: String,
+        vararg changes: Pair<String, Any>,
+    ): Project {
+        val state = EditorState().apply { loadProject(project) }
+
+        fun ok(result: OperationResult) = result as? OperationResult.Applied ?: error((result as OperationResult.Rejected).message)
+        for (scene in project.scenes) {
+            state.selectScene(scene.id)
+            val added = ok(state.applyCatalog("add_kit_piece", mapOf("scene" to scene.id, "piece" to piece, "x" to 0.0, "y" to 0.0)))
+            val music = added.createdIds.first()
+            for ((property, value) in changes) {
+                ok(
+                    state.applyCatalog(
+                        "set_property",
+                        mapOf("scene" to scene.id, "object" to music, "component" to "gameplay:music", "property" to property, "value" to value),
+                    ),
+                )
+            }
+        }
+        return state.project
+    }
 
     fun forestQuest(): Project =
         Recipe("Forest Quest").run {
