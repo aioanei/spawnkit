@@ -9,6 +9,7 @@ them (see [AGENTS.md](../../AGENTS.md#upstream-reports)).
 | [Anthropic client refuses `AnyOf` tool parameters](koog-anthropic-anyof.md) | Koog 1.3.0 | [GitHub JetBrains/koog issues](https://github.com/JetBrains/koog/issues) | Not filed yet; worked around in `KoogModel` |
 | [Wasm test setup changes a Node project above the repository](kotlin-toolchain-wasm-pnpm-ancestor.md) | Kotlin Toolchain 0.14.1 | [YouTrack KTC](https://youtrack.jetbrains.com/newIssue?project=KTC) | Not filed yet; avoided by not running Wasm tests on such machines |
 | [`kotlin test` crashes on a truncated `FakeDependency.jar` in CI](kotlin-toolchain-fake-dependency-jar.md) | Kotlin Toolchain 0.14.1 (Android Gradle Plugin inside) | [YouTrack KTC](https://youtrack.jetbrains.com/newIssue?project=KTC) | Not filed yet; rerunning the job passed (intermittent) |
+| [`kotlin run` intermittently rejects a booted iOS simulator](kotlin-toolchain-ios-destination.md) | Kotlin Toolchain 0.14.1 | [YouTrack KTC](https://youtrack.jetbrains.com/newIssue?project=KTC) | Not filed yet. CI uses `simctl` after this error. |
 
 ## How each report is written
 
