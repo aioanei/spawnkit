@@ -36,7 +36,7 @@ public object GamePresets {
                 "coin-dash",
                 "Coin Dash",
                 "Move with the arrows and collect every coin.",
-                listOf("Holding a key", "Touching", "Add to a number", "Count of objects", "Go to scene"),
+                listOf("Holding a key", "Touching", "Add to a number", "Count of objects", "Go to scene", "Music"),
             ),
             GamePreset(
                 "tap-targets",
@@ -97,6 +97,7 @@ public object GamePresets {
                     "Leaves the play area",
                     "Test purchase",
                     "Go to scene",
+                    "Music",
                 ),
                 complete = true,
             ),

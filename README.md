@@ -7,8 +7,8 @@ or publish to an Arcade server.
 ## Try it in two minutes
 
 Open the [public Studio](https://noslopify.com/) to try a bundled game or choose **Start creating** to open the
-browser editor as a guest. For the two demos below, run this checkout and choose **Project → New game…**. On a
-first-launch screen, choose **Choose a template** if offered.
+browser editor as a guest. For the two demos below, run this checkout and choose **Project → New game…**. On the
+first-launch screen, choose **Or open → A template**, or pick **Make a game with AI** or **Build it myself**.
 
 | Demo | What to try |
 | --- | --- |
@@ -57,6 +57,14 @@ and iOS tests. [Build details and platform tests](docs/kotlin-toolchain.md).
 - The **Add** panel has a Pixel Kit and editable objects. Properties, scene layout, and visual rules all use the same
   operations as the agent tools. Use **Play** to try changes in a separate play session. [Builder guide](docs/builder.md) ·
   [Gameplay and views](docs/gameplay.md#movement-physics-and-views-c21).
+- Game-making tools:
+  - **Feel:** sound effects from SpawnKit's own synthesizer, background music on a step grid, screen shakes, flashes
+    and bursts, and hearts with damage and healing.
+  - **Building:** a tile brush, Move object to scene, Copy and paste, and Play from here with collision boxes.
+  - **Story:** timers, dialogue, keys, doors and checkpoints.
+
+  Every preset game has music. [Game feel](docs/gameplay.md#background-music-147) ·
+  [Two ways to create](docs/design/2026-12-02-two-ways-to-create.md).
 - **Project → Release game… → Save web ZIP** on Android or desktop produces a static browser game. Extract the
   archive and serve the full folder over HTTP. For a local preview, run
   `python -m http.server 8000 --bind 127.0.0.1 --directory ./unzipped-game` and open `http://localhost:8000/`.

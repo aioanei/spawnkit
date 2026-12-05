@@ -244,9 +244,12 @@ private fun Labels(
     }
 }
 
-/** The preset's game scene (its second scene, after the title screen) drawn without running rules; empty for Blank. */
+/**
+ * The preset's game scene (its second scene, after the title screen) drawn without running rules; empty for Blank. The
+ * New game picker and the AI wizard's game types (#139) show it.
+ */
 @Composable
-private fun Picture(
+internal fun Picture(
     preset: GamePreset?,
     engine: StandardEngine,
     modifier: Modifier,

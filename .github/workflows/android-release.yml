@@ -45,6 +45,9 @@ jobs:
           key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml', 'toolchain/*.yaml') }}
           restore-keys: kotlin-toolchain-${{ runner.os }}-
 
+      - name: Test release workspace preparation
+        run: python3 -m unittest discover -s tools/android-release
+
       - name: Assemble a standalone player workspace
         run: python3 tools/android-release/smoke.py prepare "$RUNNER_TEMP/standalone-player"
 

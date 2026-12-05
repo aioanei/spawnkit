@@ -1,6 +1,6 @@
 # SpawnKit progress
 
-## K4 Gradle retirement (updated 2026-12-04)
+## K4 Gradle retirement (updated 2026-12-05)
 
 - **Branch.** `chore/61-retire-gradle`, for [#61](https://github.com/aioanei/spawnkit/issues/61). The owner asked
   for [PR #133](https://github.com/aioanei/spawnkit/pull/133) to merge only after the `v0.1.0-contest` tag.
@@ -15,8 +15,31 @@
     expects; checked by starting it with the systemd unit's classpath and `/health`.
   - Docs describe Toolchain commands only.
 - **Render smoke.** `tools/render-smoke` needs a small fixture module. Its README describes the remaining work.
-- **Integration.** The branch includes the game-making tools, background music and moving objects between scenes.
-  The player keeps the lifecycle dependency for background music and its Wasm audio output.
+- **Integration.** The branch includes the wizard previews, preset music, Android workspace validation and iOS launch
+  fallback. The player keeps the lifecycle dependency for background music and its Wasm audio output.
+
+## Checkpoint — background music and follow-ups (2026-12-04)
+
+- **Music (#147, PR #149).** The tools plan's second sound step: a tiny step sequencer
+  ([gameplay](docs/gameplay.md#background-music-147)).
+  - **Component.** A Music component with a melody, a bass and drums, 16 steps each, plus a tempo, a scale and a
+    volume.
+  - **Playback.** The scene's song loops on desktop, Android, iOS and the web, and stops while the app is away.
+  - **Builder.** A touch-sized step grid in the inspector, with Listen.
+  - **Kit and agents.** Music and Spooky music kit pieces, agent parity, and assistant and wizard advice.
+- **Presets (PR #152).** Every preset game has music in every scene.
+- **Moving between scenes (PR #148, by a parallel session).** `move_object_to_scene` keeps IDs and is one undo step.
+  It made the closed snapshot-paste attempt (#144) and the duplicate `move_to_scene` (#150) unnecessary.
+- **Wizard (PR #151).** The six game types show a picture of their example game. A parallel session added one
+  accessible selection per card and an iOS launch fallback (#155) before the merge.
+- **Evidence.** In every PR of this session:
+  - Toolchain `check ktlint` and `test -p jvm -p android` passed, plus native where `core/*` changed.
+  - A code review was done before merging, and its findings were fixed. The PRs list them.
+- **CI.** Maven Central sometimes answers the `kotlin-toolchain` job with HTTP 429 while resolving ktlint. Rerun the
+  failed job after a pause.
+- **Parallel work.** Another session on the owner's account is active: it opened #153–#155 and pushed to these
+  branches. Check `gh pr list --state all` and `origin/main` before starting each item.
+- **Next.** K4 (PR #133) after the `v0.1.0-contest` tag. Open: #154 (first-level guide Play per scene).
 
 ## Checkpoint — game-making tools reviewed and merged (2026-12-04)
 
