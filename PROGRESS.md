@@ -16,6 +16,14 @@
     tapping games. Players now show only the buttons the scene plays with (`InputUse`).
   - **Screencast (PR #160).** Its first-launch step matches the first-run choice, and it gained optional cuts for
     this week's features.
+- **Fixed in a second pass over editing on the phone.**
+  - **Changing a rule block (PR #163).** The dialog listed all 23 Do blocks before the block's own settings, which
+    sat below the fold. A block being changed now opens on its settings, with **Change** to pick another kind.
+  - **Kit tiles and the brush grid (PR #164).** Ground from the Kit shelf sat half a tile off the brush's grid, so a
+    painted row beside it had a step. Paintable tiles from the shelf now snap to the grid.
+  - **Room for the phone's tools (PR #165).** Add, Object and Rules were capped at 280 dp, against 360 dp for AI.
+    Every tab now gets up to 40 % of the screen and 360 dp.
+  - Also checked: title screens with Shop and How it works, the sign-in screen, the music grid and the tile brush.
 - **Seen, not changed.**
   - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
   - A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
