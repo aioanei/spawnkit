@@ -8,7 +8,12 @@ import kotlin.test.assertTrue
 /** Pieces from the Kit shelf land in the nearest clear spot, so on a phone they stay in view. */
 class KitShelfPlacementTest {
     private fun EditorState.x(name: String): Double =
-        (scene.objects.single { it.name == name }.component("graphics:transform")!!.values["x"] as Number).toDouble()
+        (
+            scene.objects
+                .single { it.name == name }
+                .component("graphics:transform")!!
+                .values["x"] as Number
+        ).toDouble()
 
     @Test
     fun aPieceTakesTheNearestClearSpotOnEitherSide() {
