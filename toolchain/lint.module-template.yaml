@@ -1,4 +1,4 @@
-# ktlint for every product module (replaces Spotless's kotlin/kotlinGradle targets): `kotlin check ktlint`,
-# `kotlin do ktlintFormat`. Not applied to the plugin modules themselves.
+# ktlint for every product module: `kotlin check ktlint`, `kotlin do ktlintFormat`. The plugin modules themselves are
+# linted through tools/buildLint.
 plugins:
   ktlint: enabled

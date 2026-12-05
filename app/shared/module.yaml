@@ -1,6 +1,6 @@
 product:
   type: kmp/lib
-  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, js, wasmJs ]
+  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, wasmJs ]
 
 aliases:
   - jvmAndAndroid: [jvm, android]

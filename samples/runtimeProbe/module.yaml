@@ -1,6 +1,6 @@
 product:
   type: kmp/lib
-  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, js, wasmJs, mingwX64, linuxX64 ]
+  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, wasmJs, mingwX64, linuxX64 ]
 
 apply:
   - //toolchain/kotlin.module-template.yaml

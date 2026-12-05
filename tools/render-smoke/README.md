@@ -8,11 +8,12 @@ Requirements: the normal SpawnKit build prerequisites, Node.js 22 or newer, and 
 No npm packages or new Kotlin libraries are needed. On Windows the script uses Chrome's standard installation
 path; on other systems it uses `google-chrome`. Set `CHROME_BIN` to override the executable path.
 
-From the repository root, start the test-only preview:
+**Not runnable since K4.** The preview swapped a test-only entry point (`preview-src/`) into the web creator through a
+Gradle init script, and Gradle is gone. Running it again needs a small `wasm-js/app` fixture module that depends on
+`render` and `core/templates` and uses `preview-src/`; the check script below is unchanged. The legacy `GameView` it
+drives is covered by the JVM render tests meanwhile.
 
-```text
-./gradlew --console=plain --no-configuration-cache -I tools/render-smoke/preview.init.gradle :app:webApp:wasmJsBrowserDevelopmentRun
-```
+With such a preview running:
 
 When webpack reports its local URL, run this in a second terminal (adjust the URL if its port differs):
 

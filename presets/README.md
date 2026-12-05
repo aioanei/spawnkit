@@ -28,7 +28,7 @@ file still matches its recipe. To rewrite the files after changing a recipe, run
 `SPAWNKIT_WRITE_PRESETS=1`:
 
 ```sh
-SPAWNKIT_WRITE_PRESETS=1 ./gradlew :app:shared:jvmTest --tests "*PresetRecipesTest*"
+SPAWNKIT_WRITE_PRESETS=1 ./kotlin test -m shared -p jvm --include-classes "*PresetRecipesTest*"
 ```
 
 A preset can also be opened in the builder, changed and saved over its file; then update its recipe the same way so

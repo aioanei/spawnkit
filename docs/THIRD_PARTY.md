@@ -3,7 +3,6 @@
 | Component | Use | License |
 |---|---|---|
 | [Kotlin Toolchain](https://github.com/JetBrains/kotlin-toolchain) wrapper scripts (JetBrains) | build bootstrap (`kotlin`, `kotlin.bat`, release 0.14.1) | Apache-2.0 |
-| Gradle Wrapper | build bootstrap during the Toolchain migration (`gradle/wrapper`) | Apache-2.0 |
 | [Kotlin agent skills](https://github.com/Kotlin/kotlin-agent-skills) (JetBrains) | coding-agent instructions (`.claude/skills`, `.agents/skills`, locked by `skills-lock.json`) | Apache-2.0 |
 | [ktlint](https://github.com/pinterest/ktlint) rule engine and standard rules | build-time lint in `plugins/ktlint` (not shipped in apps) | MIT |
 | [Chewy font (Sideshow / Font Diner)](https://github.com/google/fonts/tree/main/apache/chewy) | in-game HUD text (`render/composeResources/font/chewy.ttf`) | Apache-2.0 — [Apache-2.0-Chewy.txt](licenses/Apache-2.0-Chewy.txt) |
@@ -20,8 +19,8 @@
 **Only Apache-2.0 or MIT** (owner, 2026-11-29, for the contest): shipped code, fonts and media must be under one of
 these, or dual-licensed with one of them (JNA). Check a library's licence, and those it brings, before adding it.
 Passwords (PBKDF2) and mail (SMTP) use the JDK instead of Bouncy Castle and Angus Mail; the server runs on Ktor's CIO
-engine instead of Netty; the log is SLF4J's instead of Logback. Build and test tools that are not shipped (Gradle,
-JUnit) are outside this rule.
+engine instead of Netty; the log is SLF4J's instead of Logback. Build and test tools that are not shipped (the Kotlin
+Toolchain, JUnit) are outside this rule.
 
-Library dependencies are declared in `gradle/libs.versions.toml`. Fonts, images and sounds added to the repository
+Library dependencies are declared in `libs.versions.toml`. Fonts, images and sounds added to the repository
 are listed here with their source and license when they are added.

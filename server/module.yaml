@@ -1,6 +1,6 @@
 product: jvm/app
 
-# Keeps Gradle's src/main/kotlin layout while both builds coexist (issue #58).
+# Keeps the src/main/kotlin layout from before the Toolchain.
 layout: maven-like
 
 apply:
@@ -29,7 +29,7 @@ settings:
     mainClass: dev.spawnkit.ApplicationKt
   ktor:
     enabled: true
-    version: 3.6.1 # keep aligned with ktor in gradle/libs.versions.toml
+    version: 3.6.1 # keep aligned with ktor in libs.versions.toml
 
 
 plugins:

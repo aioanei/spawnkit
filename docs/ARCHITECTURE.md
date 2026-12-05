@@ -98,8 +98,7 @@ authoring and the novice usability studies remain acceptance gates in the revise
 - `project.yaml` lists the modules. Each module's `module.yaml` declares its product (`kmp/lib`, `android/app`,
   `jvm/app`, `wasm-js/app`) and applies templates from `toolchain/`.
 - Local plugins in `plugins/` generate the embedded templates, run ktlint and package the universal Wasm player.
-- Sources use the Toolchain layout, which Gradle also reads while the two builds coexist.
-- Gradle remains the required CI check, plus numbered exceptions, until the K2 gate. See
+- The Kotlin Toolchain is the only build and CI gate since K4 (Gradle removed). See
   [Kotlin Toolchain](kotlin-toolchain.md) for verified evidence per target.
 
 The Android and desktop Release Manager and the Ktor Arcade share the prebuilt Wasm player. The builder checks
@@ -156,7 +155,7 @@ JS, Wasm, mingwX64, linuxX64 and the iOS simulator. See [ADR-0004](adr/0004-dete
 
 | Area | State |
 |---|---|
-| Build, CI, conventions | done (M0); Kotlin Toolchain dual build K1 (all modules but benchmarks; Gradle still required in CI) |
+| Build, CI, conventions | done (M0); Kotlin Toolchain only since K4 (K1 dual build, K2 CI parity, K3 iOS app) |
 | Document model, platformer engine, determinism clock and golden test | merged (M1, PRs #14–#17) |
 | Renderer: viewport, camera, keyboard/touch, interpolation, HUD | merged [PR #18](https://github.com/aioanei/spawnkit/pull/18); browser smoke and visual evidence retained |
 | Exported-game shells | unfinished checkpoint `b2bf830`, preserved for R6 adaptation |

@@ -46,25 +46,19 @@ jobs:
           fi
           git checkout --detach "$revision"
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - uses: gradle/actions/setup-gradle@v6
-
       - name: Cache Kotlin Toolchain distribution, JDKs and dependencies
         uses: actions/cache@v6
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'gradle/libs.versions.toml', '**/module.yaml', 'toolchain/*.yaml') }}
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml', 'toolchain/*.yaml') }}
           restore-keys: kotlin-toolchain-${{ runner.os }}-
 
       - name: Test and package the server
         run: |
-          ./gradlew --console=plain :server:test :server:installDist
-          cd server/build/install/server
-          python3 -m zipfile -c "$GITHUB_WORKSPACE/spawnkit-server.zip" bin lib
+          ./kotlin build -m webPlayer -v release
+          ./kotlin test -m server
+          ./kotlin package -m server
+          python3 tools/server-distribution.py "$GITHUB_WORKSPACE/spawnkit-server.zip"
           git rev-parse --short HEAD
 
       - uses: actions/upload-artifact@v7

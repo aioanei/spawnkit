@@ -66,3 +66,11 @@ Facts established with Toolchain 0.14.1 are in [Kotlin Toolchain](../kotlin-tool
 - Contest positioning: SpawnKit demonstrates KMP, Compose Multiplatform, Koog, Ktor and the Kotlin Toolchain
   together. The Toolchain is also what lets non-programmers ship their own multiplatform games. Claims are limited
   to verified capabilities.
+
+## Update 2026-12-02: Gradle removed (K4)
+
+Gradle is gone ([#61](https://github.com/aioanei/spawnkit/issues/61)); the Kotlin Toolchain is the only build and
+CI gate. The owner decided the remaining exceptions: the Kotlin/JS target, the desktop installers and the Node Wasm
+test run were dropped, and the benchmark became a JVM app. The Toolchain CI job carries the name `build`, the
+required check. Details: [Kotlin Toolchain](../kotlin-toolchain.md#gradle-exceptions-decided-in-k4). Merged after the
+`v0.1.0-contest` tag, as the owner asked.

@@ -68,8 +68,8 @@ stable queries, registration closure, phase/dependency ordering, deferred edits,
 independent state from the separately compiled consumer. Run:
 
 ```text
-./gradlew :core:runtime:jvmTest :samples:runtimeProbe:jvmTest
-./gradlew spotlessCheck allJvmAndWebTests localNativeTests
+./kotlin test -m runtime -m runtimeProbe -p jvm
+./kotlin check ktlint && ./kotlin test -p jvm -p android -p mingwX64
 ```
 
 The aggregate adds Node JS/Wasm, Android host and available native targets through the existing convention plugin;

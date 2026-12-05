@@ -1,11 +1,11 @@
-# Kotlin Toolchain — build system, migration status and exceptions
+# Kotlin Toolchain — build system and migration record
 
 Decision: [ADR-0008](adr/0008-kotlin-toolchain.md). Tracking issue: [#58](https://github.com/aioanei/spawnkit/issues/58).
 Release Manager use: [Release Manager build architecture](design/2026-11-20-release-manager-kotlin-toolchain.md).
 
 The [Kotlin Toolchain](https://kotlin-toolchain.org/) (JetBrains' `kotlin` CLI with declarative `project.yaml` /
-`module.yaml`) is SpawnKit's primary build, test, packaging and distribution system. Migration is incremental: both
-builds read the same sources, and Gradle remains the required CI check until each gate is reproduced with evidence.
+`module.yaml`) is SpawnKit's only build, test, packaging and distribution system. Gradle ran alongside it during the
+migration and was removed in K4 ([#61](https://github.com/aioanei/spawnkit/issues/61)).
 
 - **Pinned release:** 0.14.1 (2026-11-19), the latest stable release when adopted. The `kotlin` and `kotlin.bat`
   wrappers were downloaded from the official repository and their SHA-256 checksums matched the official installer
@@ -17,16 +17,20 @@ builds read the same sources, and Gradle remains the required CI check until eac
 The wrapper provisions the CLI, JDK, Android build pipeline, Kotlin/Native, Node/pnpm and Skiko on first use. On
 Windows, use `.\kotlin.bat`. Set `KOTLIN_CLI_NO_WELCOME_BANNER=1` in scripts.
 
-| Task | Kotlin Toolchain | Gradle (coexistence) |
-|---|---|---|
-| Project model | `./kotlin show modules` · `show settings -m <module>` · `show dependencies -m <module>` | — |
-| Format | `./kotlin do ktlintFormat` | `./gradlew spotlessApply` |
-| Lint | `./kotlin check ktlint` | `./gradlew spotlessCheck` |
-| Tests per platform | `./kotlin test -p jvm -p android` · `-p mingwX64` (Windows) · `-p linuxX64` (Linux) · `-p iosSimulatorArm64` (macOS) | `./gradlew allJvmAndWebTests`, `localNativeTests` |
-| One module | `./kotlin test -m runtime -p jvm` (module name = directory name) | `./gradlew :core:runtime:jvmTest` |
-| Creator apps | `./kotlin run -m desktopApp` · `run -m webApp` · `run -m androidApp` · `run -m iosApp -p iosSimulatorArm64` (macOS) | `:app:desktopApp:run` etc. |
-| Packages | `./kotlin build -m androidApp` (debug APK) · `package -m androidApp` (release AAB) · `package -m desktopApp` / `-m server` (executable JAR) | `assembleDebug` etc. |
-| Server | `./kotlin run -m server` | `./gradlew :server:run` |
+| Task | Command |
+|---|---|
+| Project model | `./kotlin show modules` · `show settings -m <module>` · `show dependencies -m <module>` |
+| Format | `./kotlin do ktlintFormat` |
+| Lint | `./kotlin check ktlint` (product modules, and the local plugins through `tools/buildLint`) |
+| Tests per platform | `./kotlin test -p jvm -p android` · `-p wasmJs` (browser) · `-p mingwX64` (Windows) · `-p linuxX64` (Linux) · `-p iosSimulatorArm64` (macOS) |
+| One module | `./kotlin test -m runtime -p jvm` (module name = directory name) |
+| Creator apps | `./kotlin run -m desktopApp` · `run -m webApp` · `run -m androidApp` · `run -m iosApp -p iosSimulatorArm64` (macOS) |
+| Packages | `./kotlin build -m androidApp` (debug APK) · `package -m androidApp` (release AAB) · `package -m desktopApp` / `-m server` (executable JAR) |
+| Server | `./kotlin run -m server` · distribution ZIP for the host: `python3 tools/server-distribution.py server.zip` |
+| Benchmark | `./kotlin run -m runtimeStorage` |
+
+Build `./kotlin build -m webPlayer -v release` first on a clean checkout: the Android and desktop creators, the server
+and the JVM tests bundle it.
 
 Do not run `./kotlin test` without `-p` on a developer machine. It also starts Wasm browser tests and iOS tests,
 which have the environment requirements described below.
@@ -34,30 +38,27 @@ which have the environment requirements described below.
 ## Project layout
 
 - `project.yaml` lists every module and the local plugins.
-- `toolchain/*.module-template.yaml` replaces the `build-logic` convention plugins:
+- `toolchain/*.module-template.yaml` holds the shared configuration (it replaced the Gradle convention plugins):
   - `kotlin` holds the Kotlin, JDK and JVM release pins.
   - `android` holds the SDK levels and build tools.
   - `core-library` holds explicit API and warnings-as-errors.
   - `compose` and `compose-library` hold the Compose Multiplatform toolchain and UI libraries.
   - `lint` enables ktlint.
 - `plugins/embedded-templates` generates `dev.spawnkit.templates.EmbeddedTemplates` from `templates/*/project.json`.
-  It replaces the Gradle task of the same purpose.
-- `plugins/ktlint` provides the `ktlint` check and the `ktlintFormat` command. It uses the same ktlint version and
-  `.editorconfig` as Spotless.
+- `plugins/ktlint` provides the `ktlint` check and the `ktlintFormat` command, with the rules in `.editorconfig`. Its
+  `alsoLint` setting lets `tools/buildLint` lint the local plugins' own sources.
+- `plugins/web-player-bundle` bundles the release web player into the creator and the server.
 - Multiplatform sources use the Toolchain layout: `src/`, `src@jvm/`, `src@android/`, `src@ios/`, `src@web/`,
   `test/`, `test@jvm/`, `composeResources/`.
-  - Gradle reads the same directories through `ToolchainLayout.kt` in `build-logic`. It applies to modules that
-    contain a `module.yaml`.
-  - `app/desktopApp` and `server` keep `src/main/kotlin` through `layout: maven-like`.
+  - `app/desktopApp`, `server` and `tools/agentRecorder` keep `src/main/kotlin` through `layout: maven-like`.
 - `app/androidApp` follows the `android/app` layout: `src/AndroidManifest.xml`, `src/`, `res/`.
 - `app/webApp` follows the `wasm-js/app` layout. Its `index.html` uses the Toolchain's `{{kotlin.scripts}}`
-  placeholder; a Gradle-only resource filter substitutes `webApp.js` until Gradle is retired.
-- Versions live in `gradle/libs.versions.toml` (`$libs.*`). Settings-level versions are pinned outside it: Kotlin and
-  Compose in `toolchain/` templates, serialization in `core/model/module.yaml`, Ktor in `server/module.yaml`, and the
-  Android target SDK in `app/androidApp/module.yaml`. Keep them in step with the catalog until Gradle is removed; a
-  version bump PR must change both.
-- Shared JVM modules target Java 11 in both builds. Gradle's convention pins the JVM bytecode target as well as the
-  Android target, so running Gradle from an IDE's newer JDK cannot produce classes that fail in Java 21 test hosts.
+  placeholder.
+- Library versions live in `libs.versions.toml` at the root (`$libs.*`). Settings-level versions are pinned outside
+  it: Kotlin in the `kotlin` template (its only source), Compose in the `compose` template, serialization in
+  `core/model/module.yaml`, Ktor in `server/module.yaml` and the Android target SDK in `app/androidApp/module.yaml`.
+  The Compose, serialization and Ktor libraries in the catalog must stay at the same versions; a bump changes both.
+- Shared JVM modules target Java 11 (`settings.jvm.release`).
 
 ## Verified compatibility (Windows 11 host, 2026-11-20)
 
@@ -74,13 +75,13 @@ which have the environment requirements described below.
 | Android creator app | **Supported**: debug APK (`build`), release AAB with R8 (`package`), keystore signing settings | Toolchain APK on the API 36 emulator: rules built with taps, then played to "Score: 1" ([capture](media/android-toolchain-rules-play.png)) |
 | Desktop creator app | **Supported** as an executable JAR | The JAR launches the builder ([capture](media/desktop-toolchain-builder.png)) |
 | Web creator, Wasm | **Supported** (`wasm-js/app` build output) | The bundle renders the builder in headless Chrome ([capture](media/web-toolchain-builder.png)) |
-| Web creator, Kotlin/JS | **Not supported**: `js/app` is an incomplete preview that cannot run or package | Exception G3 |
-| Kotlin/JS tests | **Not supported** in 0.14.1 | `kotlin test -p js`: "No test tasks were found for platforms: JS". Exception G1. |
-| Wasm tests | **Supported in a headless browser via Playwright** (Gradle uses Node). Must not run on hosts with an ancestor `package.json` (known issue 1). | Browser tests pass on `main`. See [K2 evidence](#k2-ci-parity). |
+| Web creator, Kotlin/JS | **Not supported**: `js/app` is an incomplete preview that cannot run or package | The JS target was dropped in K4 |
+| Kotlin/JS tests | **Not supported** in 0.14.1 | `kotlin test -p js`: "No test tasks were found for platforms: JS". The JS target was dropped in K4. |
+| Wasm tests | **Supported in a headless browser via Playwright** (the Node run left with Gradle). Must not run on hosts with an ancestor `package.json` (known issue 1). | Browser tests pass on `main`. See [K2 evidence](#k2-ci-parity). |
 | linuxX64 / iOS simulator tests | **Supported** | CI (PR #65): linuxX64 231/231 on the Linux runner; `kotlin test -p iosSimulatorArm64` 248/248 on the macOS runner |
 | iOS creator app | **Supported** as an `ios/app` module with a Toolchain-generated Xcode project. | [Run the iOS creator](#ios-creator) |
-| Desktop installers (MSI, DMG, DEB) | **Not supported** (package formats: `jar`, `executable-jar`, `aab`, `maven-central-bundle`, `ipa`) | Exception G4 |
-| Multi-target benchmark executables | Application products are single-platform, and JS applications cannot run | Exception G6 |
+| Desktop installers (MSI, DMG, DEB) | **Not supported** (package formats: `jar`, `executable-jar`, `aab`, `maven-central-bundle`, `ipa`) | Dropped in K4; a `jpackage` local plugin is planned with K6 |
+| Multi-target benchmark executables | Application products are single-platform, and JS applications cannot run | The benchmark became a JVM app in K4 |
 | Koog | Not in the repository yet; the `ai` module arrives with C7. Koog is a plain multiplatform library with no build plugin, so `$libs` dependencies suffice. | To be verified in the C7 PR |
 | AI tooling | Official skills and the kotlinlang MCP server are configured for Claude Code and Codex. The Toolchain's Compose Hot Reload MCP server is available on demand. | See [AI-assisted development](#ai-assisted-development) |
 
@@ -117,30 +118,24 @@ at `49edf5e`. The Toolchain totals come from its test logs. The three extra JVM 
 `embedded-templates` plugin. The Toolchain also runs 17 common `render` tests in Chromium. Gradle's Wasm suite
 covers the other modules under Node.
 
-CI uploads Gradle XML as `gradle-test-results` and `gradle-ios-test-results`. Count the `tests` attributes of
-`testsuite` elements, less failures, errors and skipped tests, grouped by the Gradle task directory. The Toolchain
-prints results in a separate CI step per target. Count `tests successful` for JVM and Android host and individual
-`Passed` events for the other targets.
+## Gradle exceptions, decided in K4
 
-`./kotlin test -p js` at that revision still returns `No test tasks were found for platforms: JS` with the pinned
-0.14.1 wrapper. Keep Gradle's `jsNodeTest` and JS compilation for the supported JS target. The two Wasm suites
-exercise different hosts, Node and Chromium. Until the migration records a decision on Node coverage, both jobs run
-their suites.
+The owner decided each remaining exception on 2026-12-02, and K4 removed Gradle with them.
 
-The K2 plan calls for both workflows to pass on five consecutive pushes to `main`. The current ruleset requires
-`build`. The owner changes the ruleset to require `kotlin-toolchain` before the duplicated Gradle gates are removed.
+| # | Was kept on Gradle | Decision |
+|---|---|---|
+| G1 | Kotlin/JS tests (`jsNodeTest`) | Dropped with the Kotlin/JS target: nothing shipped it |
+| G2 | Wasm tests under Node | Dropped: the Toolchain runs the Wasm tests in Chromium, the browser engine the Studio targets |
+| G3 | Kotlin/JS creator bundle | Dropped: the Wasm creator is the only web build |
+| G4 | Desktop installers | Dropped for now: the desktop app ships as the executable JAR; a `jpackage` local plugin comes with K6 |
+| G5 | iOS Xcode app | Closed by K3: the `ios/app` module |
+| G6 | Multi-target benchmark | The benchmark is a JVM app (`./kotlin run -m runtimeStorage`) |
+| G7 | Required CI check `build` | The Toolchain job now carries the name `build` |
+| G8 | Spotless for build files and `plugins/*` | `tools/buildLint` lints the local plugins with the ktlint plugin; the Gradle files are gone |
 
-## Gradle exceptions (each has a revisit trigger)
-
-| # | Kept on Gradle | Verified reason | Revisit when |
-|---|---|---|---|
-| G1 | Kotlin/JS tests (`jsNodeTest`) | No JS test tasks in Toolchain 0.14.1 | Every Toolchain release; drop when `-p js` tests run |
-| G2 | Wasm tests under Node (`wasmJsNodeTest`) | Toolchain's browser step is green on `main`; it exercises Chromium while Gradle exercises Node | When Node is supported by the Toolchain or the project drops Node coverage for Wasm |
-| G3 | Kotlin/JS creator bundle (`app/webApp` JS target) | `js/app` cannot run or package | When `js/app` leaves preview; the Wasm creator is the primary web target |
-| G4 | Desktop installers (`compose.desktop.nativeDistributions`) | No installer formats | Replace with a `jpackage` local plugin per OS worker (Release Manager K6) |
-| G6 | `benchmarks/runtimeStorage` multi-target executables | Single-platform app products; JS apps cannot run | When restructured into per-platform app modules, or when the Toolchain adds multi-platform runnable products |
-| G7 | Required CI check `build` | Toolchain parity must be proven on `main` first | K2 exit criteria in the [plan](plans/2026-11-20-engine-foundation-revision.md#kotlin-toolchain-track-k) |
-| G8 | Spotless for `build-logic`, `*.gradle.kts` and the local plugin sources (`plugins/*`) | Gradle-only files; the `lint` template is not applied to plugin modules themselves | K4: delete the Gradle files and lint `plugins/*` from the Toolchain (for example an aggregate ktlint task) before removing Spotless |
+The server's deploy path changed with it. `./kotlin package -m server` makes a nested executable JAR, and
+`tools/server-distribution.py` unpacks it into the `bin/` and `lib/` layout Gradle's `installDist` produced, so the
+host installer and the systemd unit are unchanged.
 
 ## iOS creator
 
@@ -168,11 +163,11 @@ Signing a device build or IPA needs an Apple development team configured in Xcod
    - Do not run `kotlin test -p wasmJs` where any ancestor directory of the repository contains a `package.json`.
    - CI runners are unaffected.
    - To be reported upstream (YouTrack `KTC`): [ready-to-file report](upstream/kotlin-toolchain-wasm-pnpm-ancestor.md).
-2. **Android release builds always run R8.** Shrinking and resource shrinking are on, whereas Gradle has minify off.
+2. **Android release builds always run R8.** Shrinking and resource shrinking are on (the Gradle build had minify off).
    Release AAB packaging succeeds; runtime of a shrunk release build has not yet been verified on a device. Add
    `proguard-rules.pro` keep rules if reflection-based code appears.
 3. **Default Android build tools.** The Toolchain default (37.0.0) was not installed locally, so the `android`
-   template pins 36.0.0, which AGP 9.1.1 also uses.
+   template pins 36.0.0.
 4. **Output paths are internal.** Examples: `build/tasks/_androidApp_buildAndroidDebug/*.apk`,
    `build/tasks/_webApp_buildWasmJsAppWasmJsDebug/`. Upstream marks them as subject to change, so CI and the
    Release Manager must read the path that `package` prints, or use a staging plugin.
@@ -214,9 +209,10 @@ Signing a device build or IPA needs an Apple development team configured in Xcod
   - Gradle reads the new layout.
   - The CI `kotlin-toolchain` job and an iOS Toolchain step were added.
   - Skills and MCP were configured.
-- **Remaining:**
-  - K2: Toolchain becomes the required CI check.
-  - K4: Gradle removal, except recorded exceptions.
-  - K5–K6: Release Manager build service.
+- **K2.** The Toolchain job matched Gradle's coverage on `main` ([evidence](#k2-ci-parity)).
+- **K3.** The iOS creator became an `ios/app` module (PR #126).
+- **K4.** Gradle removed (issue #61): the JS target, installers and the Node Wasm run dropped, the benchmark a JVM
+  app, the catalog at the root, and the Toolchain job named `build`.
+- **Remaining:** K5–K6, the Release Manager build service (K5's Android release workspace is in, PR #127).
 
   See the [plan](plans/2026-11-20-engine-foundation-revision.md#kotlin-toolchain-track-k).

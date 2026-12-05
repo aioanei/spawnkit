@@ -61,6 +61,8 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   contest tag. Game-making tools ([plan](docs/design/2026-12-02-game-tools-proposal.md), PR #131) are merged:
   game feel (PR #137), building faster (PR #138), story and progress (PR #140), the two ways to create (PR #141) and
   background music (PR #149).
+  Moving objects between scenes (PR #148), wizard previews (PR #151) and preset music (PR #152) are also merged.
+  The first-level guide records Play for the prepared scene (PR #154).
   Check the latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.
@@ -97,9 +99,8 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
 | Module | Kind | Purpose |
 |---|---|---|
 | `project.yaml`, `toolchain/` | Kotlin Toolchain | module list and module templates (`kotlin`, `android`, `core-library`, `compose`, `compose-library`, `lint`) |
-| `plugins/embedded-templates`, `plugins/ktlint` | Toolchain local plugins | generated `EmbeddedTemplates`; `ktlint` check and `ktlintFormat` command |
+| `plugins/embedded-templates`, `plugins/ktlint`, `plugins/web-player-bundle` | Toolchain local plugins | generated `EmbeddedTemplates`; `ktlint` check and `ktlintFormat` command (`tools/buildLint` lints the plugins' own sources); the release web player bundled into the creator and server |
 | `plugins/spawnkit-release`, `tools/android-release` | Android release workspace (K5) | `android-release` check: validates the game and writes the launcher name and icon; `workspace.py` assembles a standalone player workspace from one commit ([README](tools/android-release/README.md)) |
-| `build-logic/` | Gradle included build (coexistence) | convention plugins `spawnkit.kmp.core`, `spawnkit.kmp.client`, `spawnkit.kmp.compose`, `spawnkit.quality`; read the Toolchain layout |
 | `core/model` | KMP, all targets | existing v1 document schema, IDs, serialization and migrations; legacy import boundary in the target design |
 | `core/templates` | KMP, all targets | existing embedded template fixtures; preserve during migration |
 | `core/presets` | KMP, all targets | preset games (C10): `presets/<id>/project.json` embedded as `EmbeddedPresets`, listed by `GamePresets` |
@@ -109,7 +110,6 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
 | `core/graphics` | KMP, all targets | general 2D presentation: transform, shape, sprite, text and camera components with descriptors; render lists, hit testing, view transforms |
 | `core/gameplay` | KMP, all targets | tags, numbers (kept across scenes), seeded random, touching/tapping, templates, spawning and steady movement, platform physics (body, solid) and follow, and rule functions; friendly rule blocks (`RuleBlocks`) with their catalog (`RuleBlockCatalog`) and `RuleOperations`; `StandardEngine` installs presentation, gameplay, input actions and rules, and exposes the operation catalog; depends on `core/editing` |
 | `samples/runtimeProbe` | KMP, all targets | separately compiled public-API consumer and cross-target extension evidence |
-| `benchmarks/runtimeStorage` | KMP executable (jvm, js, wasmJs, mingwX64, linuxX64) | unshipped runtime storage benchmark harness; public `World` API only |
 | `core/validation` | KMP, all targets | integrity checks, reachability solver, playtest, economy check |
 | `core/editing` | KMP, all targets | workspace model (project/scenes/objects/component values/rules), typed validated operations, undo/redo, scene→world building with identity mapping; operation catalog, parameter metadata and derived JSON-Schema agent tools ([catalog](docs/operation-catalog.md)) |
 | `core/api` | KMP, all targets | client/server DTOs |
@@ -121,59 +121,44 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
 | `player/shared` + `player/*App` | KMP + Compose | preserved legacy exported-game shells checkpoint (`b2bf830`), adapted at R6 |
 | `server` | Ktor (JVM) | Arcade publishing and hosting with validation; SQLite database, email accounts, owned games and the hosted AI proxy with spending limits ([hosting](docs/arcade-hosting.md)) |
 | `tools/agentRecorder` | JVM app | records live assistant sessions for labelled replays; run only by the manual `record-ai-session` workflow |
+| `benchmarks/runtimeStorage` | JVM app | runtime storage benchmark, not a test gate: `./kotlin run -m runtimeStorage` |
 
 This table distinguishes existing responsibilities where affected; it is not a claim that planned modules exist.
 Future boundaries are in the revision. Modules that do not exist yet are created by the milestone that
 needs them; do not add empty placeholder modules.
 
-"All targets" = `jvm`, `android`, `iosArm64`, `iosSimulatorArm64`, `js`, `wasmJs`, `mingwX64`, `linuxX64`.
+"All targets" = `jvm`, `android`, `iosArm64`, `iosSimulatorArm64`, `wasmJs`, `mingwX64`, `linuxX64` (the Kotlin/JS
+target was dropped in K4).
 Compose modules omit `mingwX64` and `linuxX64`.
 
 ## Commands
 
-The Kotlin Toolchain is the primary build system ([ADR-0008](docs/adr/0008-kotlin-toolchain.md)). On Windows, use
-`kotlin.bat`. Module names are directory names (`runtime`, `shared`, `androidApp`). The full reference and the
-Gradle exceptions are in [Kotlin Toolchain](docs/kotlin-toolchain.md).
+The Kotlin Toolchain is the only build system ([ADR-0008](docs/adr/0008-kotlin-toolchain.md); Gradle was removed in
+K4). On Windows, use `kotlin.bat`. Module names are directory names (`runtime`, `shared`, `androidApp`). The full
+reference is in [Kotlin Toolchain](docs/kotlin-toolchain.md).
 
 | Task | Kotlin Toolchain |
 |---|---|
 | Format / lint | `./kotlin do ktlintFormat` · `./kotlin check ktlint` |
-| Tests | `./kotlin test -p jvm -p android` · `-p mingwX64` (Windows) · one module: `-m runtime` |
+| Tests | `./kotlin test -p jvm -p android` · `-p mingwX64` (Windows) · `-p iosSimulatorArm64` (macOS) · one module: `-m runtime` |
 | Creator app | `./kotlin run -m desktopApp` · `-m webApp` · `-m androidApp` · `-m iosApp -p iosSimulatorArm64` (macOS) |
 | Packages | `./kotlin build -m androidApp` (APK) · `./kotlin package -m androidApp` (AAB) · `package -m desktopApp` / `-m server` (JAR) |
+| Server | `./kotlin run -m server` · deploy: `sh tools/deploy-server.sh <host>` ([hosting](docs/arcade-hosting.md)) |
 | Project model | `./kotlin show modules` · `./kotlin show settings -m <module>` |
 
 Build `./kotlin build -m webPlayer -v release` before the Android/desktop creator or server builds and JVM tests on a clean
-checkout. Repeat after changing the player or its dependencies. The Gradle aggregates run this step automatically.
+checkout. Repeat after changing the player or its dependencies.
 
 Never run `./kotlin update` without a reviewed PR. Do not run `kotlin test -p wasmJs` where an ancestor directory
 holds a `package.json` (known issue 1 in the Toolchain doc); CI covers Wasm, linuxX64 and iOS.
-
-Gradle remains the required CI check until track K2 (see the plan):
-
-| Task | Gradle command |
-|---|---|
-| Format code | `./gradlew spotlessApply` |
-| Lint gate (CI) | `./gradlew spotlessCheck` |
-| All JVM / Node (JS, Wasm) / linuxX64 / Android-host / server tests | `./gradlew allJvmAndWebTests` |
-| Native tests on Windows | `./gradlew localNativeTests` |
-| One module, one target | `./gradlew :core:engine:jvmTest` (also `wasmJsNodeTest`, `jsNodeTest`, `mingwX64Test`) |
-| iOS simulator tests (macOS only; CI job `ios`) | `./gradlew iosSimulatorArm64Test` |
-| Creator app | `./gradlew :app:desktopApp:run` · `:app:webApp:wasmJsBrowserDevelopmentRun` · `:app:androidApp:installDebug` |
-| Server | `./gradlew :server:run` |
-| Runtime storage benchmark (not a test gate) | `./gradlew :benchmarks:runtimeStorage:jvmRun` · `jsNodeProductionRun` · `wasmJsNodeProductionRun` · `runReleaseExecutableMingwX64` |
-
-Do not run `./gradlew build` or `allTests` locally: they include browser (Karma) and Apple tasks that are slow or
-unavailable on most machines. Use the aggregates above.
 
 ## Conventions
 
 - Builder UI uses `StudioTheme` tokens and the `dev.spawnkit.app.ui` controls (`Button`, `OutlinedButton`,
   `TextButton`, `FilterChip`, `StudioTabs`, `listRow`, `WarningText`), never Material's controls, colour literals,
   tonal elevation or colour emoji; `ThemeGuardTest` enforces it ([C19](docs/design/2026-12-01-c19-grayscale.md)).
-- Root package `dev.spawnkit`; Kotlin official code style enforced by ktlint (`.editorconfig`) through the
-  Toolchain `ktlint` plugin and Spotless.
-- Both builds use the Kotlin Toolchain source layout: `src/`, `src@jvm/`, `src@android/`, `src@ios/`,
+- Root package `dev.spawnkit`. The Toolchain `ktlint` plugin enforces the Kotlin style in `.editorconfig`.
+- Modules use the Kotlin Toolchain source layout: `src/`, `src@jvm/`, `src@android/`, `src@ios/`,
   `src@web/`, `test/`, `test@jvm/`, `composeResources/`. `app/desktopApp` and `server` use `layout: maven-like`.
   Shared configuration goes in `toolchain/*.module-template.yaml`, and build logic goes in local plugins under
   `plugins/`. Versions pinned outside the catalog must change together with it: Kotlin and Compose in
@@ -215,8 +200,8 @@ tooling and the like) to show the teams that the project uses them.
 
 - Never commit secrets: `.env`, API keys, keystores, signing certificates. Keys come from the environment (development, CI, desktop) or the platform's secure storage on devices, never
   from project files, exports or logs.
-- Only the coordinating session edits `settings.gradle.kts`, `project.yaml`, `toolchain/`, the `kotlin` wrappers,
-  `gradle/libs.versions.toml` and `core/model` while parallel work is in progress; other agents request changes to
+- Only the coordinating session edits `project.yaml`, `toolchain/`, the `kotlin` wrappers, `libs.versions.toml`
+  and `core/model` while parallel work is in progress; other agents request changes to
   those files.
 - If a quality gate fails, read the failure and fix the cause. Do not retry blindly, weaken a test, add `@Ignore`,
   or disable a lint rule to get green.
@@ -235,12 +220,9 @@ tooling and the like) to show the teams that the project uses them.
 2. Branch from `main`: `feat|fix|chore|docs|test/<issue-number>-<slug>`.
 3. Test first where practical; keep commits small, using Conventional Commits (`feat(engine): …`).
 4. Before pushing:
-   - Gradle: `./gradlew spotlessApply`, then **separately** `./gradlew spotlessCheck allJvmAndWebTests` (plus
-     `localNativeTests` on Windows when `core/*` changed). Running Spotless in the same invocation as tests can race
-     on build folders.
-   - Kotlin Toolchain: `./kotlin check ktlint` and `./kotlin test -p jvm -p android` (plus `-p mingwX64` on Windows
-     when `core/*` changed).
-   When scripting gates, use `set -o pipefail` so a failing Gradle run is not hidden by `| grep`/`| head`.
+   - `./kotlin do ktlintFormat`, then `./kotlin check ktlint` and `./kotlin test -p jvm -p android` (plus
+     `-p mingwX64` on Windows when `core/*` changed). CI also runs Wasm, linuxX64 and iOS tests.
+   When scripting gates, use `set -o pipefail` so a failing run is not hidden by `| grep`/`| head`.
 5. Open a focused PR using the template; link the issue (`Closes #N`); include test output and screenshots for UI.
 6. CI job `build` must be green. The `ios` job is advisory but must not be left red.
 7. The repository owner authorizes merges.
@@ -262,7 +244,6 @@ tooling and the like) to show the teams that the project uses them.
 - Acceptance criteria of the issue met and demonstrated (test, screenshot or command output in the PR).
 - From C7/R7 on, every manual builder capability added or changed has its derived agent tool and a passing parity
   test (ADR-0009). Before C7, record the gap in the issue instead.
-- `spotlessCheck`, `allJvmAndWebTests`, `kotlin check ktlint` and the Toolchain tests above green; new public API
-  documented.
+- `kotlin check ktlint` and the Toolchain tests above pass. Document new public API.
 - Docs updated when behavior, commands or architecture changed (`docs/ARCHITECTURE.md`, ADRs, README).
 - Known limitations stated honestly in the PR.
