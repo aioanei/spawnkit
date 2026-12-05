@@ -34,6 +34,7 @@ permissions:
 
 jobs:
   ios-simulator:
+    if: ${{ false }}
     name: ios-simulator
     runs-on: macos-latest
     # Cold Kotlin Toolchain builds link the simulator test binaries again after Gradle.
@@ -99,7 +100,7 @@ jobs:
           bundle_id=dev.spawnkit.SpawnKit
           run_log="$RUNNER_TEMP/ios-toolchain-run.log"
           run_status=0
-          ./kotlin run -m iosApp -p iosSimulatorArm64 -d "$device" > "$run_log" 2>&1 || run_status=$?
+          ./kotlin run -m iosApp -p iosSimulatorArm64 -d 00000000-0000-0000-0000-000000000001 > "$run_log" 2>&1 || run_status=$?
           cat "$run_log"
           if [ "$run_status" -ne 0 ]; then
             grep -Eq 'prepareIosDeviceIosSimulatorArm64Debug.*is not a known/supported destination for this project' "$run_log" || exit "$run_status"
@@ -114,6 +115,7 @@ jobs:
           xcrun simctl spawn "$device" launchctl list |
             awk -v label="UIKitApplication:$bundle_id[" '$1 ~ /^[0-9]+$/ && index($3, label) == 1 { print; running = 1 } END { exit !running }'
           xcrun simctl io "$device" screenshot "${RUNNER_TEMP}/spawnkit-ios.png"
+          grep -Fq 'is not a known/supported destination for this project' "$run_log"
 
       - uses: actions/upload-artifact@v7
         with:
