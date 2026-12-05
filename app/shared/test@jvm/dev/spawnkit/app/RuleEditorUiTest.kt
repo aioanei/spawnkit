@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
@@ -208,6 +209,7 @@ class RuleEditorUiTest {
             screenshot("builder-rules-desktop")
             // Change the When block of the block rule from Tapped to Every 2 seconds.
             tap("rule:1:if:0")
+            tapInDialog("block-change-kind")
             tapInDialog("kind:EverySeconds")
             tapInDialog("inc:seconds")
             tapInDialog("block-done")
@@ -227,5 +229,30 @@ class RuleEditorUiTest {
                 state.ruleItems(player),
                 "Deleting a block rule keeps advanced rules",
             )
+        }
+
+    @Test
+    fun editingABlockOnAPhoneShowsItsSettingsFirst() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            val state = EditorState()
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) } }
+            showPalette()
+            tap("add:Player")
+            val player = checkNotNull(state.selection)
+            state.setRuleItems(player, listOf(RuleItem.Blocks(Rule(Condition.EverySeconds(1), actions = listOf(Action.RemoveSelf)))))
+            waitForIdle()
+            tap("tab:Rules")
+
+            tap("rule:0:if:0")
+
+            // The block's settings come first; the list of other blocks waits behind Change.
+            onNodeWithTag("inc:seconds").assertIsDisplayed()
+            onNodeWithTag("kind:Tapped").assertDoesNotExist()
+            onNodeWithTag("block-kind").assertTextContains("Every", substring = true)
+            tapInDialog("block-change-kind")
+            onNodeWithTag("kind:Tapped").assertExists()
+            tapInDialog("kind:Tapped")
+            tapInDialog("block-done")
+            assertEquals(listOf(RuleItem.Blocks(Rule(Condition.Tapped, actions = listOf(Action.RemoveSelf)))), state.ruleItems(player))
         }
 }
