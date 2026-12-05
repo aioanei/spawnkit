@@ -38,6 +38,7 @@ import dev.spawnkit.program.PrepareResult
 import dev.spawnkit.program.Program
 import dev.spawnkit.program.prepareProgram
 import kotlin.math.abs
+import kotlin.math.floor
 
 /**
  * A ready-made object the creator can drop into the scene. It may bring [children] (name and components, placed
@@ -361,6 +362,11 @@ class EditorState(
                 y = under.minOf { it.top } - piece.height / 2
                 stepFrom(y)
             }
+        }
+        // Tiles the brush can paint sit on its grid, whose cells start at whole units, so painted rows join them (#135).
+        if (piece != null && piece.paintable) {
+            x = floor(x - piece.width / 2 + 0.5) + piece.width / 2
+            y = floor(y - piece.height / 2 + 0.5) + piece.height / 2
         }
         val result = applyCatalog("add_kit_piece", mapOf("scene" to sceneId, "piece" to pieceId, "x" to round(x), "y" to round(y)))
         // The piece's own object is the first object created (its picture may come first); its camera and labels follow.
