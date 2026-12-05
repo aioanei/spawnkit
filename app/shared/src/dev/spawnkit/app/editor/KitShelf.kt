@@ -51,7 +51,7 @@ private const val KIT_COLUMNS = 4
 private val KitTileWidth = 60.dp
 
 /** Which pieces the Kit shelf lists: all of them, or those that suit one way of seeing the game. */
-private enum class KitFilter(
+internal enum class KitFilter(
     val label: String,
     val views: Set<KitView>?,
 ) {
@@ -71,8 +71,9 @@ internal fun KitShelf(
 ) {
     // Decoded once per piece for as long as the shelf is on screen, whatever category or filter is showing.
     val thumbnails = remember { mutableMapOf<String, ImageBitmap?>() }
-    var filter by remember { mutableStateOf(KitFilter.All) }
-    var category by remember { mutableStateOf(KitCategory.Characters) }
+    // Kept by the editor, so the shelf stays on the creator's view and category when Play hides it.
+    var filter by state::kitFilter
+    var category by state::kitCategory
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Kit", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -37,6 +37,26 @@ class KitUiTest {
     @Test fun aDesktopCreatorBuildsALevelFromTheKit() = check(compact = false)
 
     @Test
+    fun theShelfKeepsItsViewAndCategoryAcrossPlay() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(EditorState()) } }
+            showPalette()
+            tap("kit-view:Side")
+            tap("kit-cat:Enemies")
+            assertEquals(1, onAllNodesWithTag("kit:slime").fetchSemanticsNodes().size)
+
+            // Play hides the tools on a phone; coming back should not send the creator back to Characters.
+            mainClock.autoAdvance = false
+            onNodeWithTag("play").performClick()
+            mainClock.advanceTimeBy(500)
+            onNodeWithTag("stop").performClick()
+            mainClock.advanceTimeBy(500)
+
+            assertEquals(1, onAllNodesWithTag("kit:slime").fetchSemanticsNodes().size, "still on Enemies")
+            assertEquals(0, onAllNodesWithTag("kit:slime-top").fetchSemanticsNodes().size, "still filtered to Side")
+        }
+
+    @Test
     fun theViewFilterHidesTopDownPieces() =
         runDesktopComposeUiTest(width = 1440, height = 900) {
             setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(EditorState()) } }
