@@ -25,6 +25,7 @@ import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
 import dev.spawnkit.gameplay.StandardEngine
+import dev.spawnkit.gameplay.kit.KitCategory
 import dev.spawnkit.gameplay.kit.PixelKit
 import dev.spawnkit.gameplay.kit.TileBrush
 import dev.spawnkit.graphics.CameraView
@@ -224,6 +225,12 @@ class EditorState(
     /** The tile brush (#135): dragging on the scene paints this kit tile or erases tiles; `null` when it is off. */
     var brush by mutableStateOf<Brush?>(null)
 
+    /** The Kit shelf's view filter, kept while Play hides the shelf. */
+    internal var kitFilter by mutableStateOf(KitFilter.All)
+
+    /** The Kit shelf's category, kept while Play hides the shelf. */
+    internal var kitCategory by mutableStateOf(KitCategory.Characters)
+
     /** Grid cells of the brush stroke in progress, shown on the scene until the finger lifts. */
     var stroke by mutableStateOf<Set<Pair<Long, Long>>>(emptySet())
         private set
@@ -307,10 +314,9 @@ class EditorState(
     }
 
     /**
-     * Adds kit piece [pieceId] near the centre of the view (`add_kit_piece`, C20) and selects the piece itself. Pieces that
-     * would stand on something (heroes, enemies, coins, spikes, water...) start at the centre and step right by their width
-     * plus half a unit until their box touches no tagged object's box; one dropped on solid ground is raised to rest on top
-     * of it, then steps again (at most [KIT_STEPS] steps in all). Solid tiles, floors and backgrounds stay at the centre.
+     * Adds and selects kit piece [pieceId] near the view centre through `add_kit_piece`. Pieces try the centre, then
+     * alternate right and left for up to [KIT_STEPS] steps. Each position is checked for tagged objects at its resting
+     * height. Solid tiles, floors and backgrounds stay at the centre.
      */
     fun addKitPiece(pieceId: String) {
         val piece = PixelKit.piece(pieceId)
@@ -342,25 +348,17 @@ class EditorState(
                     height - piece.height / 2 <= it.bottom && it.top <= height + piece.height / 2
             }
 
-            // One budget of KIT_STEPS steps, shared by the steps before and after the lift.
-            var tries = 0
-
-            fun stepFrom(height: Double) {
-                while (!clear(x, height) && tries < KIT_STEPS) {
-                    tries++
-                    x = startX + step * tries
-                }
-            }
-            stepFrom(y)
-            // Dropped on ground, a piece rests on top of it, then steps past tagged pieces at that height.
-            val under =
-                solids.filter {
-                    x - piece.width / 2 < it.right && it.left < x + piece.width / 2 &&
-                        y - piece.height / 2 < it.bottom && it.top < y + piece.height / 2
-                }
-            if (under.isNotEmpty()) {
-                y = under.minOf { it.top } - piece.height / 2
-                stepFrom(y)
+            for (attempt in 0..KIT_STEPS) {
+                val distance = step * ((attempt + 1) / 2)
+                x = startX + if (attempt % 2 == 1) distance else -distance
+                val groundTop =
+                    solids
+                        .filter {
+                            x - piece.width / 2 < it.right && it.left < x + piece.width / 2 &&
+                                baseY - piece.height / 2 < it.bottom && it.top < baseY + piece.height / 2
+                        }.minOfOrNull { it.top }
+                y = groundTop?.minus(piece.height / 2) ?: baseY
+                if (clear(x, y)) break
             }
         }
         // Tiles the brush can paint sit on its grid, whose cells start at whole units, so painted rows join them (#135).
