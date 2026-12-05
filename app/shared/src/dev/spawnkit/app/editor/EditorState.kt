@@ -342,13 +342,14 @@ class EditorState(
                     height - piece.height / 2 <= it.bottom && it.top <= height + piece.height / 2
             }
 
-            // One budget of KIT_STEPS steps, shared by the steps before and after the lift.
+            // One budget of KIT_STEPS steps, shared by the steps before and after the lift. Steps alternate right and
+            // left (+1, -1, +2, -2...), so a piece takes the nearest clear spot and stays in a phone's view.
             var tries = 0
 
             fun stepFrom(height: Double) {
                 while (!clear(x, height) && tries < KIT_STEPS) {
                     tries++
-                    x = startX + step * tries
+                    x = startX + step * if (tries % 2 == 1) (tries + 1) / 2 else -(tries / 2)
                 }
             }
             stepFrom(y)
