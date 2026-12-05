@@ -235,9 +235,10 @@ class EditorState(
     /** Whether Play outlines every object's box (#135). */
     var showBoxes by mutableStateOf(false)
 
-    /** Whether the creator has pressed Play in this builder, for the first-level guide (#139). */
-    var played by mutableStateOf(false)
-        private set
+    private var playedGuideScenes by mutableStateOf(emptySet<String>())
+
+    /** Whether the creator has played this scene with the pieces in the first-level guide (#139). */
+    val played: Boolean get() = sceneId in playedGuideScenes
 
     /** Whether the first-level guide was skipped or closed (#139). */
     var guideDismissed by mutableStateOf(false)
@@ -564,7 +565,7 @@ class EditorState(
         brush = null
         playFromHere = false
         val session = engine.playSession(editor.project, sceneId)
-        played = true
+        if (!guideDismissed && !played && hasFirstLevelPieces()) playedGuideScenes += sceneId
         if (at != null) {
             val world = session.scene.world
             val player = engine.gameplay.tagged(world, PLAYER_TAG).firstOrNull()
@@ -850,8 +851,8 @@ class EditorState(
         camera = CameraView(zoom = 1.0)
         message = project.capabilityProblems(engine.runtime).firstOrNull()
         // The first-level guide is per game: a game that already has ground, a hero and a coin does not need it.
-        played = false
-        guideDismissed = FirstLevelSteps.dropLast(1).all { it.done(this) }
+        playedGuideScenes = emptySet()
+        guideDismissed = hasFirstLevelPieces()
     }
 }
 

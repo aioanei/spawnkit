@@ -62,6 +62,7 @@ authorized implementation of the R0–R9 plan, then clarified the product vision
   game feel (PR #137), building faster (PR #138), story and progress (PR #140), the two ways to create (PR #141) and
   background music (PR #149).
   Moving objects between scenes (PR #148), wizard previews (PR #151) and preset music (PR #152) are also merged.
+  The first-level guide records Play for the prepared scene (PR #154).
   Check the latest checkpoint in `PROGRESS.md` before continuing.
 - **Reviewed:** the owner merged the [architecture reassessment](docs/design/2026-11-20-engine-alternatives-review.md)
   (PR #25); it records the alternatives behind the current direction.

@@ -15,8 +15,9 @@
     expects; checked by starting it with the systemd unit's classpath and `/health`.
   - Docs describe Toolchain commands only.
 - **Render smoke.** `tools/render-smoke` needs a small fixture module. Its README describes the remaining work.
-- **Integration.** The branch includes the wizard previews, preset music, Android workspace validation and iOS launch
-  fallback. The player keeps the lifecycle dependency for background music and its Wasm audio output.
+- **Integration.** The branch includes the wizard previews, preset music, first-level guide fix, Android workspace
+  validation and iOS launch fallback. The player keeps the lifecycle dependency for background music and its Wasm
+  audio output. Android workspace builds can still use a revision whose dependency catalog predates K4.
 
 ## Checkpoint — background music and follow-ups (2026-12-04)
 
@@ -32,6 +33,7 @@
   It made the closed snapshot-paste attempt (#144) and the duplicate `move_to_scene` (#150) unnecessary.
 - **Wizard (PR #151).** The six game types show a picture of their example game. A parallel session added one
   accessible selection per card and an iOS launch fallback (#155) before the merge.
+- **First-level guide (PR #154).** Play counts once the creator plays the scene with ground, a hero and a coin.
 - **Evidence.** In every PR of this session:
   - Toolchain `check ktlint` and `test -p jvm -p android` passed, plus native where `core/*` changed.
   - A code review was done before merging, and its findings were fixed. The PRs list them.
@@ -39,7 +41,7 @@
   failed job after a pause.
 - **Parallel work.** Another session on the owner's account is active: it opened #153–#155 and pushed to these
   branches. Check `gh pr list --state all` and `origin/main` before starting each item.
-- **Next.** K4 (PR #133) after the `v0.1.0-contest` tag. Open: #154 (first-level guide Play per scene).
+- **Next.** K4 (PR #133) after the `v0.1.0-contest` tag.
 
 ## Checkpoint — game-making tools reviewed and merged (2026-12-04)
 
