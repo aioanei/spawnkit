@@ -6,6 +6,7 @@ import dev.spawnkit.editing.buildSceneWorld
 import dev.spawnkit.editing.capabilityProblems
 import dev.spawnkit.gameplay.Action
 import dev.spawnkit.gameplay.Bounds
+import dev.spawnkit.gameplay.InputUse
 import dev.spawnkit.gameplay.RuleBlockCatalog
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
@@ -177,6 +178,22 @@ class PresetGamesTest {
                             RuleBlocks.decompile(obj.rules).filterIsInstance<RuleItem.Blocks>().flatMap { it.rule.actions }
                         }.filterIsInstance<Action.GoToScene>()
                 targets.forEach { assertTrue(project.scene(it.sceneId) != null, "${preset.id} / ${scene.name} goes to a missing scene") }
+            }
+        }
+    }
+
+    @Test
+    fun onScreenControlsAppearOnlyWhereAScenePlaysWithThem() {
+        val tapOnly = setOf("tap-targets", "aura-farmer", "toaster-tycoon")
+        GamePresets.all.forEach { preset ->
+            val project = preset.project()
+            val used = project.scenes.associate { it.name to InputUse.actions(it) }
+            assertEquals(emptySet(), used.getValue("Title"), "${preset.id}: the title screen is tapped")
+            assertTrue(null !in used.values, "${preset.id}: every scene's keys are known: $used")
+            if (preset.id in tapOnly) {
+                assertTrue(used.values.all { it!!.isEmpty() }, "${preset.id} is played by tapping: $used")
+            } else {
+                assertTrue(used.getValue(project.scenes[1].name)!!.isNotEmpty(), "${preset.id} is played with keys: $used")
             }
         }
     }

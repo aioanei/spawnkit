@@ -40,6 +40,7 @@ class GamePlayerUiTest {
                                 listOf(
                                     ComponentDoc("graphics:transform", mapOf("x" to -1.5, "y" to 0.0)),
                                     ComponentDoc("graphics:shape", mapOf("width" to 2.0, "height" to 2.0, "color" to 0xFF4CAF50)),
+                                    ComponentDoc("gameplay:controls"),
                                 ),
                         ),
                         ObjectDoc(
@@ -84,6 +85,51 @@ class GamePlayerUiTest {
             // A circle leaves this corner point empty; the design's 6 dp square fills it with the white primary fill.
             assertEquals(0xFFF5F5F5.toInt(), jump.getRGB(3, 3))
             assertEquals(jump.width, jump.height)
+        }
+
+    @Test
+    fun onlyTheControlsTheScenePlaysWithShow() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent { GamePlayer(GamePackage.of(demo), touchControls = true) }
+            mainClock.advanceTimeBy(100)
+
+            for (shown in listOf(StandardActions.LEFT, StandardActions.RIGHT, StandardActions.JUMP)) {
+                onNodeWithTag("control:$shown").assertIsDisplayed()
+            }
+            for (hidden in listOf(StandardActions.UP, StandardActions.DOWN)) {
+                onNodeWithTag("control:$hidden").assertDoesNotExist()
+            }
+        }
+
+    @Test
+    fun aSceneWithoutKeysShowsNoControls() =
+        runComposeUiTest {
+            val scene = demo.scenes.single()
+            val tapped =
+                demo.copy(
+                    scenes =
+                        listOf(
+                            scene.copy(
+                                objects =
+                                    scene.objects.map {
+                                        it.copy(
+                                            components =
+                                                it.components.filter { c ->
+                                                    c.componentId !=
+                                                        "gameplay:controls"
+                                                },
+                                        )
+                                    },
+                            ),
+                        ),
+                )
+            mainClock.autoAdvance = false
+            setContent { GamePlayer(GamePackage.of(tapped), touchControls = true) }
+            mainClock.advanceTimeBy(100)
+
+            onNodeWithTag("game-player").assertIsDisplayed()
+            for ((action, _) in StandardActions.ALL) onNodeWithTag("control:$action").assertDoesNotExist()
         }
 
     @Test

@@ -9,6 +9,7 @@ import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.SceneWorld
 import dev.spawnkit.editing.buildSceneWorld
 import dev.spawnkit.gameplay.DialogueLine
+import dev.spawnkit.gameplay.InputUse
 import dev.spawnkit.gameplay.Music
 import dev.spawnkit.gameplay.PurchaseRequest
 import dev.spawnkit.gameplay.RequestWatch
@@ -41,9 +42,17 @@ class PlaySession(
     private val startAt: (from: SceneWorld, to: SceneWorld, Checkpoint) -> Unit = { _, _, _ -> },
     /** The song a world plays (#147), or `null` for none. */
     private val musicOf: (World) -> Music? = { null },
+    /** The standard actions a scene plays with ([InputUse]), or `null` to show every on-screen control. */
+    private val controlsOf: (sceneId: String?) -> Set<String>? = { null },
 ) {
     /** The background music of the scene being played (#147), or `null`; players loop it. */
     val music: Music? get() = musicOf(scene.world)
+
+    /**
+     * The on-screen controls the scene being played needs: none on a title screen or in a game played by tapping, or
+     * `null` when every control should show.
+     */
+    val controls: Set<String>? get() = controlsOf(sceneId)
 
     /** The line a "Say" block is showing (#136), or `null`; play waits while one shows. */
     var line by mutableStateOf<DialogueLine?>(null)
@@ -247,6 +256,7 @@ fun StandardEngine.playSession(
     val played = playProject(project)
     lateinit var session: PlaySession
     val watch = RequestWatch()
+    val controls = mutableMapOf<String?, Set<String>?>()
 
     // Each fresh world is watched from its start, so an object that asks for a sound and goes in its first moment counts.
     fun build(id: String): SceneWorld? =
@@ -274,6 +284,7 @@ fun StandardEngine.playSession(
             grant = { world, request -> grant(world, request) },
             effects = PlayEffects { world -> safeAfterHit(world) },
             musicOf = { music(it) },
+            controlsOf = { id -> controls.getOrPut(id) { played.scene(id ?: sceneId)?.let(InputUse::actions) } },
             startAt = { from, to, checkpoint ->
                 val (x, y) = checkpoint.at
                 gameplay.tagged(to.world, "player").firstOrNull()?.let { player -> moveTo(to.world, player, x, y) }
