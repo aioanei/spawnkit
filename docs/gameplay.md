@@ -305,7 +305,9 @@ tile or a background that is pixel art and already plays, without drawing or wir
   [THIRD_PARTY](THIRD_PARTY.md)). Contact sheet: ![the kit](media/kit-contact-sheet.png)
 - **Pieces.** `PixelKit` lists 35 ready-to-play pieces (37 from C21, with `slime-top` and `crate-top`) in categories (Tiles, Characters, Items, and more), each for
   the Side view or the Top-down view. A piece is a bundle of components and rules; the hero walks and jumps, a Coin
-  adds to Score, and so on.
+  adds to Score, and so on. The side-view hero's camera follows across but not down, so the hero also has a "Left the
+  play area" rule: falling off the level plays the hit sound and starts the scene over, instead of leaving an empty
+  screen (`PixelKitTest.aSideHeroThatFallsOffTheLevelStartsTheSceneOver`, `aSideHeroOnTheGroundDoesNotStartOver`).
 - **Operation `add_kit_piece`** (scene, piece, x, y): one undo step. It reuses an image already in the game (matched
   by SHA-256) rather than adding a copy. It adds the Score, Lives and Keys labels a piece needs (stacked at x -2.5 and y -4.0,
   -3.3 and -2.6, text size 0.6, inside the first camera when there is one; from C21 on layer 100, above scenery), and a following camera for a hero when the scene has
