@@ -39,7 +39,7 @@ enum class GameType(
     val pitch: String,
     val example: String,
 ) {
-    Platformer("Platformer", "Run and jump across platforms", "Coin Dash"),
+    Platformer("Platformer", "Run and jump across platforms", "Sky Hopper"),
     Adventure("Top-down adventure", "Explore a world seen from above", "Forest Quest"),
     Shooter("Shooter", "Fly and shoot at waves of enemies", "Star Defender"),
     Puzzle("Puzzle", "Find the way through a maze", "Maze Run"),

@@ -14,7 +14,7 @@ Approved with the tools plan (#131) and built after bundles A, B and C.
     details) and read back on the next start, so the choice is not shown again.
   - **Changing it.** The **Project** menu switches between the two at any time.
 - **Make a game with AI.** The wizard (`GameWizard`) has three steps:
-  - the game type, one of six, each pointing at a complete example to study: Platformer (Coin Dash), Top-down
+  - the game type, one of six, each pointing at a complete example to study: Platformer (Sky Hopper), Top-down
     adventure (Forest Quest), Shooter (Star Defender), Puzzle (Maze Run), Endless runner (NPC Dodge) and Idle tycoon
     (Toaster Tycoon). Each card shows a still from the example's play scene;
   - the style (the pixel kit, a character from a photo, or the creator's own images) and the mood (calm, spooky, sunny
