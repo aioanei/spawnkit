@@ -362,6 +362,9 @@ private fun BlockDialog(
             else -> rule.alsoIf.getOrNull(editing.index - 1)?.let(RuleBlockCatalog::picked)
         }
     var draft by remember(editing) { mutableStateOf(existing) }
+    // An existing block opens on its own settings; the list of other blocks waits behind Change, so on a phone the
+    // settings are not pushed below the fold by two dozen block names.
+    var choosingKind by remember(editing) { mutableStateOf(existing == null) }
     val tags = state.tags()
     val canRemove = !editing.isNew && !(editing.part == BlockPart.Condition && editing.index == 0)
     val built: BlockResult<Any>? = draft?.let { if (actionPart) RuleBlockCatalog.action(it) else RuleBlockCatalog.condition(it) }
@@ -380,18 +383,29 @@ private fun BlockDialog(
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (spec in specs) {
-                        FilterChip(
-                            draft?.variant == spec.id,
-                            { if (draft?.variant != spec.id) draft = Picked(spec.id, spec.defaults()) },
-                            { Text(spec.authoring.name) },
-                            Modifier.testTag("kind:${spec.id}"),
-                        )
-                    }
-                }
                 val picked = draft
                 val spec = specs.firstOrNull { it.id == picked?.variant }
+                if (choosingKind || spec == null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (kind in specs) {
+                            FilterChip(
+                                draft?.variant == kind.id,
+                                { if (draft?.variant != kind.id) draft = Picked(kind.id, kind.defaults()) },
+                                { Text(kind.authoring.name) },
+                                Modifier.testTag("kind:${kind.id}"),
+                            )
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            spec.authoring.name,
+                            Modifier.weight(1f).testTag("block-kind"),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        TextButton({ choosingKind = true }, Modifier.testTag("block-change-kind")) { Text("Change") }
+                    }
+                }
                 if (picked != null && spec != null) {
                     Text(
                         spec.authoring.description,

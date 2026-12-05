@@ -70,7 +70,9 @@ on Android and desktop.
     offers large chips for the kind of block and its choices: tags that exist in the scene, keys, directions,
     comparisons, "this object" or a tagged object. Numbers use −/+ steppers, so rules can be built without a keyboard.
     Actions can set plain text or show a number after a prefix, such as "Score: ". Timer periods range from one
-    second to one day; controls stop at the supported limits.
+    second to one day; controls stop at the supported limits. A block being changed opens on its own settings, with
+    its kind and a **Change** button that brings back the list of blocks, so on a phone the settings are not below
+    two dozen block names ([phone](media/android-block-edit.png)).
   - **Undo, problems and advanced rules.** Every change is one undoable step. Problems found when checking the rules
     appear in red under the block they belong to. Rules made by agents or other tools that are not blocks appear as
     advanced rules and are never changed.
