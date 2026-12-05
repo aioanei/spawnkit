@@ -100,7 +100,8 @@ public object PixelKit {
             recipe(
                 "hero-side",
                 "Side-view hero",
-                "The player seen from the side: Left and Right walk, Jump jumps. A camera follows it across.",
+                "The player seen from the side: Left and Right walk, Jump jumps. A camera follows it across, and " +
+                    "falling off the level starts the scene over.",
                 KitCategory.Characters,
                 KitView.Side,
             ) {
@@ -116,7 +117,9 @@ public object PixelKit {
                         listOf(Condition.OnGround),
                         listOf(Action.PlaySound(SoundEffect(SoundPreset.Jump))),
                     )
-                rules(hero, listOf(jump) + heroHealthRules())
+                // The camera does not follow down, so a fall would leave the player looking at an empty screen.
+                val fell = Rule(Condition.LeftArea(), actions = listOf(Action.PlaySound(HIT), Action.GoToScene(sceneId)))
+                rules(hero, listOf(jump, fell) + heroHealthRules())
                 if (heartsIfShown().isNotEmpty()) switchToHearts(except = null)
                 camera(down = false)
             },

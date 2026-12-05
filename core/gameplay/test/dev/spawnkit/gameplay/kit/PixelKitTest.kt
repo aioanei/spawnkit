@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Kit pieces (C20): one `add_kit_piece` step brings a piece's picture, components, rules, camera and label. */
@@ -308,6 +309,34 @@ class PixelKitTest {
             requested = requested ?: engine.handleRequests(play.world, editor.project, scene)
         }
         assertEquals(scene, requested)
+    }
+
+    @Test
+    fun aSideHeroThatFallsOffTheLevelStartsTheSceneOver() {
+        put("hero-side", 0.0, 0.0)
+
+        val play = play()
+        var requested: String? = null
+        var ticks = 0
+        while (requested == null && ticks < 600) {
+            play.world.step()
+            requested = engine.handleRequests(play.world, editor.project, scene)
+            ticks++
+        }
+        assertEquals(scene, requested, "falling with no ground under the hero starts the scene over")
+        assertTrue(ticks > 30, "the hero falls out of view first, after $ticks moments")
+    }
+
+    @Test
+    fun aSideHeroOnTheGroundDoesNotStartOver() {
+        put("hero-side", 0.0, 0.0)
+        put("grass-ground", 0.0, 1.0)
+
+        val play = play()
+        repeat(600) { tick ->
+            play.hold(StandardActions.JUMP.takeIf { tick % 90 == 60 }, 1)
+            assertNull(engine.handleRequests(play.world, editor.project, scene), "standing and jumping restart nothing ($tick)")
+        }
     }
 
     @Test
