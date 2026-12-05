@@ -6,8 +6,9 @@ for the Android shot if the narration identifies it as the compact desktop layou
 
 ## Preparation
 
-- Open **Forest Quest** and **Tap Targets** once from the picker. On a first launch, use **Choose a template**.
-  Leave the signed-out AI replay for a separate, disposable project.
+- Open **Forest Quest** and **Tap Targets** once from the picker. On a first launch, the app asks "How do you want to
+  make games?": choose **Or open → A template**, which leaves that choice for later. Leave the signed-out AI replay
+  for a separate, disposable project.
 - Build the browser player before starting the desktop creator, then export a rehearsal copy to an empty folder.
   Extract the ZIP and open its folder URL through a local HTTP server. This lets you switch directly to the
   already loaded player in the export segment. [Launch commands](../../README.md#run-from-a-checkout) ·
@@ -54,6 +55,18 @@ rehearsal export and play it. Close by naming the shared Kotlin runtime and Comp
 tools, and Ktor for the Arcade, accounts and hosted AI.
 
 Say “The ZIP carries the game and its browser player. Someone can play it from a static web host.”
+
+## Optional cuts
+
+Use these if a segment runs short or you record a longer cut. Each fits in about 20 seconds.
+
+- **Build it myself.** On a fresh install, choose **Build it myself**. Follow the guide at the top of **Add**: from
+  the Kit, add Grass ground, the Side-view hero and a Coin, then press **Play** and walk to the coin. The guide
+  ticks off each step.
+- **Music.** In the Kit, open **Items**, add **Music**, select it and change a few steps in its grid in **Object**
+  or **Properties**, then press **Listen**.
+- **The AI wizard.** Choose **Project → Make a game with AI…** and show the six game types with their example
+  pictures, the style and mood step, and the last step's choices. Building needs SpawnKit AI, so sign in first.
 
 ## Submission
 
