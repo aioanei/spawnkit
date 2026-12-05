@@ -25,6 +25,7 @@ import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
 import dev.spawnkit.gameplay.StandardEngine
+import dev.spawnkit.gameplay.kit.KitCategory
 import dev.spawnkit.gameplay.kit.PixelKit
 import dev.spawnkit.gameplay.kit.TileBrush
 import dev.spawnkit.graphics.CameraView
@@ -223,6 +224,12 @@ class EditorState(
 
     /** The tile brush (#135): dragging on the scene paints this kit tile or erases tiles; `null` when it is off. */
     var brush by mutableStateOf<Brush?>(null)
+
+    /** The Kit shelf's view filter, kept while Play hides the shelf. */
+    internal var kitFilter by mutableStateOf(KitFilter.All)
+
+    /** The Kit shelf's category, kept while Play hides the shelf. */
+    internal var kitCategory by mutableStateOf(KitCategory.Characters)
 
     /** Grid cells of the brush stroke in progress, shown on the scene until the finger lifts. */
     var stroke by mutableStateOf<Set<Pair<Long, Long>>>(emptySet())
