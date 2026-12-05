@@ -74,6 +74,19 @@ class StudioLayoutUiTest {
         }
 
     @Test
+    fun phoneToolsHaveRoomForFormsOnATallPhone() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            setContent { EditorScreen(EditorState()) }
+            for (tab in listOf("Add", "Object", "Rules")) {
+                onNodeWithTag("tab:$tab").performClick()
+                waitForIdle()
+                val panel = onNodeWithTag("tools-panel").getBoundsInRoot()
+                val height = panel.bottom - panel.top
+                assertTrue(height >= 359.dp, "the $tab tab gets 360 dp on a 915 dp phone, as the AI tab does: $height")
+            }
+        }
+
+    @Test
     fun phoneTabsShowWhichToolIsOpen() =
         runDesktopComposeUiTest(width = 412, height = 915) {
             setContent { EditorScreen(EditorState()) }
