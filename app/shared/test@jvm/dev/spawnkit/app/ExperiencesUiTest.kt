@@ -75,7 +75,7 @@ class ExperiencesUiTest {
             WizardChoices(GameType.Platformer, GameStyle.Kit, GameMood.Spooky, GameLives.Hearts, timer = true, levels = 2).prompt()
         for (part in listOf(
             "platformer",
-            "Coin Dash",
+            "Sky Hopper",
             "pixel kit",
             "spooky",
             "hearts kit piece",
