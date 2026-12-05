@@ -199,6 +199,23 @@ class PresetGamesTest {
     }
 
     @Test
+    fun everyLineOfTextFitsAPhoneScreen() {
+        // A 412 dp phone in portrait shows about 7.7 world units across, and the font's letters average about 0.4 of
+        // the text size: a wider line is cut off at both edges.
+        val phoneWidth = 7.5
+        GamePresets.all.forEach { preset ->
+            preset.project().scenes.forEach { scene ->
+                scene.objects.forEach { obj ->
+                    val text = obj.component("graphics:text")?.values ?: return@forEach
+                    val line = text["text"] as? String ?: ""
+                    val width = ((text["size"] as? Number)?.toDouble() ?: 1.0) * 0.4 * line.length
+                    assertTrue(width <= phoneWidth, "${preset.id} / ${scene.name}: \"$line\" is about $width units wide")
+                }
+            }
+        }
+    }
+
+    @Test
     fun tappingPlayOnEachTitleStartsTheGame() {
         GamePresets.all.forEach { preset ->
             val project = preset.project()
