@@ -9,6 +9,7 @@ import dev.spawnkit.gameplay.Condition
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.SpawnPlace
+import dev.spawnkit.gameplay.StandardActions
 import dev.spawnkit.gameplay.StandardEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -160,5 +161,21 @@ class PlaySessionScenesTest {
         assertEquals(title, session.sceneId)
         assertEquals(first, session.scene)
         assertEquals("A rule asked for a scene that no longer exists.", session.message)
+    }
+
+    @Test
+    fun controlsFollowTheSceneBeingPlayedAndCountTemplates() {
+        goTo(level)
+        // Only a template on Level 1 reads Jump: its copies will need the button once spawned.
+        editor.apply(EditOperation.AddComponent(level, hero, "gameplay:template"))
+        val jump = Rule(Condition.KeyPressed(StandardActions.JUMP), actions = listOf(Action.RemoveSelf))
+        editor.apply(EditOperation.SetRules(level, hero, RuleBlocks.compile(listOf(jump))))
+        val session = engine.playSession(editor.project, title)
+        assertEquals(emptySet(), session.controls, "the title is tapped")
+
+        session.tapAndTick()
+
+        assertEquals(level, session.sceneId)
+        assertEquals(setOf(StandardActions.JUMP), session.controls)
     }
 }

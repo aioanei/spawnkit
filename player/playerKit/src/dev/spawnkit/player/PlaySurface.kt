@@ -173,28 +173,35 @@ private val PlayKeys: Map<Key, String> =
 /**
  * Large hold-to-press buttons for the standard actions, for phones and tablets without a keyboard. Drawn over the game
  * in the grayscale style (C19): 64 dp squares with 6 dp corners on a translucent panel with an outline, and Jump as the
- * white primary action. Icons are drawn: arrow and chevron characters have colour emoji forms in some browsers.
+ * white primary action. Icons are drawn: arrow and chevron characters have colour emoji forms in some browsers. Only the
+ * buttons the scene plays with show ([PlaySession.controls]), so a title screen or a tapping game keeps its whole screen.
  */
 @Composable
 private fun TouchControls(
     session: PlaySession,
     modifier: Modifier = Modifier,
 ) {
+    val used = session.controls
+
+    fun shows(action: String) = used == null || action in used
+    if (StandardActions.ALL.none { (id, _) -> shows(id) }) return
     Row(
         modifier.fillMaxWidth().padding(12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ControlButton(session, StandardActions.LEFT, "Left") { ControlIcon(ControlGlyph.Left, it) }
-            ControlButton(session, StandardActions.RIGHT, "Right") { ControlIcon(ControlGlyph.Right, it) }
+            if (shows(StandardActions.LEFT)) ControlButton(session, StandardActions.LEFT, "Left") { ControlIcon(ControlGlyph.Left, it) }
+            if (shows(StandardActions.RIGHT)) ControlButton(session, StandardActions.RIGHT, "Right") { ControlIcon(ControlGlyph.Right, it) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ControlButton(session, StandardActions.UP, "Up") { ControlIcon(ControlGlyph.Up, it) }
-                ControlButton(session, StandardActions.DOWN, "Down") { ControlIcon(ControlGlyph.Down, it) }
+                if (shows(StandardActions.UP)) ControlButton(session, StandardActions.UP, "Up") { ControlIcon(ControlGlyph.Up, it) }
+                if (shows(StandardActions.DOWN)) ControlButton(session, StandardActions.DOWN, "Down") { ControlIcon(ControlGlyph.Down, it) }
             }
-            ControlButton(session, StandardActions.JUMP, "Jump", primary = true) { ControlIcon(ControlGlyph.Jump, it) }
+            if (shows(StandardActions.JUMP)) {
+                ControlButton(session, StandardActions.JUMP, "Jump", primary = true) { ControlIcon(ControlGlyph.Jump, it) }
+            }
         }
     }
 }

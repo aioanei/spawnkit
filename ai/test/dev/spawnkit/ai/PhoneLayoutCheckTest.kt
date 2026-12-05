@@ -48,8 +48,35 @@ class PhoneLayoutCheckTest {
     fun everyPresetFitsAPhone() {
         for (preset in GamePresets.all) {
             val report = check(preset.project())
-            assertFalse("Off screen" in report, "${preset.name}: $report")
+            assertFalse("Off screen" in report || "Too wide" in report, "${preset.name}: $report")
         }
+    }
+
+    @Test
+    fun textTooWideForAPhoneIsNamed() {
+        fun text(
+            id: String,
+            name: String,
+            line: String,
+            size: Double,
+        ) = ObjectDoc(
+            id,
+            name,
+            components =
+                listOf(
+                    ComponentDoc("graphics:transform", mapOf("x" to 0.0, "y" to 0.0)),
+                    ComponentDoc("graphics:text", mapOf("text" to line, "size" to size)),
+                ),
+        )
+        val report =
+            check(
+                level(
+                    text("obj-1", "Headline", "Welcome to the jungle!", 1.2),
+                    text("obj-2", "Hint", "Tap to jump", 0.6),
+                ),
+            )
+        assertTrue("Too wide for a phone: Headline (about 10.6 units)." in report, report)
+        assertFalse("Hint (" in report, report)
     }
 
     @Test

@@ -26,6 +26,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.abs
+import kotlin.math.round
 
 /** What a tool call did, so a session can react without parsing the text given to the model. */
 public sealed interface ToolOutcome {
@@ -352,11 +353,29 @@ public class AgentToolbox(
                 }
             }
         val outside = offScreen(scene)
-        if (outside.isEmpty()) return rules
-        return "$rules\nOff screen on a phone: ${outside.joinToString(", ")}. A phone held upright shows about x from " +
-            "-$PHONE_HALF_WIDTH to $PHONE_HALF_WIDTH and y from -$PHONE_HALF_HEIGHT to $PHONE_HALF_HEIGHT around the centre. " +
-            "Move them inside, or add a camera that follows the player for a bigger level."
+        val wide = tooWide(scene)
+        var report = rules
+        if (outside.isNotEmpty()) {
+            report += "\nOff screen on a phone: ${outside.joinToString(", ")}. A phone held upright shows about x from " +
+                "-$PHONE_HALF_WIDTH to $PHONE_HALF_WIDTH and y from -$PHONE_HALF_HEIGHT to $PHONE_HALF_HEIGHT around the centre. " +
+                "Move them inside, or add a camera that follows the player for a bigger level."
+        }
+        if (wide.isNotEmpty()) {
+            report += "\nToo wide for a phone: ${wide.joinToString(", ")}. A line of text is about size × $LETTER_WIDTH × its " +
+                "letters wide; keep it within ${place(PHONE_TEXT_WIDTH)} units with a smaller size, fewer words or two lines."
+        }
+        return report
     }
+
+    /** Lines of text wider than a phone held upright shows, with their width; templates included, since copies show. */
+    private fun tooWide(scene: SceneDoc): List<String> =
+        scene.objects.mapNotNull { obj ->
+            val text = obj.component(TEXT)?.values ?: return@mapNotNull null
+            val line = text["text"] as? String ?: return@mapNotNull null
+            val scale = (obj.component(TRANSFORM)?.values?.get("scaleX") as? Number)?.toDouble() ?: 1.0
+            val width = ((text["size"] as? Number)?.toDouble() ?: 1.0) * LETTER_WIDTH * line.length * abs(scale)
+            if (width > PHONE_TEXT_WIDTH) "${obj.name} (about ${place(round(width * 10) / 10)} units)" else null
+        }
 
     /**
      * Objects players should see that a phone held upright does not show (C13c): drawn objects whose centre is outside
@@ -703,8 +722,15 @@ public class AgentToolbox(
         /** Half of what a phone held upright shows, in world units, as the preset games are laid out (C13c). */
         private const val PHONE_HALF_WIDTH = 4.5
         private const val PHONE_HALF_HEIGHT = 4.5
+
+        /** Widest line of text a phone held upright shows whole, in world units: it shows about 7.7 across. */
+        private const val PHONE_TEXT_WIDTH = 7.5
+
+        /** Average letter width as a share of the text size, as the builder's font draws it. */
+        private const val LETTER_WIDTH = 0.4
         private const val CAMERA = "graphics:camera"
         private const val TRANSFORM = "graphics:transform"
+        private const val TEXT = "graphics:text"
         private const val TEMPLATE = "gameplay:template"
         private val VISUALS = listOf("graphics:shape", "graphics:text", "graphics:sprite")
         private const val REMOVE_SCENE = "remove_scene"

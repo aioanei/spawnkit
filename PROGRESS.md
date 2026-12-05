@@ -1,6 +1,6 @@
 # SpawnKit progress
 
-## K4 Gradle retirement (updated 2026-12-05)
+## K4 Gradle retirement (updated 2026-12-06)
 
 - **Branch.** `chore/61-retire-gradle`, for [#61](https://github.com/aioanei/spawnkit/issues/61). The owner asked
   for [PR #133](https://github.com/aioanei/spawnkit/pull/133) to merge only after the `v0.1.0-contest` tag.
@@ -17,7 +17,47 @@
 - **Render smoke.** `tools/render-smoke` needs a small fixture module. Its README describes the remaining work.
 - **Integration.** The branch includes the wizard previews, preset music, first-level guide fix, Android workspace
   validation and iOS launch fallback. The player keeps the lifecycle dependency for background music and its Wasm
-  audio output. Android workspace builds can still use a revision whose dependency catalog predates K4.
+  audio output. Android workspace builds can still use a revision whose dependency catalog predates K4. The December 6 refresh includes the phone play and editing fixes below.
+
+## Current checkpoint — the judge's path, checked on a phone (2026-12-05)
+
+- **Method.** A fresh install of main on the Android emulator (API 36), following what a judge would try:
+  - the first-run choice, Build it myself with its guide, the AI wizard signed out;
+  - the presets, the recorded AI replay and the Release Manager;
+  - the web Studio built from main in the emulator's Chrome;
+  - a clean clone built as the README says: web player 2 min, desktop JAR 1 min 20 s, and the JAR opens.
+- **Fixed.**
+  - **The side-view hero falls off (PR #158).** Walking off the end of the guide's grass left an empty screen until
+    Stop. The kit hero now has a "Left the play area" rule that starts the scene over.
+  - **The wizard's Platformer (PR #159).** It told the Game Architect to study Coin Dash, which has no gravity or
+    jump. It now studies Sky Hopper, and the card shows Sky Hopper's first level.
+  - **Touch controls (PR #161).** Every scene showed all five buttons over the game, covering title-screen buttons and
+    tapping games. Players now show only the buttons the scene plays with (`InputUse`).
+  - **Screencast (PR #160).** Its first-launch step matches the first-run choice, and it gained optional cuts for
+    this week's features.
+- **Fixed in a second pass over editing on the phone.**
+  - **Changing a rule block (PR #163).** The dialog listed all 23 Do blocks before the block's own settings, which
+    sat below the fold. A block being changed now opens on its settings, with **Change** to pick another kind.
+  - **Kit tiles and the brush grid (PR #164).** Ground from the Kit shelf sat half a tile off the brush's grid, so a
+    painted row beside it had a step. Paintable tiles from the shelf now snap to the grid.
+  - **Room for the phone's tools (PR #165).** Add, Object and Rules were capped at 280 dp, against 360 dp for AI.
+    Every tab now gets up to 40 % of the screen and 360 dp.
+  - **Text that fits a phone (PRs #167, #168).** Forest Quest's win headline was cut off on a phone, and four other
+    preset lines were too wide. Long end-screen headlines now shrink, the Shops' test-purchase note is smaller, and a
+    preset test keeps every line within 7.5 units. `check_game` names text that is too wide in AI-built games too.
+  - Also checked: title screens with Shop and How it works, the sign-in screen, the music grid, the tile brush and
+    Forest Quest in Isometric 2.5D.
+- **Seen, not changed.**
+  - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
+  - A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
+- **Live site, checked from outside on 2026-12-05.** These are the owner's calls: deploying and publishing are
+  outward-facing.
+  - `https://noslopify.com` serves a web build dated 30 Nov. It predates C19, the tools, music and the two ways to
+    create.
+  - `/api/server` reports email sign-in, SpawnKit AI and Character Forge as available.
+  - The public Arcade lists no games.
+- **Next.** The owner's C8 steps: redeploy if wanted, the essay, the recording, the `v0.1.0-contest` tag and
+  submission. K4 (PR #133) after the tag.
 
 ## Checkpoint — background music and follow-ups (2026-12-04)
 

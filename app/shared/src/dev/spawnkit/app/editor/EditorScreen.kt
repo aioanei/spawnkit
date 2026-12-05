@@ -369,7 +369,9 @@ private fun CompactLayout(
     val tabs = if (ai.shown) CompactTabs else CompactTabs - "AI"
     val tab = tabs.indexOf(chosen).takeIf { it >= 0 } ?: tabs.indexOf("Add")
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val panelHeight = (maxHeight * 0.40f).coerceAtMost(if (tabs[tab] == "AI") 360.dp else 280.dp)
+        // Up to 40 % of the screen and 360 dp for every tab: the kit, the inspector and the rule editor hold forms that
+        // need the room as much as the conversation does, and the stage keeps the larger share.
+        val panelHeight = (maxHeight * 0.40f).coerceAtMost(360.dp)
         Column(Modifier.fillMaxSize()) {
             Toolbar(state, compact = true, session, onAccount, onRelease, ai.askButton())
             Stage(compact = true, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) {
@@ -399,8 +401,7 @@ private fun CompactLayout(
                             ) { StudioIcon(if (expanded) ToolIcon.Down else ToolIcon.Up) }
                         }
                         if (expanded) {
-                            // The conversation needs more room than the other tabs (C13b).
-                            Box(Modifier.height(panelHeight).fillMaxWidth()) {
+                            Box(Modifier.height(panelHeight).fillMaxWidth().testTag("tools-panel")) {
                                 when (tabs[tab]) {
                                     "AI" -> {
                                         AssistantPanel(assistant, Modifier.fillMaxSize(), signInForAi) {

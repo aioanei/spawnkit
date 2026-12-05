@@ -30,7 +30,7 @@ Return to the editor to correct a reported scene or object and try again.
 | Piece | Module | What it does |
 |---|---|---|
 | Game package | `core/editing` (`GamePackage`, `GamePackageCodec`) | Versioned `spawnkit-game` envelope around the project document, with title, start scene and required components. Damaged, foreign, newer and oversized packages are explained. See [format](project-persistence.md#game-packages-for-release-c6). |
-| Shared player | `player/playerKit` | `PlaySession`, the fixed 60 Hz loop, `PlaySurface` (rendering, pointer-to-world input, touch controls) and play keys. The builder's Play mode uses the same code. `GamePlayer(pkg)` refuses games whose capabilities are missing and explains why. |
+| Shared player | `player/playerKit` | `PlaySession`, the fixed 60 Hz loop, `PlaySurface` (rendering, pointer-to-world input, touch controls) and play keys. Touch controls show only the buttons the scene plays with (`InputUse`): none on a title screen or in a tapping game, Left, Right and Jump for a side-view hero, and every button when a rule names its key only while playing ([title](media/android-controls-title.png), [Sky Hopper level](media/android-controls-level.png)). The builder's Play mode uses the same code. `GamePlayer(pkg)` refuses games whose capabilities are missing and explains why. |
 | Universal web player | `player/webPlayer` (`wasm-js/app`, Kotlin Toolchain only) | Loads `game.spawnkit.json` from beside its `index.html` and plays it. A missing or invalid file shows an explanation, never a blank page. |
 
 On a clean developer checkout, first run `./kotlin build -m webPlayer -v release`; the optimized player is what exports and the Arcade ship. Repeat this step after changes to the player

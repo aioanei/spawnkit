@@ -54,8 +54,9 @@ class MovementUiTest {
             val wall = assertNotNull(state.selection)
             onNodeWithTag(if (compact) "tab:Object" else "panel:Properties").performClick()
             repeat(4) { scrollAndClick("inc:$wall/graphics:transform/x") }
+            // The 1 × 1 wall starts on the tile brush's grid, at 0.5 (#135), and four steps of 0.5 move it to 2.5.
             assertEquals(
-                2.0,
+                2.5,
                 state.scene
                     .find(wall)
                     ?.component("graphics:transform")
@@ -87,7 +88,7 @@ class MovementUiTest {
                 mainClock.advanceTimeBy(2_000)
                 viewport.performKeyInput { keyUp(Key.DirectionRight) }
             }
-            assertEquals(1.0, assertNotNull(world.get(entity, state.engine.graphics.transform)).x, 1e-6)
+            assertEquals(1.5, assertNotNull(world.get(entity, state.engine.graphics.transform)).x, 1e-6, "the wall stops the hero")
             assertEquals(SheetRows.TOP_RIGHT.toLong(), world.get(entity, state.engine.graphics.sprite)?.row)
             val output = File("build/screenshots").apply { mkdirs() }
             val name = if (compact) "movement-phone.png" else "movement-desktop.png"

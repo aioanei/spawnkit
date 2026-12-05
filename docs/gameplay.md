@@ -305,7 +305,9 @@ tile or a background that is pixel art and already plays, without drawing or wir
   [THIRD_PARTY](THIRD_PARTY.md)). Contact sheet: ![the kit](media/kit-contact-sheet.png)
 - **Pieces.** `PixelKit` lists 35 ready-to-play pieces (37 from C21, with `slime-top` and `crate-top`) in categories (Tiles, Characters, Items, and more), each for
   the Side view or the Top-down view. A piece is a bundle of components and rules; the hero walks and jumps, a Coin
-  adds to Score, and so on.
+  adds to Score, and so on. The side-view hero's camera follows across but not down, so the hero also has a "Left the
+  play area" rule: falling off the level plays the hit sound and starts the scene over, instead of leaving an empty
+  screen (`PixelKitTest.aSideHeroThatFallsOffTheLevelStartsTheSceneOver`, `aSideHeroOnTheGroundDoesNotStartOver`).
 - **Operation `add_kit_piece`** (scene, piece, x, y): one undo step. It reuses an image already in the game (matched
   by SHA-256) rather than adding a copy. It adds the Score, Lives and Keys labels a piece needs (stacked at x -2.5 and y -4.0,
   -3.3 and -2.6, text size 0.6, inside the first camera when there is one; from C21 on layer 100, above scenery), and a following camera for a hero when the scene has
@@ -314,7 +316,7 @@ tile or a background that is pixel art and already plays, without drawing or wir
   `saveSnapshot()`, so place, undo, place no longer reuses an ID (regression tests in `EditorTest` and
   `StagedChangesTest`).
 - **Kit shelf.** In the Add panel (`app/shared/.../editor/KitShelf.kt`): a view filter (All, Side, Top-down), one
-  scrolling row of category chips, and a 4-column grid of thumbnails. Tapping one calls `EditorState.addKitPiece`. It starts at the view centre and steps right (piece width + 0.5) until its box touches no tagged piece (ground and scenery are ignored; spikes and water are tagged `hazard` and the flag `goal`, so they count); a piece dropped on solid ground is raised to rest on top of it and steps again, at most 10 steps in all, so an enemy never lands on the hero. Solid tiles (grass ground, dirt, brick, plank, wall, fence, pond), floors and backgrounds never step: they stay at the centre, so ground laid after a hero lies under it and physics lifts the hero onto it. Agents pass their own x and y.
+  scrolling row of category chips, and a 4-column grid of thumbnails. Tapping one calls `EditorState.addKitPiece`. It starts at the view centre and steps right (piece width + 0.5) until its box touches no tagged piece (ground and scenery are ignored; spikes and water are tagged `hazard` and the flag `goal`, so they count); a piece dropped on solid ground is raised to rest on top of it and steps again, at most 10 steps in all, so an enemy never lands on the hero. Solid tiles (grass ground, dirt, brick, plank, wall, fence, pond), floors and backgrounds never step: they stay at the centre, so ground laid after a hero lies under it and physics lifts the hero onto it. Tiles the brush can paint are moved by at most half a unit so their edges fall on the brush's whole-unit grid, and painted rows join them without a step (`KitShelfGridTest`). Agents pass their own x and y.
   On desktop the side column splits the palette and the scene list 50/50.
 
 ### Evidence (C20)
