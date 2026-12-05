@@ -23,7 +23,11 @@
     painted row beside it had a step. Paintable tiles from the shelf now snap to the grid.
   - **Room for the phone's tools (PR #165).** Add, Object and Rules were capped at 280 dp, against 360 dp for AI.
     Every tab now gets up to 40 % of the screen and 360 dp.
-  - Also checked: title screens with Shop and How it works, the sign-in screen, the music grid and the tile brush.
+  - **Text that fits a phone (PRs #167, #168).** Forest Quest's win headline was cut off on a phone, and four other
+    preset lines were too wide. Long end-screen headlines now shrink, the Shops' test-purchase note is smaller, and a
+    preset test keeps every line within 7.5 units. `check_game` names text that is too wide in AI-built games too.
+  - Also checked: title screens with Shop and How it works, the sign-in screen, the music grid, the tile brush and
+    Forest Quest in Isometric 2.5D.
 - **Seen, not changed.**
   - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
   - A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
