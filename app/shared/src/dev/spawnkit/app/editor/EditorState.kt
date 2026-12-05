@@ -307,10 +307,9 @@ class EditorState(
     }
 
     /**
-     * Adds kit piece [pieceId] near the centre of the view (`add_kit_piece`, C20) and selects the piece itself. Pieces that
-     * would stand on something (heroes, enemies, coins, spikes, water...) start at the centre and step right by their width
-     * plus half a unit until their box touches no tagged object's box; one dropped on solid ground is raised to rest on top
-     * of it, then steps again (at most [KIT_STEPS] steps in all). Solid tiles, floors and backgrounds stay at the centre.
+     * Adds and selects kit piece [pieceId] near the view centre through `add_kit_piece`. Pieces try the centre, then
+     * alternate right and left for up to [KIT_STEPS] steps. Each position is checked for tagged objects at its resting
+     * height. Solid tiles, floors and backgrounds stay at the centre.
      */
     fun addKitPiece(pieceId: String) {
         val piece = PixelKit.piece(pieceId)
@@ -342,26 +341,17 @@ class EditorState(
                     height - piece.height / 2 <= it.bottom && it.top <= height + piece.height / 2
             }
 
-            // One budget of KIT_STEPS steps, shared by the steps before and after the lift. Steps alternate right and
-            // left (+1, -1, +2, -2...), so a piece takes the nearest clear spot and stays in a phone's view.
-            var tries = 0
-
-            fun stepFrom(height: Double) {
-                while (!clear(x, height) && tries < KIT_STEPS) {
-                    tries++
-                    x = startX + step * if (tries % 2 == 1) (tries + 1) / 2 else -(tries / 2)
-                }
-            }
-            stepFrom(y)
-            // Dropped on ground, a piece rests on top of it, then steps past tagged pieces at that height.
-            val under =
-                solids.filter {
-                    x - piece.width / 2 < it.right && it.left < x + piece.width / 2 &&
-                        y - piece.height / 2 < it.bottom && it.top < y + piece.height / 2
-                }
-            if (under.isNotEmpty()) {
-                y = under.minOf { it.top } - piece.height / 2
-                stepFrom(y)
+            for (attempt in 0..KIT_STEPS) {
+                val distance = step * ((attempt + 1) / 2)
+                x = startX + if (attempt % 2 == 1) distance else -distance
+                val groundTop =
+                    solids
+                        .filter {
+                            x - piece.width / 2 < it.right && it.left < x + piece.width / 2 &&
+                                baseY - piece.height / 2 < it.bottom && it.top < baseY + piece.height / 2
+                        }.minOfOrNull { it.top }
+                y = groundTop?.minus(piece.height / 2) ?: baseY
+                if (clear(x, y)) break
             }
         }
         // Tiles the brush can paint sit on its grid, whose cells start at whole units, so painted rows join them (#135).
