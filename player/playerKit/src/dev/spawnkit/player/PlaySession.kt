@@ -284,7 +284,8 @@ fun StandardEngine.playSession(
             grant = { world, request -> grant(world, request) },
             effects = PlayEffects { world -> safeAfterHit(world) },
             musicOf = { music(it) },
-            controlsOf = { id -> controls.getOrPut(id) { played.scene(id ?: sceneId)?.let(InputUse::actions) } },
+            // The authored scene, templates included: their copies play with the same keys once spawned.
+            controlsOf = { id -> controls.getOrPut(id) { project.scene(id ?: sceneId)?.let(InputUse::actions) } },
             startAt = { from, to, checkpoint ->
                 val (x, y) = checkpoint.at
                 gameplay.tagged(to.world, "player").firstOrNull()?.let { player -> moveTo(to.world, player, x, y) }
