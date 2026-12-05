@@ -1,6 +1,34 @@
 # SpawnKit progress
 
-## Current checkpoint — background music and follow-ups (2026-12-04)
+## Current checkpoint — the judge's path, checked on a phone (2026-12-05)
+
+- **Method.** A fresh install of main on the Android emulator (API 36), following what a judge would try:
+  - the first-run choice, Build it myself with its guide, the AI wizard signed out;
+  - the presets, the recorded AI replay and the Release Manager;
+  - the web Studio built from main in the emulator's Chrome;
+  - a clean clone built as the README says: web player 2 min, desktop JAR 1 min 20 s, and the JAR opens.
+- **Fixed.**
+  - **The side-view hero falls off (PR #158).** Walking off the end of the guide's grass left an empty screen until
+    Stop. The kit hero now has a "Left the play area" rule that starts the scene over.
+  - **The wizard's Platformer (PR #159).** It told the Game Architect to study Coin Dash, which has no gravity or
+    jump. It now studies Sky Hopper, and the card shows Sky Hopper's first level.
+  - **Touch controls (PR #161).** Every scene showed all five buttons over the game, covering title-screen buttons and
+    tapping games. Players now show only the buttons the scene plays with (`InputUse`).
+  - **Screencast (PR #160).** Its first-launch step matches the first-run choice, and it gained optional cuts for
+    this week's features.
+- **Seen, not changed.**
+  - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
+  - A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
+- **Live site, checked from outside on 2026-12-05.** These are the owner's calls: deploying and publishing are
+  outward-facing.
+  - `https://noslopify.com` serves a web build dated 30 Nov. It predates C19, the tools, music and the two ways to
+    create.
+  - `/api/server` reports email sign-in, SpawnKit AI and Character Forge as available.
+  - The public Arcade lists no games.
+- **Next.** The owner's C8 steps: redeploy if wanted, the essay, the recording, the `v0.1.0-contest` tag and
+  submission. K4 (PR #133) after the tag.
+
+## Checkpoint — background music and follow-ups (2026-12-04)
 
 - **Music (#147, PR #149).** The tools plan's second sound step: a tiny step sequencer
   ([gameplay](docs/gameplay.md#background-music-147)).
