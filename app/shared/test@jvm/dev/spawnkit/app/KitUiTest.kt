@@ -70,7 +70,8 @@ class KitUiTest {
             tap("kit:water")
             val (heroX, heroY, heroWidth) = state.box("Side-view hero")
             val (waterX, waterY, waterWidth) = state.box("Water")
-            assertEquals(heroY, waterY, "the water stays at the same height")
+            // Water is a tile, so it sits on the tile brush's grid (#135): its top edge is on a whole unit, beside the hero.
+            assertEquals(kotlin.math.round(heroY), waterY - 0.5, "the water lines up with the brush grid at the hero's height")
             assertTrue(waterX - waterWidth / 2 > heroX + heroWidth / 2, "the water steps right, clear of the hero: $waterX vs $heroX")
         }
 
@@ -113,7 +114,8 @@ class KitUiTest {
             tap("kit:grass-ground")
             val (heroX, heroY, _, heroHeight) = state.box("Side-view hero")
             val (groundX, groundY, _, groundHeight) = state.box("Grass")
-            assertEquals(heroX to heroY, groundX to groundY, "the ground does not step: it goes at the centre of the view")
+            // The ground does not step: it goes at the centre of the view, lowered half a unit onto the brush grid (#135).
+            assertEquals(heroX to heroY + 0.5, groundX to groundY, "the ground goes under the centre of the view")
 
             mainClock.autoAdvance = false
             onNodeWithTag("play").performClick()
