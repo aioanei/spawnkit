@@ -483,6 +483,7 @@ internal object PresetRecipes {
             label("Toast crate label", 0.0, 1.0, "1000 toast: $0.99", 0.45)
             rule(crate, Rule(Condition.Tapped, actions = listOf(Action.TestPurchase("1000 toast", 99, Target.Tagged("toast"), 1000))))
             set(named("Shop text"), "graphics:text", "text", "Test purchases: no money is charged.")
+            set(named("Shop text"), "graphics:text", "size", 0.45)
             set(named("Shop hint"), "graphics:text", "text", "Tap the crate to try one.")
 
             // Endings go back to the title, whose Play button starts a fresh run.
@@ -637,6 +638,7 @@ internal object PresetRecipes {
                 ),
             )
             set(named("Shop text"), "graphics:text", "text", "Test purchases: no money is charged.")
+            set(named("Shop text"), "graphics:text", "size", 0.45)
             set(named("Shop hint"), "graphics:text", "text", "Or trade 50 score for a life.")
 
             for (ending in listOf(win, lose)) {
@@ -828,6 +830,7 @@ internal object PresetRecipes {
             label("Extra life label", 0.0, 2.0, "Extra life: $0.49", 0.42)
             rule(life, Rule(Condition.Tapped, actions = listOf(Action.TestPurchase("Extra life", 49, Target.Tagged("lives"), 1))))
             set(named("Shop text"), "graphics:text", "text", "Test purchases: no money is charged.")
+            set(named("Shop text"), "graphics:text", "size", 0.45)
             set(named("Shop hint"), "graphics:text", "text", "Super jump lasts every level.")
 
             for (ending in listOf(win, lose)) {
@@ -1212,7 +1215,8 @@ private class Recipe(
     ): String {
         val id = addScene(name)
         box("Background", 0.0, 0.0, 16.0, 9.0, color, layer = -1)
-        label("Headline", 0.0, -1.5, headline, 1.2)
+        // Long headlines shrink to at most 7 units across, so they fit a phone (letters average 0.4 of the size).
+        label("Headline", 0.0, -1.5, headline, minOf(1.2, kotlin.math.floor(175.0 / headline.length) / 10.0))
         label("Message", 0.0, 0.0, message, 0.45)
         val again = box("$button button", 0.0, 2.0, 4.0, 1.5, 0xFF43A047, tag = "play-button")
         label("$button label", 0.0, 2.0, button, 0.6)
