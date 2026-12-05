@@ -362,7 +362,8 @@ public class AgentToolbox(
         }
         if (wide.isNotEmpty()) {
             report += "\nToo wide for a phone: ${wide.joinToString(", ")}. A line of text is about size × $LETTER_WIDTH × its " +
-                "letters wide; keep it within ${place(PHONE_TEXT_WIDTH)} units with a smaller size, fewer words or two lines."
+                "letters wide. Keep it within ${place(PHONE_TEXT_WIDTH)} units. " +
+                "Use a smaller size, shorten the text or split it across separate Text objects."
         }
         return report
     }

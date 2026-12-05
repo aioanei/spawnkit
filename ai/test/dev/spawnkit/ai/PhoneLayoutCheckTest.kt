@@ -76,6 +76,7 @@ class PhoneLayoutCheckTest {
                 ),
             )
         assertTrue("Too wide for a phone: Headline (about 10.6 units)." in report, report)
+        assertTrue("split it across separate Text objects" in report, report)
         assertFalse("Hint (" in report, report)
     }
 

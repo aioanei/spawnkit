@@ -384,7 +384,8 @@ public class AgentSession(
             - Lay every scene out for a phone held upright: keep what players must see or reach within x from -4.5
               to 4.5 and y from -4.5 to 4.5, as the examples do. A bigger background is fine; for a bigger level, add
               a camera that follows the player. Keep each line of text within 7.5 units across (about size × 0.4 ×
-              its letters). check_game names objects that would be off screen and text that is too wide.
+              its letters). Place each line in a separate Text object. check_game names objects that would be off
+              screen and text that is too wide.
             - After building, check every scene with check_game and scene "all", trace the main rules of each level,
               and fix what they show.
             - Finish with a short summary: what you made, how to play it, and how to change it by hand.
