@@ -449,8 +449,9 @@ creator's prompt is a quote block. What it changed hangs off it on a thin rule t
 
 - `StagedChangesTest` (`core/editing`, 3 tests): the workspace is untouched until accept; accept is one undo step;
   stale proposals are refused; discard is harmless; staged IDs match after undo retired IDs.
-- `AgentSessionTest` (`ai`, 4 tests), using hand-written fixtures labelled "Scripted fixture … not a recording of a
-  model":
+- `AgentSessionTest` (`ai`, 4 tests). The first two cases capture replies from a labelled scripted test model with
+  `SessionRecorder`, encode and decode the recording, and replay it in a fresh editor. The replay must produce the
+  same project as the recorded run. Both runs use the real engine and make no network calls.
   - Score + collect is built from two prompts alone. The result equals the rules built with the builder's
     `RuleOperations` and plays to "Score: 1". The trace and check tool results are real.
   - "Why doesn't my coin rule fire?" is explained from a trace (`"Touching players" was never true`). Then "fix it and
