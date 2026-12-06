@@ -1,19 +1,21 @@
 # SpawnKit
 
 Build and play 2D games in a visual editor on Android, iOS, desktop, and the web. Add objects, wire up When / If / Do
-rules, and press **Play** to try the game in the editor. From Android or desktop, export a standalone browser game
-or publish to an Arcade server.
+rules, and press **Play** to try the game in the editor. Export a standalone browser game from Android or desktop.
+Signed-in creators can publish a game to the Arcade.
 
 ## Try it in two minutes
 
-Open the [public Studio](https://noslopify.com/) to try a bundled game or choose **Start creating** to open the
-browser editor as a guest. For the two demos below, run this checkout and choose **Project → New game…**. On the
-first-launch screen, choose **Or open → A template**, or pick **Make a game with AI** or **Build it myself**.
+Choose **Start creating** to open the browser editor as a guest. The first download can take longer on a slow
+connection. [Public Studio](https://noslopify.com/).
 
-| Demo | What to try |
+The demo links start at the first playable scene. To follow the editing steps, run this checkout and choose
+**Project → New game…**. On first launch, **Or open → A template** goes straight to the picker.
+
+| Browser demo | What to try in the builder |
 | --- | --- |
-| **Forest Quest** | Press the editor’s **Play**, then tap **Play** on the title screen. Hold Right to collect three coins, push the crate and reach the flag. Click the canvas first when using a keyboard. Back in the editor, select **Forest → Camera** in the scene tools, open **Object** or **Properties**, and change **View** to **Isometric 2.5D**. |
-| **Tap Targets** | Tap the moving targets before the countdown runs out. In the editor, open the **Play** scene and select **Timer** to inspect the rule that counts down. |
+| [Forest Quest](https://noslopify.com/?play=forest-quest) | Press the editor’s **Play**, then tap **Play** on the title screen. Hold Right to collect three coins, push the crate and reach the flag. Click the canvas first when using a keyboard. Back in the editor, select **Forest → Camera** in the scene tools, open **Object** or **Properties**, and change **View** to **Isometric 2.5D**. |
+| [Tap Targets](https://noslopify.com/?play=tap-targets) | Tap the moving targets before the countdown runs out. In the editor, open the **Play** scene and select **Timer** to inspect the rule that counts down. |
 
 The same runtime plays both games. Forest Quest uses input actions, collision bodies and a following camera.
 Tap Targets uses pointer input, timers and a score. Both projects are built with the editor’s own operations.
