@@ -35,6 +35,9 @@
   - **Kit pieces land closer to the centre (PR #172).** New pieces stepped only to the right, so after a hero, a key
     and a door a slime landed off a phone's screen. The search now alternates right and left and checks the ground
     height at each position.
+  - **The game name on a phone (PR #175).** The toolbar gives the name up to two lines beside Play and moves the
+    editing controls to a second row at narrow widths. The regression fits the full My Forest Quest title at 320 dp
+    and 480 dp with 150% text.
   - Also checked: keys and doors, hearts, and Play from here.
   - **Large text (PR #174).** At 1.5× text, a rule stepper's label broke mid-word ("Second / s (seco / nds)") and
     repeated its unit. Steppers now flow, so the buttons move under a long label. The first-run choice, the guide, the
@@ -43,8 +46,7 @@
     build folders of older worktrees. They were left alone, since another session may be using them.
   - Both CI lint checks flagged a long method chain in the first #172 revision. The merged test passes both checks.
 - **Seen, not changed.**
-  - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
-  - A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
+- **Static hosting.** A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
 - **Live site, checked from outside on 2026-12-05.** These are the owner's calls: deploying and publishing are
   outward-facing.
   - `https://noslopify.com` serves a web build dated 30 Nov. It predates C19, the tools, music and the two ways to

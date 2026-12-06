@@ -52,12 +52,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.spawnkit.ai.AccountClient
 import dev.spawnkit.ai.AccountService
 import dev.spawnkit.ai.AgentModel
@@ -105,6 +107,8 @@ private val CompactTabs = listOf("AI", "Add", "Scene", "Object", "Rules")
 
 /** Below this width the builder uses the compact (phone) layout. */
 private val CompactWidth = 880.dp
+private val ToolbarControlsWidth = 360.dp
+private val ToolbarTitleRoom = 120.sp
 
 /** The SpawnKit builder. One composable, two layouts: compact for phones and expanded for tablets and desktops. */
 @Composable
@@ -372,8 +376,9 @@ private fun CompactLayout(
         // Up to 40 % of the screen and 360 dp for every tab: the kit, the inspector and the rule editor hold forms that
         // need the room as much as the conversation does, and the stage keeps the larger share.
         val panelHeight = (maxHeight * 0.40f).coerceAtMost(360.dp)
+        val stackToolbar = maxWidth < ToolbarControlsWidth + with(LocalDensity.current) { ToolbarTitleRoom.toDp() }
         Column(Modifier.fillMaxSize()) {
-            Toolbar(state, compact = true, session, onAccount, onRelease, ai.askButton())
+            Toolbar(state, compact = true, session, onAccount, onRelease, ai.askButton(), stackTools = stackToolbar)
             Stage(compact = true, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) {
                 Viewport(state, touchControls = true)
             }
@@ -446,91 +451,85 @@ private fun Toolbar(
     onAccount: (AccountIntent) -> Unit,
     onRelease: () -> Unit,
     onAskAi: (() -> Unit)? = null,
+    stackTools: Boolean = false,
 ) {
     val divider = MaterialTheme.colorScheme.outlineVariant
     val selected = state.selection?.let(state.scene::find)
     var choosingScene by remember(state.projectGeneration, state.sceneId, selected?.id) { mutableStateOf(false) }
+    val editing = state.play == null
+    val spacing = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)
+    val useObjectMenu = compact && session != null
     Surface(Modifier.testTag("toolbar"), color = MaterialTheme.colorScheme.surface) {
-        Row(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = StudioDimens.TopBar)
                 .drawBehind {
                     val line = 1.dp.toPx()
                     drawRect(divider, Offset(0f, size.height - line), Size(size.width, line))
-                }.padding(horizontal = if (compact) 8.dp else 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
+                }.padding(horizontal = if (compact) 8.dp else 14.dp, vertical = if (stackTools) 4.dp else 8.dp),
         ) {
-            if (session != null) ProjectMenu(session, compact, onRelease, onAccount)
-            Text(
-                state.project.name,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).padding(horizontal = if (compact) 6.dp else 12.dp).testTag("game-name"),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val editing = state.play == null
-            // Undo/redo availability lives in the editor, so subscribe to every revision explicitly.
-            state.revision
-            // While playing, the editing tools give their room to Boxes and Stop, so Stop fits on a phone (#135).
-            if (editing && onAskAi != null) {
-                // Build it myself keeps one small way to AI (#139).
-                ToolButton(ToolIcon.Sparkle, "Ask AI", enabled = true, tag = "ask-ai", onClick = onAskAi)
-            }
-            if (editing) {
-                ToolButton(ToolIcon.Undo, "Undo", enabled = state.editor.undoLabel != null, tag = "undo") { state.undo() }
-                ToolButton(ToolIcon.Redo, "Redo", enabled = state.editor.redoLabel != null, tag = "redo") { state.redo() }
-                if (compact && session != null) {
-                    CompactObjectMenu(state) { choosingScene = true }
-                } else {
-                    ToolButton(ToolIcon.Copy, "Duplicate", enabled = state.selection != null, tag = "duplicate") {
-                        state.duplicateSelection()
-                    }
-                    ToolButton(ToolIcon.Delete, "Delete", enabled = state.selection != null, tag = "delete") {
-                        state.deleteSelection()
-                    }
-                    MoreMenu(state) { choosingScene = true }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacing) {
+                if (!stackTools && session != null) ProjectMenu(session, compact, onRelease, onAccount)
+                Text(
+                    state.project.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).padding(horizontal = if (compact) 6.dp else 12.dp).testTag("game-name"),
+                    maxLines = if (compact) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!stackTools) {
+                    ToolbarTools(state, onAskAi, useObjectMenu) { choosingScene = true }
                 }
-            } else {
-                // Show boxes (#135): outlines what touching and tapping use, while playing.
-                FilterChip(state.showBoxes, { state.showBoxes = !state.showBoxes }, { Text("Boxes") }, Modifier.testTag("show-boxes"))
-            }
-            if (editing) {
                 Button(
                     {
-                        state.startPlay()
+                        if (editing) state.startPlay() else state.stopPlay()
                     },
-                    Modifier
-                        .heightIn(
-                            min = 48.dp,
-                        ).testTag("play"),
+                    Modifier.heightIn(min = 48.dp).testTag(if (editing) "play" else "stop"),
                     contentPadding = PaddingValues(horizontal = 14.dp),
                 ) {
-                    StudioIcon(ToolIcon.Play)
+                    StudioIcon(if (editing) ToolIcon.Play else ToolIcon.Stop)
                     Spacer(Modifier.width(7.dp))
-                    Text("Play", maxLines = 1, softWrap = false)
+                    Text(if (editing) "Play" else "Stop", maxLines = 1, softWrap = false)
                 }
-            } else {
-                Button(
-                    {
-                        state.stopPlay()
-                    },
-                    Modifier
-                        .heightIn(
-                            min = 48.dp,
-                        ).testTag("stop"),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                ) {
-                    StudioIcon(ToolIcon.Stop)
-                    Spacer(Modifier.width(7.dp))
-                    Text("Stop", maxLines = 1, softWrap = false)
+            }
+            if (stackTools) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacing) {
+                    if (session != null) ProjectMenu(session, compact, onRelease, onAccount)
+                    ToolbarTools(state, onAskAi, useObjectMenu) { choosingScene = true }
                 }
             }
         }
     }
     if (choosingScene && selected != null && state.play == null) {
         MoveToSceneDialog(state, selected) { choosingScene = false }
+    }
+}
+
+@Composable
+private fun ToolbarTools(
+    state: EditorState,
+    onAskAi: (() -> Unit)?,
+    useObjectMenu: Boolean,
+    chooseScene: () -> Unit,
+) {
+    if (state.play != null) {
+        FilterChip(state.showBoxes, { state.showBoxes = !state.showBoxes }, { Text("Boxes") }, Modifier.testTag("show-boxes"))
+        return
+    }
+    if (onAskAi != null) {
+        ToolButton(ToolIcon.Sparkle, "Ask AI", enabled = true, tag = "ask-ai", onClick = onAskAi)
+    }
+    // Undo/redo availability lives in the editor, so subscribe to every revision explicitly.
+    state.revision
+    ToolButton(ToolIcon.Undo, "Undo", enabled = state.editor.undoLabel != null, tag = "undo") { state.undo() }
+    ToolButton(ToolIcon.Redo, "Redo", enabled = state.editor.redoLabel != null, tag = "redo") { state.redo() }
+    if (useObjectMenu) {
+        CompactObjectMenu(state, chooseScene)
+    } else {
+        ToolButton(ToolIcon.Copy, "Duplicate", enabled = state.selection != null, tag = "duplicate") { state.duplicateSelection() }
+        ToolButton(ToolIcon.Delete, "Delete", enabled = state.selection != null, tag = "delete") { state.deleteSelection() }
+        MoreMenu(state, chooseScene)
     }
 }
 
