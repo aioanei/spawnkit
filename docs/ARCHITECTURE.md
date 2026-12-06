@@ -3,6 +3,96 @@
 This document describes the system as built. Decisions and their reasons live in [ADRs](adr/); the product vision
 and roadmap live in the [original design document](design/2026-11-19-spawnkit-design.md).
 
+
+## At a glance (2026-12-06)
+
+SpawnKit is one Kotlin Multiplatform codebase: a 2D game engine, a no-code builder and the players that run the
+games. The builder runs on Android, desktop, iOS and the web, and creators release games from it. About 95% of
+the Kotlin that ships in the apps is common code (`python tools/shared-kotlin.py`).
+
+This section is the map as of 2026-12-06; the [module table](../AGENTS.md#module-map) and the linked docs have the
+detail. The sections after it record how the engine was built, increment by increment.
+
+### Layers
+
+```mermaid
+flowchart TD
+    runtime["core/runtime<br/>world, components, scheduler, checkpoints"]
+    program["core/program<br/>typed programs, resumable VM"]
+    graphics["core/graphics<br/>transforms, shapes, sprites, text, camera, render lists"]
+    editing["core/editing<br/>workspace, typed operations, undo, catalog"]
+    gameplay["core/gameplay<br/>StandardEngine, rule blocks, physics, kit"]
+    presets["core/presets<br/>preset games"]
+    render["render<br/>RuntimeCanvas (Compose)"]
+    playerKit["player/playerKit<br/>PlaySession, GamePlayer"]
+    ai["ai<br/>agent toolbox, Koog adapter, replay"]
+    app["app/shared + app/*App<br/>the builder"]
+    web["player/webPlayer<br/>exported web player"]
+    server["server (Ktor)<br/>Arcade, accounts, sync, hosted AI"]
+
+    program --> runtime
+    graphics --> runtime
+    editing --> runtime & graphics & program
+    gameplay --> editing
+    presets --> editing
+    render --> graphics
+    playerKit --> gameplay & render
+    ai --> gameplay & presets
+    app --> ai & playerKit & presets
+    web --> playerKit
+    server --> gameplay & ai
+```
+
+`core/*` modules build for every target (JVM, Android, iOS, JS, Wasm, Windows and Linux native). Compose modules
+leave out the two native desktop targets. The server is JVM only.
+
+### From a project to pixels
+
+1. **Project.** A game is a `Project`: scenes of objects, each with component values and rules. JSON is only how it
+   is stored ([project files](project-persistence.md)).
+2. **Operations.** Every change goes through a typed, validated `EditOperation` that can be undone. The builder's
+   controls and AI agents call the same operations ([operation catalog](operation-catalog.md)).
+3. **World.** Play builds a fresh `World` from a scene. Components come from installed descriptors, and rules are
+   compiled `core/program` handlers that run in a resumable VM
+   ([programs](runtime-programs.md), [descriptors](runtime-descriptors.md)).
+4. **Tick.** `StandardEngine` steps the world at a fixed 60 Hz: input actions, controls, physics, movers, rules,
+   then requests such as sounds, scene changes, purchases and dialogue ([gameplay](gameplay.md)).
+5. **Frame.** `core/graphics` turns the world into a render list, and `render`'s `RuntimeCanvas` draws it with
+   Compose on every platform.
+
+### One model for hands and agents
+
+Rule blocks, operations and component properties carry catalog metadata: name, help, parameters, limits and
+examples. That metadata generates the builder's forms and the agent's JSON-Schema tools, so a new capability
+arrives in both at once ([ADR-0009](adr/0009-agentic-parity.md)). `OperationParityTest` applies every catalog
+operation both ways and compares the results. AI changes are staged against a workspace revision, checked in the
+real engine, applied as one undo step and can be reverted ([AI Studio](ai-studio.md)).
+
+### Players and releases
+
+- **`player/playerKit`.** `PlaySession` and `GamePlayer` run every game, in the builder's Play and in exports, so a
+  released game behaves as it did while being made.
+- **Web.** `player/webPlayer` is the WebAssembly player that loads `game.spawnkit.json` beside its page. The
+  Release Manager saves it with the game as a ZIP, and the Arcade serves it ([release](release.md)).
+- **Android.** The release workspace builds a standalone player app from one game
+  ([tools/android-release](../tools/android-release/README.md)).
+- **Server.** The Ktor server hosts the Arcade, email accounts, project sync and the hosted AI proxy with spending
+  limits ([hosting](arcade-hosting.md)).
+
+### Build
+
+The Kotlin Toolchain is the primary build ([ADR-0008](adr/0008-kotlin-toolchain.md),
+[Toolchain guide](kotlin-toolchain.md)). Gradle remains the required CI check until K4 retires it
+(#61). Commands are in the [README](../README.md#run-from-a-checkout) and [AGENTS.md](../AGENTS.md#commands).
+
+### Rules that keep it together
+
+- The simulation is deterministic: fixed ticks, a small set of math operations and a seeded random number generator.
+  Golden state hashes recorded on the JVM must match on every target (for example `InputTest`).
+- `core/*` use explicit API mode with warnings as errors, and every public declaration has KDoc.
+- Builder screens use `StudioTheme` and the `dev.spawnkit.app.ui` controls; `ThemeGuardTest` checks it.
+- Shipped dependencies are Apache-2.0 or MIT only ([third-party notices](THIRD_PARTY.md)).
+
 ## Accepted target and documentation checkpoint
 
 On 2026-11-20 the owner confirmed a SpawnKit-owned general-purpose engine, guided visual creation for people
