@@ -45,6 +45,7 @@ import dev.spawnkit.ai.DemoModel
 import dev.spawnkit.app.editor.StudioIcon
 import dev.spawnkit.app.editor.ToolIcon
 import dev.spawnkit.app.images.rememberImagePicker
+import dev.spawnkit.app.ui.AiText
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
@@ -129,7 +130,7 @@ fun AskAiButton(onClick: () -> Unit) {
     OutlinedButton(onClick, Modifier.heightIn(min = 48.dp).testTag("ask-ai")) {
         StudioIcon(ToolIcon.Sparkle)
         Spacer(Modifier.width(8.dp))
-        Text("Ask AI")
+        AiText("Ask AI")
     }
 }
 

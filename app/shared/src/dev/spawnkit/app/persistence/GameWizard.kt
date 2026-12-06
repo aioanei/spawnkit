@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.ui.AiText
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.FilterChip
 import dev.spawnkit.app.ui.TextButton
@@ -150,7 +151,8 @@ fun GameWizard(
     AlertDialog(
         onDismissRequest = session::closeWizard,
         modifier = Modifier.testTag("wizard"),
-        title = { Text(listOf("What kind of game?", "How does it look?", "A few choices")[step.coerceIn(0, 2)]) },
+        // The AI wizard's titles carry the AI gradient (good_ideas #11).
+        title = { AiText(listOf("What kind of game?", "How does it look?", "A few choices")[step.coerceIn(0, 2)]) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val chosen = choices

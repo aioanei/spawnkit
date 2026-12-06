@@ -40,6 +40,7 @@ import androidx.compose.ui.window.DialogProperties
 import dev.spawnkit.ai.WholeGameReplay
 import dev.spawnkit.app.editor.StudioIcon
 import dev.spawnkit.app.editor.ToolIcon
+import dev.spawnkit.app.ui.AiText
 import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
@@ -147,7 +148,7 @@ private fun Describe(
     var text by remember { mutableStateOf("") }
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Describe your game…", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            AiText("Describe your game…", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Text(
                 "The assistant plans it, then builds every scene with the builder's own tools: a title screen, levels, a shop " +
                     "and endings. You can change everything by hand afterwards.",

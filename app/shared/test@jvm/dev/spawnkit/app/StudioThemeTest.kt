@@ -109,7 +109,10 @@ class StudioThemeTest {
             val bounds = onNodeWithTag("b").getBoundsInRoot()
             assertTrue(bounds.bottom - bounds.top >= 48.dp, "height ${bounds.bottom - bounds.top}")
             val image = onNodeWithTag("b").captureToImage().toAwtImage() as BufferedImage
-            // A pill (radius = half the height) leaves this point empty; a 6 dp corner fills it.
-            assertEquals(Grayscale.Action.toArgb(), image.getRGB(4, 10))
+            // A pill (radius = half the height) leaves this point empty; a 6 dp corner fills it with the primary fill,
+            // which is shaded from ActionTop to ActionBottom (good_ideas #11).
+            val corner = image.getRGB(4, 10)
+            val (top, bottom) = Grayscale.ActionTop.toArgb() to Grayscale.ActionBottom.toArgb()
+            assertTrue((corner and 255) in (bottom and 255)..(top and 255), "corner ${Integer.toHexString(corner)} is the fill")
         }
 }

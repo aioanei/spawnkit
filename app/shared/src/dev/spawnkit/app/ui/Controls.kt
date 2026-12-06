@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
@@ -28,14 +29,17 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.editor.StudioIcon
 import dev.spawnkit.app.editor.ToolIcon
+import dev.spawnkit.render.Grayscale
 import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.FilterChip as MaterialFilterChip
 import androidx.compose.material3.OutlinedButton as MaterialOutlinedButton
@@ -68,6 +72,20 @@ internal fun Modifier.focusRing(
     }
 }
 
+/**
+ * Text for AI features, drawn with [Grayscale.AiGradient] (silver brightening to white) instead of one flat colour, so
+ * AI stands apart from other text without leaving the grayscale palette (good_ideas #11).
+ */
+@Composable
+internal fun AiText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    fontWeight: FontWeight? = null,
+) {
+    Text(text, modifier, style = style.copy(brush = Brush.linearGradient(Grayscale.AiGradient)), fontWeight = fontWeight)
+}
+
 /** A filled primary button: white on the dark workspace. */
 @Composable
 internal fun Button(
@@ -80,12 +98,28 @@ internal fun Button(
     content: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // An enabled primary button is shaded from top to bottom, so it reads as raised (good_ideas #11). Buttons given
+    // their own colours keep them.
+    val shaded = enabled && colors == ButtonDefaults.buttonColors()
+    val shape = MaterialTheme.shapes.small
     MaterialButton(
         onClick,
-        modifier.heightIn(min = 48.dp).focusRing(interaction),
+        modifier
+            .heightIn(min = 48.dp)
+            .focusRing(interaction)
+            .then(
+                if (shaded) {
+                    Modifier.background(
+                        Brush.verticalGradient(listOf(Grayscale.ActionTop, Grayscale.ActionBottom)),
+                        shape,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        colors = colors,
+        shape = shape,
+        colors = if (shaded) colors.copy(containerColor = Color.Transparent) else colors,
         border = border,
         contentPadding = contentPadding,
         interactionSource = interaction,
