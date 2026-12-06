@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.spawnkit.app.ui.FilterChip
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.gameplay.kit.KitCategory
@@ -171,12 +175,16 @@ private fun KitTile(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Thumbnail(bitmap, piece)
-            Text(
+            // Names shrink a little rather than lose letters in the narrow desktop column ("Side-view h…"); a single
+            // word keeps to one line, so it is never broken in the middle ("Checkpo / int").
+            val style = MaterialTheme.typography.labelSmall
+            BasicText(
                 piece.name,
-                style = MaterialTheme.typography.labelSmall,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                style = style.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
+                maxLines = if (' ' in piece.name) 2 else 1,
+                // Auto-size shrinks only text that overflows; an ellipsis would count as fitting.
+                overflow = TextOverflow.Clip,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
             )
         }
     }
