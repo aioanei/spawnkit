@@ -470,7 +470,7 @@ private fun Toolbar(
                 }.padding(horizontal = if (compact) 8.dp else 14.dp, vertical = if (stackTools) 4.dp else 8.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacing) {
-                if (session != null) ProjectMenu(session, compact, onRelease, onAccount)
+                if (!stackTools && session != null) ProjectMenu(session, compact, onRelease, onAccount)
                 Text(
                     state.project.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -495,6 +495,7 @@ private fun Toolbar(
             }
             if (stackTools) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacing) {
+                    if (session != null) ProjectMenu(session, compact, onRelease, onAccount)
                     ToolbarTools(state, onAskAi, useObjectMenu) { choosingScene = true }
                 }
             }

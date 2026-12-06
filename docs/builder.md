@@ -97,9 +97,9 @@ on Android and desktop.
   panel with **Add / Scene / Object / Rules** tabs. The panel takes up to 40 % of the screen and at most 360 dp for
   every tab, so the kit, the inspector and the rule editor have room for their forms
   ([Build it myself on a phone](media/android-plain-tools.png)).
-  On narrow phones, the toolbar gives the game name up to two lines beside Project and Play. Editing tools move to a
-  second row below 480 dp at default text size, or at a wider breakpoint when text is enlarged. The second row shows
-  Boxes during Play. [Toolbar at 150% text size](media/phone-toolbar-large-text.png).
+  On narrow phones, the toolbar gives the game name up to two lines beside Play. Project and the editing tools move
+  to a second row below 480 dp at default text size, or at a wider breakpoint when text is enlarged. Boxes joins
+  Project in the second row during Play. [Toolbar at 150% text size](media/phone-toolbar-large-text.png).
 - **Expanded** (tablets, desktops): the palette and hierarchy on the left, the viewport in the centre and the
   inspector on the right.
 
