@@ -26,6 +26,7 @@ public enum class InputAction {
 /** The set of actions held during one simulation tick, packed into a bit mask. */
 @JvmInline
 public value class InputFrame(
+    /** Held actions, one bit per [InputAction] ([InputAction.mask]). */
     public val bits: Int,
 ) {
     /** Whether [action] is held in this frame. */
