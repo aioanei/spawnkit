@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,16 +18,22 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.assistant.MemorySecretStore
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
+import dev.spawnkit.app.persistence.ProjectSession
+import dev.spawnkit.editing.Project
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The grayscale builder's top bar and tabs (C19) in both layouts. */
@@ -100,17 +107,31 @@ class StudioLayoutUiTest {
 
     @Test
     fun largeTextKeepsThePhoneToolbarAndTabsUsable() =
-        runDesktopComposeUiTest(width = 412, height = 915) {
+        runDesktopComposeUiTest(width = 320, height = 915) {
+            val session = ProjectSession(TestProjectFiles(), EditorState(project = Project.blank("My Forest Quest")))
+            val secrets = MemorySecretStore().apply { write(CreatorMode.NAME, CreatorMode.Plain.id) }
             setContent {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.5f)) {
-                    EditorScreen(EditorState())
+                    EditorScreen(session.state, projectSession = session, secrets = secrets)
                 }
             }
-            onNodeWithTag("play").assertIsDisplayed()
-            onNodeWithTag("undo").assertIsDisplayed()
+            onRoot().screenshot("phone-toolbar-large-text")
+            val title = mutableListOf<TextLayoutResult>()
+            onNodeWithTag("game-name").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(title) }
+            assertFalse(title.single().hasVisualOverflow, "the game name fits in the toolbar")
+            for (tag in listOf("project-menu", "play", "ask-ai", "undo", "redo", "object-menu")) {
+                val control = onNodeWithTag(tag).assertIsDisplayed().getBoundsInRoot()
+                assertTrue(control.right - control.left >= 48.dp && control.bottom - control.top >= 48.dp, "$tag keeps a full touch target")
+                assertTrue(control.left >= 0.dp && control.right <= 320.dp, "$tag fits the phone")
+            }
             onNodeWithTag("tab:Rules").assertIsDisplayed()
-            val play = onNodeWithTag("play").getBoundsInRoot()
-            assertTrue(play.right <= 412.dp, "Play ends at ${play.right}")
+            mainClock.autoAdvance = false
+            onNodeWithTag("play").performClick()
+            mainClock.advanceTimeBy(200)
+            onNodeWithTag("show-boxes").assertIsDisplayed()
+            onNodeWithTag("stop").assertIsDisplayed().performClick()
+            mainClock.advanceTimeBy(200)
+            onNodeWithTag("play").assertIsDisplayed()
         }
 }
