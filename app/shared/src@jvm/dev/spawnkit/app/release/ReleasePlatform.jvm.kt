@@ -44,11 +44,6 @@ private object DesktopReleasePlatform : ReleasePlatform {
         }
         return true
     }
-
-    override suspend fun publish(
-        arcadeUrl: String,
-        packageJson: String,
-    ): String = publishGame(arcadeUrl, packageJson)
 }
 
 private suspend fun chooseArchive(name: String): Path? =

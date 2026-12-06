@@ -133,7 +133,8 @@ class AccountClientTest {
 
             api.unpublish(token, game.slug)
             assertEquals(emptyList(), api.myGames(token))
-            assertEquals("First", api.publish(null, first).title, "signed-out publishing still works")
+            val signedOut = assertFailsWith<AccountException> { api.publish(null, first) }
+            assertEquals(401, signedOut.status)
         }
 
     @Test
@@ -198,16 +199,25 @@ class AccountClientTest {
         }
 
     @Test
-    fun aSessionCookieAloneDoesNotSignInApiRequests() =
-        testApplication {
-            application { authRoutes(accounts, local = true) }
-            val browser = createClient { install(HttpCookies) }
-            val api = AccountClient("", browser, cookieSession = true)
-            api.register("ada@example.com", "correct horse", "Ada")
-            api.verify("ada@example.com", mail.lastCode("ada@example.com"))
+    fun browserPublishingRequiresTheStudioHeaderAndSessionCookie() =
+        withStore { directory ->
+            testApplication {
+                application {
+                    authRoutes(accounts, local = true)
+                    arcade(ArcadeStore(directory), playerFixture(), owners = ArcadeOwners(accounts, OwnedGames(db)))
+                }
+                val browser = createClient { install(HttpCookies) }
+                val api = AccountClient("", browser, cookieSession = true)
+                api.register("ada@example.com", "correct horse", "Ada")
+                val session = api.verify("ada@example.com", mail.lastCode("ada@example.com"))
 
-            // Another site can make the browser send the cookie, but not the Studio header: no account answers.
-            assertEquals(HttpStatusCode.Unauthorized, browser.get("/api/me").status)
+                assertEquals(HttpStatusCode.Unauthorized, browser.get("/api/me").status)
+                assertEquals(HttpStatusCode.Unauthorized, browser.publish(first).status)
+                assertEquals(emptyList(), api.myGames(session.token))
+
+                val game = api.publish(session.token, first)
+                assertEquals(listOf(game), api.myGames(session.token))
+            }
         }
 
     @Test

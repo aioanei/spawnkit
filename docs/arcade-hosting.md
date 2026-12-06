@@ -54,6 +54,7 @@ Secrets come only from the environment. The startup log prints the configuration
 | `POST /api/auth/reset/confirm` | `email`, `code`, `password` | `token` and `account`. Other sessions end. |
 | `GET /api/me`, `DELETE /api/me` | (bearer token) | The account; deleting removes it, its sessions and projects. Its games stay published, unowned. |
 | `GET /api/me/games` | (bearer token) | Games this account published. |
+| `POST /api/games` | game package with a bearer token | 201 and the play link. Signed-out uploads receive 401. |
 | `GET /api/me/projects` | (bearer token) | Games kept in this account (C11c), newest first: `id`, `name`, `revision`, `updatedAt`, `chars`. |
 | `POST /api/me/projects` | the project file | 201 and the entry, revision 1. The name comes from the file. |
 | `GET /api/me/projects/{id}` | (bearer token) | The entry and its `document`. |

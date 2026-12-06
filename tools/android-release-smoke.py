@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 
-def run(output, serial, arcade_port, publish_only):
+def run(output, serial):
     if not serial.startswith("emulator-"):
         raise ValueError("Select a validation emulator.")
     adb = shutil.which("adb") or Path(os.environ["LOCALAPPDATA"], "Android/Sdk/platform-tools/adb.exe")
@@ -90,37 +90,6 @@ def run(output, serial, arcade_port, publish_only):
         title = wait(lambda n: n.get("class") == "android.widget.EditText", "Release title")
         input_text(title, "Coin%schase")
 
-    def publish_to(address):
-        for _ in range(6):
-            snapshot = nodes()
-            fields = [n for n in snapshot if n.get("class") == "android.widget.EditText"]
-            if fields and any(label(n, "Arcade server address") for n in snapshot):
-                break
-            scroll = next(n for n in snapshot if n.get("scrollable") == "true")
-            x1, y1, x2, y2 = map(int, re.findall(r"\d+", scroll.attrib["bounds"]))
-            x = str((x1 + x2) // 2)
-            device("shell", "input", "swipe", x, str((y1 + 4 * y2) // 5), x, str((y1 + y2) // 2), "400")
-        else:
-            raise RuntimeError("Could not reach the Arcade address field")
-        input_text(fields[-1], address)
-        wait(lambda n: label(n, "Publish game"), "Publish game", tap=True)
-        node = wait(lambda n: n.get("text", "").startswith(address + "/play/"), "Published play URL")
-        play_path = node.attrib["text"].removeprefix(address)
-        capture("android-arcade-published.png")
-        subprocess.run([sys.executable, str(Path(__file__).with_name("release-player-smoke.py")),
-                        f"http://127.0.0.1:{arcade_port}{play_path}", str(output / "android-arcade-playing.png"), "--move-right"], check=True)
-
-    def publish():
-        # A private adb tunnel also works on an offline validation AVD. Let adb choose a free device port.
-        port = int(device("reverse", "tcp:0", f"tcp:{arcade_port}"))
-        try:
-            publish_to(f"http://127.0.0.1:{port}")
-        finally:
-            device("reverse", "--remove", f"tcp:{port}")
-
-    if publish_only:
-        publish()
-        return
     capture("android-release-manager.png")
     wait(lambda n: label(n, "Save web ZIP"), "Save web ZIP", tap=True)
     field = wait(lambda n: n.get("class") == "android.widget.EditText" and "documentsui" in n.get("package", ""), "Android save picker")
@@ -161,17 +130,11 @@ def run(output, serial, arcade_port, publish_only):
         finally:
             server.shutdown()
     print(f"PASS: {emulator} exported {archive.name} ({archive.stat().st_size:,} bytes) through Android's save picker.", flush=True)
-    if arcade_port:
-        publish()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--serial", default="emulator-5554")
-    parser.add_argument("--arcade-port", type=int, help="Also publish the workspace to a local test Arcade on this port.")
-    parser.add_argument("--publish-only", action="store_true", help="Only run the Arcade portion against --arcade-port.")
     args = parser.parse_args()
-    if args.publish_only and not args.arcade_port:
-        parser.error("--publish-only needs --arcade-port")
-    run(args.output, args.serial, args.arcade_port, args.publish_only)
+    run(args.output, args.serial)

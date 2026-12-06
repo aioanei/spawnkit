@@ -33,6 +33,7 @@ class ArcadePageTest {
     private val mail = CapturedMail()
     private val accounts = Accounts(db, mail, testPasswords())
     private val activity = PlayerActivity(db)
+    private val creatorToken by lazy { arcadeCreatorToken(accounts, mail) }
 
     private fun page(
         local: Boolean = true,
@@ -53,7 +54,8 @@ class ArcadePageTest {
     }
 
     private suspend fun HttpClient.publishGame(title: String): String {
-        val created = publish(GamePackageCodec.encode(GamePackage.of(Project.blank(title))))
+        val created = publish(GamePackageCodec.encode(GamePackage.of(Project.blank(title))), creatorToken)
+        assertEquals(HttpStatusCode.Created, created.status)
         return Json
             .parseToJsonElement(created.bodyAsText())
             .jsonObject["slug"]!!

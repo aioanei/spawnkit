@@ -96,6 +96,7 @@ fun AccountScreen(
     storageWhere: String,
     intent: AccountIntent = AccountIntent.SignIn,
     onContinue: (() -> Unit)? = null,
+    backLabel: String = "Back to editor",
     close: () -> Unit,
 ) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -112,7 +113,7 @@ fun AccountScreen(
                     TextButton(close, Modifier.testTag("account-back"), contentPadding = PaddingValues(start = 4.dp, end = 12.dp)) {
                         StudioIcon(ToolIcon.ChevronLeft)
                         Spacer(Modifier.width(4.dp))
-                        Text("Back to editor")
+                        Text(backLabel)
                     }
                     if (accounts.account != null) {
                         Heading("Your account")

@@ -10,7 +10,7 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 
-/** Accounts and game ownership, given to the Arcade when the server has a database. */
+/** Accounts and game ownership for the Arcade. */
 internal class ArcadeOwners(
     val accounts: Accounts,
     val games: OwnedGames,
@@ -37,10 +37,10 @@ internal class OwnedGames(
             missing.size
         }
 
-    /** Records a newly published [game], owned by [owner] when signed in. */
+    /** Records a newly published [game] with its [owner]. */
     fun record(
         game: PublishedGame,
-        owner: Long?,
+        owner: Long,
     ) {
         db.tx { insertRow(game, owner) }
     }

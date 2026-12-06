@@ -1,5 +1,8 @@
 package dev.spawnkit
 
+import dev.spawnkit.accounts.Accounts
+import dev.spawnkit.accounts.AuthResult
+import dev.spawnkit.accounts.CapturedMail
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
@@ -12,6 +15,16 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.test.assertIs
+
+internal fun arcadeCreatorToken(
+    accounts: Accounts,
+    mail: CapturedMail,
+): String {
+    val email = "creator@example.com"
+    accounts.register(email, "correct horse", "Creator")
+    return assertIs<AuthResult.SignedIn>(accounts.verify(email, mail.lastCode(email))).token
+}
 
 /** Publishes [text] as a game package, signed in with [token] when given. */
 internal suspend fun HttpClient.publish(

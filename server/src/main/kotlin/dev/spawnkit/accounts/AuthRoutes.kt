@@ -134,12 +134,6 @@ internal suspend fun ApplicationCall.signedIn(accounts: Accounts): Pair<String, 
     return token to account
 }
 
-/** The account signed in with the request's bearer token; `null` without a token; a 401 problem for a bad one. */
-internal suspend fun ApplicationCall.optionalAccount(accounts: Accounts): AccountInfo? {
-    if (bearerToken() == null) return null
-    return signedIn(accounts).second
-}
-
 private fun notSignedIn() = ArcadeProblem(HttpStatusCode.Unauthorized, "Sign in to do this. Your session may have ended.")
 
 internal fun AccountInfo.json(): JsonObject =
