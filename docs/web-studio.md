@@ -3,7 +3,8 @@
 The browser landing is the public entry point. **Start creating** opens the Compose creator. Visitors can browse
 templates, play a fresh copy of a game, or edit its first level with the standard object, rule, drag, undo, and
 playtest tools. The landing page loads without the Kotlin or Skiko runtime. The web app loads those files when a
-visitor opens a Studio or playable example link.
+visitor opens a Studio or playable example link. If startup takes more than 45 seconds, the page shows that it is
+still loading and offers **Try again**. A script load failure shows an error immediately.
 
 [Desktop landing](media/web-landing-desktop.webp) · [Phone landing](media/web-landing-phone.webp) ·
 [Guest Studio](media/web-landing-studio.webp) · [Android first launch](media/web-landing-android.webp)
@@ -20,8 +21,8 @@ below the canvas. The expanded layout has collapsible scene tools beside the can
 - Account save and open, browser publishing, and a live AI request explain why sign-in is needed when requested.
   Sign-in opens over the same session. After sign-in, **Save to my account** saves the current game, and **Open
   Release Manager** returns to publishing. The creator still confirms the publish itself.
-- The browser holds its account session in memory. Reloading or leaving the Studio ends that browser-app session.
-  Local draft recovery and account copies are independent of it.
+- The browser keeps its session across reloads in an HttpOnly cookie from the same-origin Arcade. Local draft
+  recovery and account copies are independent of the session.
 - The public object library is the existing built-in Add palette. Marketplace transactions and managed native
   builds still depend on their planned services. The AI's included scripted examples remain labelled. Live AI
   requires an account on a server that offers it. Web ZIP export uses the Android or desktop builder.
@@ -35,7 +36,8 @@ below the canvas. The expanded layout has collapsible scene tools beside the can
 
 Serve the complete webApp output directory over HTTP(S), including the original `.mjs` and `.wasm` files with
 JavaScript and WebAssembly MIME types. Routes use query parameters so the app also works from subdirectories
-without a history fallback.
+without a history fallback. To preview a static build locally, run `python tools/serve-web.py <build-directory>`
+from the checkout.
 
 To connect accounts and the public Arcade, set the built distribution's `spawnkit-server` meta tag in
 `index.html` to the Arcade origin. For example, serve the creator distribution at `/studio/` on the Arcade host

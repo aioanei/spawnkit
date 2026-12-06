@@ -66,7 +66,7 @@ required GitHub check. [Build details and platform tests](docs/kotlin-toolchain.
   [Two ways to create](docs/design/2026-12-02-two-ways-to-create.md).
 - **Project → Release game… → Save web ZIP** on Android or desktop produces a static browser game. Extract the
   archive and serve the full folder over HTTP. For a local preview, run
-  `python -m http.server 8000 --bind 127.0.0.1 --directory ./unzipped-game` and open `http://localhost:8000/`.
+  `python tools/serve-web.py ./unzipped-game` from the checkout and open the local address it prints.
   The Release Manager can also publish to a configured Arcade.
   [Release guide](docs/release.md).
 - Signed-in creators can save copies to their account and use live AI when their server provides it. Test ads and
