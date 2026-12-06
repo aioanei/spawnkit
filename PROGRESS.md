@@ -26,8 +26,17 @@
   - **Text that fits a phone (PRs #167, #168).** Forest Quest's win headline was cut off on a phone, and four other
     preset lines were too wide. Long end-screen headlines now shrink, the Shops' test-purchase note is smaller, and a
     preset test keeps every line within 7.5 units. `check_game` names text that is too wide in AI-built games too.
+    A parallel session's follow-up (#171) makes its advice "separate Text objects", since a Text holds one line.
   - Also checked: title screens with Shop and How it works, the sign-in screen, the music grid, the tile brush and
     Forest Quest in Isometric 2.5D.
+- **Fixed in a third pass (2026-12-06).**
+  - **The Kit remembers its place (PR #170).** Play hid the shelf on a phone and reset it to All · Characters; the
+    view and category are now kept across Play.
+  - **Kit pieces land closer to the centre (PR #172).** New pieces stepped only to the right, so after a hero, a key
+    and a door a slime landed off a phone's screen. The search now alternates right and left and checks the ground
+    height at each position.
+  - Also checked: keys and doors, hearts, and Play from here.
+  - Both CI lint checks flagged a long method chain in the first #172 revision. The merged test passes both checks.
 - **Seen, not changed.**
   - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
   - A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
