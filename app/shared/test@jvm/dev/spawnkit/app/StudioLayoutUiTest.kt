@@ -124,7 +124,12 @@ class StudioLayoutUiTest {
             onRoot().screenshot("phone-toolbar-$width-large-text")
             val title = mutableListOf<TextLayoutResult>()
             onNodeWithTag("game-name").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(title) }
-            assertFalse(title.single().hasVisualOverflow, "the game name fits in the toolbar")
+            val layout = title.single()
+            val info = "width=$width density=${layout.layoutInput.density} constraints=${layout.layoutInput.constraints} " +
+                "size=${layout.size} lines=${layout.lineCount} wide=${layout.didOverflowWidth} tall=${layout.didOverflowHeight} " +
+                "title=${onNodeWithTag("game-name").getBoundsInRoot()} play=${onNodeWithTag("play").getBoundsInRoot()}"
+            println(info)
+            assertFalse(layout.hasVisualOverflow, info)
             for (tag in listOf("project-menu", "play", "ask-ai", "undo", "redo", "object-menu")) {
                 val control = onNodeWithTag(tag).assertIsDisplayed().getBoundsInRoot()
                 assertTrue(control.right - control.left >= 48.dp && control.bottom - control.top >= 48.dp, "$tag keeps a full touch target")
