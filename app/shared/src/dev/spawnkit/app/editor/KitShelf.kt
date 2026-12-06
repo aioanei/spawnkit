@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -48,7 +49,7 @@ import dev.spawnkit.gameplay.kit.KitView
 import dev.spawnkit.gameplay.kit.PixelKit
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
-/** Pieces per row: as many 60 dp tiles as fit (three in the 208 dp desktop column), at most four (phones). */
+/** Pieces per row at default text size: three in the 208 dp desktop column, at most four on phones. */
 private const val KIT_COLUMNS = 4
 
 /** Narrowest tile that keeps a thumbnail and a two-line name readable. */
@@ -95,8 +96,9 @@ internal fun KitShelf(
         val brush = state.brush
         if (category == KitCategory.Tiles) BrushModes(state, shown)
         BoxWithConstraints {
-            // Gaps are not counted: three tiles of about 56 dp fit the 208 dp column, which keeps the shelf short.
-            val columns = (maxWidth / KitTileWidth).toInt().coerceIn(2, KIT_COLUMNS)
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val tileWidth = KitTileWidth * fontScale
+            val columns = (maxWidth / tileWidth).toInt().coerceIn(1, KIT_COLUMNS)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (row in shown.chunked(columns)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
