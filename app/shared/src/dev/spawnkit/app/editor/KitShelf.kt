@@ -170,12 +170,12 @@ private fun KitTile(
             }.then(if (chosen) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.small) else Modifier)
             .heightIn(min = 48.dp),
         enabled = enabled,
-        contentPadding =
-            PaddingValues(4.dp),
+        // Narrow sides leave the label room in the three-tile desktop column.
+        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Thumbnail(bitmap, piece)
-            // Names shrink a little rather than lose letters in the narrow desktop column ("Side-view h…"); a single
+            // Names shrink a little (down to 7 sp with wide fonts) rather than lose letters in the narrow desktop column ("Side-view h…"); a single
             // word keeps to one line, so it is never broken in the middle ("Checkpo / int").
             val style = MaterialTheme.typography.labelSmall
             BasicText(
@@ -184,7 +184,7 @@ private fun KitTile(
                 maxLines = if (' ' in piece.name) 2 else 1,
                 // Auto-size shrinks only text that overflows; an ellipsis would count as fitting.
                 overflow = TextOverflow.Clip,
-                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
             )
         }
     }
