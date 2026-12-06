@@ -514,13 +514,11 @@ private fun ValueField(
     val id = parameter.id
     when (val kind = type.kind) {
         is ValueKind.WholeNumber -> {
-            val label = if (kind.unit.isEmpty()) parameter.name else "${parameter.name} (${kind.unit})"
-            Stepper(label, value as? Long ?: 0L, id, kind.min, kind.max, kind.step) { onChange(it) }
+            Stepper(label(parameter.name, kind.unit), value as? Long ?: 0L, id, kind.min, kind.max, kind.step) { onChange(it) }
         }
 
         is ValueKind.Decimal -> {
-            val label = if (kind.unit.isEmpty()) parameter.name else "${parameter.name} (${kind.unit})"
-            DecimalStepper(label, value as? Double ?: 0.0, id, kind.min, kind.max) { onChange(it) }
+            DecimalStepper(label(parameter.name, kind.unit), value as? Double ?: 0.0, id, kind.min, kind.max) { onChange(it) }
         }
 
         is ValueKind.Text -> {
@@ -686,6 +684,32 @@ private fun TagPicker(
     }
 }
 
+/** A setting's name with its unit, unless the name already says it ("Seconds", not "Seconds (seconds)"). */
+private fun label(
+    name: String,
+    unit: String,
+): String = if (unit.isEmpty() || name.contains(unit, ignoreCase = true)) name else "$name ($unit)"
+
+/**
+ * A stepper's [label] and its −/+ controls. They share a row, label left and controls right, when both fit; with large
+ * text the controls move under the label instead of squeezing it until words break.
+ */
+@Composable
+private fun StepperRow(
+    label: String,
+    tag: String,
+    controls: @Composable () -> Unit,
+) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(label, Modifier.align(Alignment.CenterVertically).padding(end = 8.dp).testTag("label:$tag"))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { controls() }
+    }
+}
+
 /** Large −/+ buttons around a whole number, so values can be chosen without a keyboard. */
 @Composable
 private fun Stepper(
@@ -697,8 +721,7 @@ private fun Stepper(
     step: Long = 1,
     onChange: (Long) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.weight(1f))
+    StepperRow(label, tag) {
         OutlinedButton({ onChange((value - step).coerceIn(min, max)) }, Modifier.testTag("dec:$tag"), enabled = value > min) { Text("−") }
         Text(value.toString(), Modifier.width(48.dp).testTag("value:$tag"), style = MaterialTheme.typography.titleMedium)
         OutlinedButton({ onChange((value + step).coerceIn(min, max)) }, Modifier.testTag("inc:$tag"), enabled = value < max) { Text("+") }
@@ -715,8 +738,7 @@ private fun DecimalStepper(
     max: Double,
     onChange: (Double) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.weight(1f))
+    StepperRow(label, tag) {
         OutlinedButton({ onChange((value - 1.0).coerceIn(min, max)) }, Modifier.testTag("dec:$tag"), enabled = value > min) { Text("−") }
         Text(formatNumber(value), Modifier.width(56.dp).testTag("value:$tag"), style = MaterialTheme.typography.titleMedium)
         OutlinedButton({ onChange((value + 1.0).coerceIn(min, max)) }, Modifier.testTag("inc:$tag"), enabled = value < max) { Text("+") }

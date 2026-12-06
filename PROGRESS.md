@@ -45,11 +45,27 @@
   - **Text that fits a phone (PRs #167, #168).** Forest Quest's win headline was cut off on a phone, and four other
     preset lines were too wide. Long end-screen headlines now shrink, the Shops' test-purchase note is smaller, and a
     preset test keeps every line within 7.5 units. `check_game` names text that is too wide in AI-built games too.
+    A parallel session's follow-up (#171) makes its advice "separate Text objects", since a Text holds one line.
   - Also checked: title screens with Shop and How it works, the sign-in screen, the music grid, the tile brush and
     Forest Quest in Isometric 2.5D.
+- **Fixed in a third pass (2026-12-06).**
+  - **The Kit remembers its place (PR #170).** Play hid the shelf on a phone and reset it to All · Characters; the
+    view and category are now kept across Play.
+  - **Kit pieces land closer to the centre (PR #172).** New pieces stepped only to the right, so after a hero, a key
+    and a door a slime landed off a phone's screen. The search now alternates right and left and checks the ground
+    height at each position.
+  - **The game name on a phone (PR #175).** The toolbar gives the name up to two lines beside Play and moves the
+    editing controls to a second row at narrow widths. The regression fits the full My Forest Quest title at 320 dp
+    and 480 dp with 150% text.
+  - Also checked: keys and doors, hearts, and Play from here.
+  - **Large text (PR #174).** At 1.5× text, a rule stepper's label broke mid-word ("Second / s (seco / nds)") and
+    repeated its unit. Steppers now flow, so the buttons move under a long label. The first-run choice, the guide, the
+    wizard's three steps, the Object tab and the Project menu were checked at 1.5× and hold up.
+  - **Disk.** On 2026-12-06 the C: drive had about 1 GB free, and the emulator refused to start. About 16 GB is in
+    build folders of older worktrees. They were left alone, since another session may be using them.
+  - Both CI lint checks flagged a long method chain in the first #172 revision. The merged test passes both checks.
 - **Seen, not changed.**
-  - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
-  - A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
+- **Static hosting.** A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
 - **Live site, checked from outside on 2026-12-05.** These are the owner's calls: deploying and publishing are
   outward-facing.
   - `https://noslopify.com` serves a web build dated 30 Nov. It predates C19, the tools, music and the two ways to
