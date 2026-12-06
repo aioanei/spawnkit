@@ -36,6 +36,11 @@
     and a door a slime landed off a phone's screen. The search now alternates right and left and checks the ground
     height at each position.
   - Also checked: keys and doors, hearts, and Play from here.
+  - **Large text (PR #174).** At 1.5× text, a rule stepper's label broke mid-word ("Second / s (seco / nds)") and
+    repeated its unit. Steppers now flow, so the buttons move under a long label. The first-run choice, the guide, the
+    wizard's three steps, the Object tab and the Project menu were checked at 1.5× and hold up.
+  - **Disk.** On 2026-12-06 the C: drive had about 1 GB free, and the emulator refused to start. About 16 GB is in
+    build folders of older worktrees. They were left alone, since another session may be using them.
   - Both CI lint checks flagged a long method chain in the first #172 revision. The merged test passes both checks.
 - **Seen, not changed.**
   - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
