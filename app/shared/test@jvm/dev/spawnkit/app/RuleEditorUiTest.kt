@@ -8,7 +8,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
 import dev.spawnkit.gameplay.Action
@@ -30,6 +33,7 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** Builds games with the visual rule editor, as a creator would, using only taps. */
 @OptIn(ExperimentalTestApi::class)
@@ -254,5 +258,39 @@ class RuleEditorUiTest {
             tapInDialog("kind:Tapped")
             tapInDialog("block-done")
             assertEquals(listOf(RuleItem.Blocks(Rule(Condition.Tapped, actions = listOf(Action.RemoveSelf)))), state.ruleItems(player))
+        }
+
+    @Test
+    fun stepperLabelsStayWholeWithLargeText() =
+        runDesktopComposeUiTest(width = 412, height = 915) {
+            val state = EditorState()
+            state.apply(
+                dev.spawnkit.editing.EditOperation
+                    .AddObject(state.sceneId, "Clock", components = emptyList()),
+            )
+            val clock =
+                state.scene.objects
+                    .single()
+                    .id
+            state.selection = clock
+            state.setRuleItems(clock, listOf(RuleItem.Blocks(Rule(Condition.EverySeconds(1), actions = listOf(Action.RemoveSelf)))))
+            setContent {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides
+                        androidx.compose.ui.unit
+                            .Density(density.density, fontScale = 1.5f),
+                ) {
+                    MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(state) }
+                }
+            }
+            showPalette()
+            tap("tab:Rules")
+            tap("rule:0:if:0")
+
+            // The unit is not repeated when the name says it, and the label keeps whole words: no "Second / s (seco / nds)".
+            onNodeWithTag("label:seconds").assertTextEquals("Seconds")
+            val label = onNodeWithTag("label:seconds").getBoundsInRoot()
+            assertTrue(label.bottom - label.top < 45.dp, "one line of 1.5× text: ${label.bottom - label.top}")
         }
 }
