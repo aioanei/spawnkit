@@ -34,4 +34,16 @@ object Grayscale {
 
     /** Text and icons on [Action]. */
     val ActionInk = Color(0xFF171717)
+
+    /** Top of a primary action's fill: a touch brighter than [Action], so the button reads as raised. */
+    val ActionTop = Color(0xFFFFFFFF)
+
+    /** Bottom of a primary action's fill. */
+    val ActionBottom = Color(0xFFD9D9D9)
+
+    /**
+     * AI text, from left to right: silver brightening to white, so the end of a label ("…with AI") shines most. AI
+     * features read apart from other text without leaving the grayscale palette.
+     */
+    val AiGradient = listOf(Color(0xFF9A9A9A), Color(0xFFD8D8D8), Color(0xFFFFFFFF))
 }

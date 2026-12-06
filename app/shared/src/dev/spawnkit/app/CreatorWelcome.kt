@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.app.ui.AiText
 import dev.spawnkit.app.ui.OutlinedButton
 import dev.spawnkit.app.ui.TextButton
 
@@ -71,6 +72,7 @@ internal fun CreatorWelcome(
                     "Make a game with AI",
                     "Pick a kind of game, a look and a few options; the AI builds it and you keep changing it with it.",
                     "welcome-mode:ai",
+                    ai = true,
                 ) { onChoose("mode:ai") }
                 Choice(
                     "Build it myself",
@@ -99,11 +101,16 @@ private fun Choice(
     title: String,
     description: String,
     tag: String,
+    ai: Boolean = false,
     onClick: () -> Unit,
 ) {
     OutlinedButton(onClick, Modifier.fillMaxWidth().testTag(tag), contentPadding = PaddingValues(20.dp)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            if (ai) {
+                AiText(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            } else {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            }
             Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

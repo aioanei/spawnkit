@@ -17,10 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.spawnkit.render.Grayscale
 
 /**
  * The builder's tabs (C19): equal widths, at least 48 dp tall, a muted semibold label, and for the open tab an ink
@@ -63,11 +66,20 @@ internal fun StudioTabs(
                     }.padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                val style = MaterialTheme.typography.labelLarge
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelLarge,
+                    // The AI tab carries the AI gradient (good_ideas #11); the others are ink or secondary text.
+                    style = if (label == AI_TAB) style.copy(brush = Brush.linearGradient(Grayscale.AiGradient)) else style,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (active) ink else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color =
+                        if (label == AI_TAB) {
+                            Color.Unspecified
+                        } else if (active) {
+                            ink
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -75,3 +87,6 @@ internal fun StudioTabs(
         }
     }
 }
+
+/** The label of the assistant's tab, in the phone tabs and the desktop side panel. */
+private const val AI_TAB = "AI"
