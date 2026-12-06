@@ -12,6 +12,7 @@ import dev.spawnkit.editing.buildFromJson
 import dev.spawnkit.editing.capabilityProblems
 import dev.spawnkit.editing.encodeArguments
 import dev.spawnkit.editing.toolDefinitions
+import dev.spawnkit.gameplay.Reachability
 import dev.spawnkit.gameplay.RuleBlockCatalog
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
@@ -364,6 +365,11 @@ public class AgentToolbox(
             report += "\nToo wide for a phone: ${wide.joinToString(", ")}. A line of text is about size × $LETTER_WIDTH × its " +
                 "letters wide. Keep it within ${place(PHONE_TEXT_WIDTH)} units. " +
                 "Use a smaller size, shorten the text or split it across separate Text objects."
+        }
+        // Whether a level can be played to its end (#9), searched in the real engine with the staged changes.
+        val project = staged.project
+        runCatching { Reachability.check(engine, project, id) }.getOrNull()?.let { reach ->
+            Reachability.describe(reach) { scene -> project.scene(scene)?.name ?: scene }?.let { report += "\n$it" }
         }
         return report
     }

@@ -26,7 +26,7 @@ It has no screens; the assistant UI comes in C7c.
 | `look_at_game` | toolbox | every scene in play order (the first is where play starts), the images and the ad settings; inside one scene (`scene`, default the open one), objects with their IDs, component values and rules as blocks, in the form the rule tools take |
 | `look_at_example` | toolbox | the preset games as read-only worked examples: the list, one game's scenes, or one scene in `look_at_game`'s form (C13a) |
 | `describe_components` | toolbox | installed components, properties, kinds, limits and defaults |
-| `check_game` | toolbox | rule and capability problems from the engine and phone layout warnings for one scene or `all`. For long labels, place each line in a separate Text object. |
+| `check_game` | toolbox | rule and capability problems from the engine, phone layout warnings, and whether each level with a player can be finished ([reachability](gameplay.md#can-it-be-finished-9)), for one scene or `all`. For long labels, place each line in a separate Text object. |
 | `trace_rules` | toolbox | headless play of a scene with held inputs, reporting which rules ran, when, and which conditions were never true |
 | `ask_creator` | toolbox | pause the session with a clarifying question and suggested answers |
 | `make_character` | toolbox | ask to turn the photo attached in the chat into characters; the session waits for the creator's consent before anything is sent (C16b) |

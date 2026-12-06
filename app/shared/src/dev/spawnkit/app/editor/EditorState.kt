@@ -21,6 +21,7 @@ import dev.spawnkit.gameplay.BlockLocation
 import dev.spawnkit.gameplay.BlockPart
 import dev.spawnkit.gameplay.Bounds
 import dev.spawnkit.gameplay.Condition
+import dev.spawnkit.gameplay.Reachability
 import dev.spawnkit.gameplay.Rule
 import dev.spawnkit.gameplay.RuleBlocks
 import dev.spawnkit.gameplay.RuleItem
@@ -613,6 +614,24 @@ class EditorState(
     /** Forgets the stroke in progress without changing the game, for example when a second finger lands. */
     fun cancelStroke() {
         stroke = emptySet()
+    }
+
+    /**
+     * Whether scene [scene] of [project] can be played to its end (#9), in the same words as the AI's `check_game`:
+     * the scene it leads to, or how far the player got. Searches in the real engine; call it off the main thread.
+     */
+    fun finishableText(
+        project: Project = this.project,
+        scene: String = sceneId,
+    ): String {
+        val name = project.scene(scene)?.name ?: "This scene"
+        val report = Reachability.check(engine, project, scene)
+        val words = Reachability.describe(report) { id -> project.scene(id)?.name ?: id }
+        return when {
+            words != null -> "$name: $words"
+            report == Reachability.Report.NoExit -> "$name has no rule that goes to another scene, so there is nothing to finish."
+            else -> "$name has no player to steer, so there is nothing to finish."
+        }
     }
 
     /** Remembers the selected object for [paste]. */

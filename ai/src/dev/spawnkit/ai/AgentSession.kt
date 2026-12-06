@@ -387,7 +387,9 @@ public class AgentSession(
               its letters). Place each line in a separate Text object. check_game names objects that would be off
               screen and text that is too wide.
             - After building, check every scene with check_game and scene "all", trace the main rules of each level,
-              and fix what they show.
+              and fix what they show. check_game also plays each level with a player to its end: when it finds no
+              way to finish, fix the gaps, ledges or doors past where the player got stuck, and make sure the way
+              out leads to the next level, not only to a losing scene.
             - Finish with a short summary: what you made, how to play it, and how to change it by hand.
             """.trimIndent()
     }
