@@ -57,7 +57,7 @@ class OwnedGamesTest {
             arcadeWithAccounts(directory) {
                 val owned = client.publish(first, ada)
                 assertEquals(HttpStatusCode.Created, owned.status)
-                assertEquals(HttpStatusCode.Created, client.publish(second).status, "publishing without signing in still works, unowned")
+                assertEquals(HttpStatusCode.Unauthorized, client.publish(second).status)
 
                 val mine = Json.parseToJsonElement(client.get("/api/me/games") { bearerAuth(ada) }.bodyAsText()).jsonArray
                 assertEquals(
@@ -76,7 +76,7 @@ class OwnedGamesTest {
                         .getValue("slug")
                         .jsonPrimitive.content,
                 )
-                assertEquals(2, Json.parseToJsonElement(client.get("/api/games").bodyAsText()).jsonArray.size)
+                assertEquals(1, Json.parseToJsonElement(client.get("/api/games").bodyAsText()).jsonArray.size)
                 assertEquals(HttpStatusCode.Unauthorized, client.get("/api/me/games").status)
             }
         }
@@ -97,11 +97,9 @@ class OwnedGamesTest {
             val bob = token("bob@example.com")
             arcadeWithAccounts(directory) {
                 val slug = client.publish(first, ada).json().text("slug")
-                val unowned = client.publish(first).json().text("slug")
 
                 assertEquals(HttpStatusCode.Unauthorized, client.republish(slug, second).status)
                 assertEquals(HttpStatusCode.Forbidden, client.republish(slug, second, bob).status)
-                assertEquals(HttpStatusCode.Forbidden, client.republish(unowned, second, ada).status)
                 assertEquals(HttpStatusCode.NotFound, client.republish("00000000-0000-0000-0000-000000000000", second, ada).status)
                 assertEquals(HttpStatusCode.BadRequest, client.republish(slug, "{}", ada).status)
                 assertEquals(first, client.get("/api/games/$slug").bodyAsText(), "refused changes leave the game as it was")

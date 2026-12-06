@@ -15,15 +15,13 @@ Return to the editor to correct a reported scene or object and try again.
 - **Save web ZIP** opens the device's save picker. The ZIP includes the browser player, fonts and game package.
   You can export offline. Extract the ZIP and upload its contents together to any static web host. Give players the
   folder URL ending in `/`. Serve `.mjs` as `text/javascript` and `.wasm` as `application/wasm`.
-- **Publish game** sends the package to the Arcade server address you enter. Publishing creates a new release
-  with its own play URL. Open or copy the link from the result. Anyone who can reach that server can play.
-- **Signed in** (Project → Account…, C11b), the Arcade card publishes to the account's server as the account's own game
-  and lists **My games**: Open, **Update with this game** (replaces it, same play link) and **Unpublish**. Each update
-  and removal asks first. Signed-in publishing goes through the account client, so it also works in the web and iOS
-  builders.
+- **Sign in to publish** opens your SpawnKit account from the Arcade card. Continue to Release Manager to keep
+  working with the title and start scene you chose. **Publish as a new game** asks for confirmation, then creates a
+  release on your account's server. Anyone who can reach that server can use the play link.
+- **My games** lets you open a game, update it while keeping its play link, or unpublish it. Updates and removals also
+  ask for confirmation. Arcade publishing is available in the Android, desktop, web and iOS builders.
 - **Store builds** lists the identity, signing and account requirements for Android, iOS and desktop. These
-  destinations depend on the planned build service (K5/K6). The web and iOS builders currently direct creators
-  to the Android or desktop builder for release.
+  destinations depend on the planned build service (K5/K6).
 
 ## How the player is shipped
 
@@ -41,20 +39,21 @@ the Android APK, desktop executable JAR and Arcade JAR. The Gradle compatibility
 ## Run an Arcade
 
 After building the player, run `./kotlin run -m server`. The service listens on port 8080. `PORT` and `HOST`
-override the port and bind address. On desktop enter `http://localhost:8080` in the Release Manager. An Android
-emulator reaches the host at `http://10.0.2.2:8080`. Use a reachable HTTPS address when sharing a release publicly.
+override the port and bind address. Run the desktop builder with `SPAWNKIT_SERVER=http://localhost:8080` to sign in
+to that server. An Android emulator reaches the host at `http://10.0.2.2:8080`. Use a reachable HTTPS address when
+sharing a release publicly.
 
 | Request | Response |
 |---|---|
-| `POST /api/games`, `application/json` with the raw game package | 201 with `slug`, `title` and a relative `playUrl`. The Location header points to the game. |
+| `POST /api/games`, authenticated, `application/json` with the raw game package | 201 with `slug`, `title` and a relative `playUrl`. The Location header points to the game. Missing or expired sessions receive 401. |
 | `GET /api/games` | List of release summaries. |
 | `GET /api/games/{slug}` | The validated game package. |
 | `GET /play/{slug}/` | The universal player, which loads the released package from the same directory. |
 
 Each published package survives server restarts. Set `SPAWNKIT_ARCADE_DIR` to a persistent directory for one server
-process. The default is `.spawnkit/arcade` under the service account's home directory. Since C11a, a game published
-while signed in belongs to that account, which alone can republish (`PUT /api/games/{slug}`, same play link) or
-unpublish it (`DELETE`). Publishing without signing in still works, unowned. See [Arcade hosting](arcade-hosting.md)
+process. The default is `.spawnkit/arcade` under the service account's home directory. A newly published game belongs
+to the account that uploaded it. Only that account can republish (`PUT /api/games/{slug}`) or unpublish it (`DELETE`).
+Previously published unowned releases remain playable. See [Arcade hosting](arcade-hosting.md)
 for accounts, configuration and backups. The Arcade keeps at most 128 releases per directory. Uploads are limited to
 12,779,520 UTF-8 bytes (three bytes per package character), and the decoded package to 4,259,840 characters, four simultaneous submissions and 30 seconds for the body. The rolling one-minute limits
 are six attempts per connecting address and 60 per server process. The client displays the server's explanation
@@ -105,4 +104,5 @@ time. `PresetPackagesTest` checks that every preset packs and reads back, and wr
 The Android ZIP and the game at the returned Arcade URL both responded to keyboard input and reached **Score: 1**.
 After the switch to the optimized player, the Android export was re-verified: a 7,357,435-byte ZIP played in Chrome.
 The emulator used an adb reverse tunnel to a local test server. Reproduction is in
-[`android-release-smoke.py`](../tools/android-release-smoke.py) and [`release-player-smoke.py`](../tools/release-player-smoke.py).
+[`android-release-smoke.py`](../tools/android-release-smoke.py), [`android-account-smoke.py`](../tools/android-account-smoke.py)
+and [`release-player-smoke.py`](../tools/release-player-smoke.py).

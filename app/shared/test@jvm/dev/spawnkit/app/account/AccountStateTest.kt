@@ -346,6 +346,7 @@ internal class FakeAccountService : AccountService {
     var meGate: CompletableDeferred<Unit>? = null
     var signInFailure: AccountException? = null
     var publishFailure: AccountException? = null
+    var publishGate: CompletableDeferred<Unit>? = null
     val signedOut = mutableListOf<String>()
     val republished = mutableListOf<String>()
     val published = mutableListOf<ArcadeGame>()
@@ -410,6 +411,7 @@ internal class FakeAccountService : AccountService {
         packageJson: String,
     ): ArcadeGame {
         publishFailure?.let { throw it }
+        publishGate?.await()
         val slug = "00000000-0000-0000-0000-00000000000${published.size + 1}"
         return ArcadeGame(slug, "Game ${published.size + 1}", "https://arcade.example.org/play/$slug/").also { published += it }
     }

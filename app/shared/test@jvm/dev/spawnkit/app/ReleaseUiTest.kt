@@ -19,6 +19,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import dev.spawnkit.app.account.FakeAccountService
+import dev.spawnkit.app.assistant.MemorySecretStore
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
 import dev.spawnkit.app.persistence.ProjectSession
@@ -29,16 +31,16 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ReleaseUiTest {
+    private val server = FakeAccountService()
+    private val address = "https://arcade.example.org"
+
     private class RecordingPlatform : ReleasePlatform {
         override val available = true
         var export: String? = null
-        var address: String? = null
-        var publication = CompletableDeferred<String>()
 
         override suspend fun exportWeb(
             suggestedName: String,
@@ -46,14 +48,6 @@ class ReleaseUiTest {
         ): Boolean {
             export = packageJson
             return true
-        }
-
-        override suspend fun publish(
-            arcadeUrl: String,
-            packageJson: String,
-        ): String {
-            address = arcadeUrl
-            return publication.await()
         }
     }
 
@@ -70,7 +64,14 @@ class ReleaseUiTest {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, fontScale), LocalUriHandler provides browser) {
                 MaterialTheme(colorScheme = SpawnKitColors) {
-                    EditorScreen(session.state, projectSession = session, releasePlatform = platform)
+                    EditorScreen(
+                        session.state,
+                        projectSession = session,
+                        releasePlatform = platform,
+                        secrets = MemorySecretStore(),
+                        accountService = { server },
+                        defaultServer = address,
+                    )
                 }
             }
         }
@@ -83,6 +84,15 @@ class ReleaseUiTest {
 
     private fun ComposeUiTest.expectMessage(text: String) =
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun ComposeUiTest.signInForRelease() {
+        onNodeWithTag("release-sign-in").performScrollTo().performClick()
+        onNodeWithTag("account-email").performScrollTo().performTextReplacement("ada@example.com")
+        onNodeWithTag("account-password").performScrollTo().performTextReplacement("correct horse")
+        onNodeWithTag("account-sign-in").performScrollTo().performClick()
+        onNodeWithTag("account-continue").performScrollTo().performClick()
+        expectMessage("Publishing as Ada to $address")
+    }
 
     private fun ComposeUiTest.capture(name: String) {
         val file = File("build/screenshots").apply { mkdirs() }.resolve("$name.png")
@@ -117,29 +127,34 @@ class ReleaseUiTest {
     @Test
     fun desktopCreatorCanCancelPublishingAndThenOpenAPlayLink() =
         runDesktopComposeUiTest(width = 1100, height = 800) {
-            val platform = RecordingPlatform()
             var opened: String? = null
-            open(platform) { opened = it }
+            open(RecordingPlatform()) { opened = it }
             val web = onNodeWithText("Web export").fetchSemanticsNode().boundsInRoot
             val arcade = onNodeWithText("SpawnKit Arcade").fetchSemanticsNode().boundsInRoot
             assertTrue(web.right < arcade.left)
             capture("release-manager-expanded")
-            onNodeWithTag("release-publish").assertIsNotEnabled()
-            val address = "https://arcade.example.org"
-            onNodeWithTag("release-address").performTextReplacement(address)
+            onNodeWithTag("release-publish").assertDoesNotExist()
+            onNodeWithTag("release-title").performTextReplacement("Nine stars")
+            signInForRelease()
+            assertTrue(server.published.isEmpty())
+            capture("release-manager-signed-in-desktop")
+            val publication = CompletableDeferred<Unit>()
+            server.publishGate = publication
             onNodeWithTag("release-publish").performClick()
             onNodeWithTag("publish-confirm").assertExists()
+            onNodeWithText("Publish \"Nine stars\" to $address?", substring = true).assertExists()
             onNodeWithTag("publish-confirm-yes").performClick()
             expectMessage("Uploading your game")
             onNodeWithTag("release-back").assertIsNotEnabled()
             onNodeWithTag("release-cancel").performClick()
             expectMessage("Publishing cancelled")
-            assertFalse(platform.publication.isCompleted)
-            assertEquals(address, platform.address)
-            val url = "$address/play/nine-stars/"
-            platform.publication.complete(url)
+            assertTrue(server.published.isEmpty())
+            publication.complete(Unit)
             onNodeWithTag("release-publish").performClick()
             onNodeWithTag("publish-confirm-yes").performClick()
+            expectMessage("Published to the Arcade as your game.")
+            val url = server.published.single().playUrl
+            assertTrue(url.startsWith("$address/play/"))
             expectMessage(url)
             onNodeWithText("Open game").performScrollTo().performClick()
             waitForIdle()
@@ -149,15 +164,16 @@ class ReleaseUiTest {
 
     @Test
     fun dismissingTheConfirmationDoesNotPublish() =
-        runDesktopComposeUiTest(width = 1280, height = 800) {
-            val platform = RecordingPlatform()
-            open(platform)
-            onNodeWithTag("release-address").performTextReplacement("https://arcade.example.org")
+        runDesktopComposeUiTest(width = 360, height = 915) {
+            open(RecordingPlatform(), fontScale = 1.3f)
+            signInForRelease()
+            onNodeWithText("Games you publish while signed in appear here.").performScrollTo()
+            capture("release-manager-signed-in-phone")
             onNodeWithTag("release-publish").performClick()
             onNodeWithText("Anyone with the play link can play it.", substring = true).assertExists()
             onNodeWithTag("publish-confirm-no").performClick()
             waitForIdle()
-            assertEquals(null, platform.address)
+            assertTrue(server.published.isEmpty())
             onNodeWithTag("release-publish").assertIsEnabled()
         }
 }

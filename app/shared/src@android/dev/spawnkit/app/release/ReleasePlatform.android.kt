@@ -79,11 +79,6 @@ actual fun rememberReleasePlatform(): ReleasePlatform {
                         temp.delete()
                     }
                 }
-
-            override suspend fun publish(
-                arcadeUrl: String,
-                packageJson: String,
-            ): String = publishGame(arcadeUrl, packageJson)
         }
     }
 }

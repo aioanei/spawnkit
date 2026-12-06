@@ -1,5 +1,9 @@
 package dev.spawnkit
 
+import dev.spawnkit.accounts.Accounts
+import dev.spawnkit.accounts.CapturedMail
+import dev.spawnkit.accounts.testDb
+import dev.spawnkit.accounts.testPasswords
 import dev.spawnkit.editing.ComponentDoc
 import dev.spawnkit.editing.GamePackage
 import dev.spawnkit.editing.GamePackageCodec
@@ -8,6 +12,7 @@ import dev.spawnkit.editing.ObjectDoc
 import dev.spawnkit.editing.Project
 import dev.spawnkit.editing.ProjectImages
 import dev.spawnkit.editing.SceneDoc
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -33,14 +38,19 @@ import kotlin.test.assertTrue
 
 class ArcadeTest {
     private val packageText = GamePackageCodec.encode(GamePackage.of(Project.blank("Space \"Run\" 🚀")))
+    private val db = testDb()
+    private val mail = CapturedMail()
+    private val accounts = Accounts(db, mail, testPasswords())
+    private val owners = ArcadeOwners(accounts, OwnedGames(db))
+    private val token by lazy { arcadeCreatorToken(accounts, mail) }
 
     @Test
     fun publishedGameCanBeListedAndPlayedAfterRestart() =
         withStore { directory ->
             lateinit var url: String
             testApplication {
-                application { arcade(ArcadeStore(directory), playerFixture()) }
-                val published = client.publish(packageText)
+                application { arcade(ArcadeStore(directory), playerFixture(), owners = owners) }
+                val published = client.publish(packageText, token)
                 assertEquals(HttpStatusCode.Created, published.status)
                 val metadata = Json.parseToJsonElement(published.bodyAsText()).jsonObject
                 val slug = metadata.getValue("slug").jsonPrimitive.content
@@ -57,7 +67,7 @@ class ArcadeTest {
                 assertEquals(url, redirect.headers[HttpHeaders.Location])
             }
             testApplication {
-                application { arcade(ArcadeStore(directory), playerFixture()) }
+                application { arcade(ArcadeStore(directory), playerFixture(), owners = owners) }
                 assertEquals("index", client.get(url).bodyAsText())
                 assertEquals("index", client.get("$url?asset=unused").bodyAsText())
                 assertEquals(packageText, client.get("${url}game.spawnkit.json").bodyAsText())
@@ -93,8 +103,8 @@ class ArcadeTest {
             val project = Project.blank("Logo Game").copy(images = listOf(logo), nextId = 10)
             val text = GamePackageCodec.encode(GamePackage.of(project))
             testApplication {
-                application { arcade(ArcadeStore(directory), playerFixture()) }
-                val published = client.publish(text)
+                application { arcade(ArcadeStore(directory), playerFixture(), owners = owners) }
+                val published = client.publish(text, token)
                 assertEquals(HttpStatusCode.Created, published.status)
                 val slug =
                     Json
@@ -111,14 +121,18 @@ class ArcadeTest {
     fun invalidAndIncompatiblePackagesDoNotEnterTheArcade() =
         withStore { directory ->
             testApplication {
-                application { arcade(ArcadeStore(directory), playerFixture()) }
-                assertEquals(HttpStatusCode.BadRequest, client.publish("{}").status)
+                application { arcade(ArcadeStore(directory), playerFixture(), owners = owners) }
+                assertEquals(HttpStatusCode.BadRequest, client.publish("{}", token).status)
                 val missing = ObjectDoc("object-2", "Ship", components = listOf(ComponentDoc("extension:wings")))
                 val project = Project("Flight", listOf(SceneDoc("scene-1", "Sky", listOf(missing))), nextId = 3)
-                val incompatible = client.publish(GamePackageCodec.encode(GamePackage.of(project)))
+                val incompatible = client.publish(GamePackageCodec.encode(GamePackage.of(project)), token)
                 assertEquals(HttpStatusCode.UnprocessableEntity, incompatible.status)
                 assertContains(incompatible.bodyAsText(), "extension:wings")
-                val wrongMedia = client.post("/api/games") { setBody(packageText) }
+                val wrongMedia =
+                    client.post("/api/games") {
+                        bearerAuth(token)
+                        setBody(packageText)
+                    }
                 assertEquals(HttpStatusCode.UnsupportedMediaType, wrongMedia.status)
                 assertEquals("[]", client.get("/api/games").bodyAsText())
             }
@@ -130,20 +144,25 @@ class ArcadeTest {
             var now = 0L
             val limits = PublishLimits(bytes = 64, perAddress = 2, clockMillis = { now })
             testApplication {
-                application { arcade(ArcadeStore(directory), playerFixture(), limits) }
-                assertEquals(HttpStatusCode.PayloadTooLarge, client.publish(packageText).status)
+                application { arcade(ArcadeStore(directory), playerFixture(), limits, owners) }
+                assertEquals(HttpStatusCode.PayloadTooLarge, client.publish(packageText, token).status)
                 val stream =
                     object : OutgoingContent.WriteChannelContent() {
                         override val contentType = ContentType.Application.Json
 
                         override suspend fun writeTo(channel: ByteWriteChannel) = channel.writeFully(packageText.encodeToByteArray())
                     }
-                assertEquals(HttpStatusCode.PayloadTooLarge, client.post("/api/games") { setBody(stream) }.status)
-                val throttled = client.publish("{}")
+                val streamed =
+                    client.post("/api/games") {
+                        bearerAuth(token)
+                        setBody(stream)
+                    }
+                assertEquals(HttpStatusCode.PayloadTooLarge, streamed.status)
+                val throttled = client.publish("{}", token)
                 assertEquals(HttpStatusCode.TooManyRequests, throttled.status)
                 assertEquals("60", throttled.headers[HttpHeaders.RetryAfter])
                 now += 60_000
-                assertEquals(HttpStatusCode.BadRequest, client.publish("{}").status)
+                assertEquals(HttpStatusCode.BadRequest, client.publish("{}", token).status)
                 assertEquals("[]", client.get("/api/games").bodyAsText())
             }
         }
@@ -152,16 +171,16 @@ class ArcadeTest {
     fun fullStoreAndMissingPlayerExplainWhyPublishingIsUnavailable() =
         withStore { directory ->
             testApplication {
-                application { arcade(ArcadeStore(directory), WebPlayerBundle { null }) }
-                val result = client.publish(packageText)
+                application { arcade(ArcadeStore(directory), WebPlayerBundle { null }, owners = owners) }
+                val result = client.publish(packageText, token)
                 assertEquals(HttpStatusCode.ServiceUnavailable, result.status)
                 assertContains(result.bodyAsText(), "web player")
                 assertEquals("[]", client.get("/api/games").bodyAsText())
             }
             testApplication {
-                application { arcade(ArcadeStore(directory, maxGames = 1), playerFixture()) }
-                assertEquals(HttpStatusCode.Created, client.publish(packageText).status)
-                assertEquals(HttpStatusCode.ServiceUnavailable, client.publish(packageText).status)
+                application { arcade(ArcadeStore(directory, maxGames = 1), playerFixture(), owners = owners) }
+                assertEquals(HttpStatusCode.Created, client.publish(packageText, token).status)
+                assertEquals(HttpStatusCode.ServiceUnavailable, client.publish(packageText, token).status)
                 assertEquals(1, Json.parseToJsonElement(client.get("/api/games").bodyAsText()).jsonArray.size)
             }
         }
@@ -178,8 +197,8 @@ class ArcadeTest {
     fun aDamagedStoreFileDoesNotHideOtherGames() =
         withStore { directory ->
             testApplication {
-                application { arcade(ArcadeStore(directory), playerFixture()) }
-                assertEquals(HttpStatusCode.Created, client.publish(packageText).status)
+                application { arcade(ArcadeStore(directory), playerFixture(), owners = owners) }
+                assertEquals(HttpStatusCode.Created, client.publish(packageText, token).status)
                 Files.write(directory.resolve("notes.game"), byteArrayOf(0x7F))
                 val listing = client.get("/api/games")
                 assertEquals(HttpStatusCode.OK, listing.status)

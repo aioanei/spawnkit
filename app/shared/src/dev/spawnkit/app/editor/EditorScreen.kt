@@ -226,7 +226,16 @@ fun EditorScreen(
             )
         }
         cloud?.let { AccountProjectsDialog(it) }
-        if (releasing) ReleaseManager(state, releasePlatform, accounts) { releasing = false }
+        if (releasing) {
+            ReleaseManager(
+                state,
+                releasePlatform,
+                accounts,
+                visible = accountIntent != AccountIntent.Release,
+                signIn = { openAccount(AccountIntent.Release) },
+                close = { releasing = false },
+            )
+        }
         accountIntent?.let { intent ->
             val next: (() -> Unit)? =
                 when (intent) {
@@ -251,6 +260,7 @@ fun EditorScreen(
                             action()
                         }
                     },
+                backLabel = if (releasing && intent == AccountIntent.Release) "Back to Release Manager" else "Back to editor",
             ) { accountIntent = null }
         }
     }

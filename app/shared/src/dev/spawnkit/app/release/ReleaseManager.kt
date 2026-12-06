@@ -80,11 +80,8 @@ private class ReleaseSession(
     val state: EditorState,
     val platform: ReleasePlatform,
     private val scope: CoroutineScope,
-    val accounts: AccountState?,
+    val accounts: AccountState,
 ) {
-    /** Signed in: the Arcade is the account's server, and games are published as its own (C11b). */
-    val signedIn: Boolean get() = accounts?.signedIn == true
-
     var title by mutableStateOf(state.project.name)
 
     // Released games start where players should start: the first scene, for example a title screen.
@@ -93,7 +90,6 @@ private class ReleaseSession(
             .first()
             .id,
     )
-    var address by mutableStateOf("")
     var active by mutableStateOf<Destination?>(null)
     private var job: Job? = null
     var progress by mutableStateOf("")
@@ -106,7 +102,6 @@ private class ReleaseSession(
 
     /** Removes [game] from the Arcade; its play link stops working. */
     fun unpublish(game: ArcadeGame) {
-        val owner = accounts ?: return
         if (active != null) return
         active = Destination.Arcade
         progress = "Unpublishing \"${game.title}\"…"
@@ -114,7 +109,7 @@ private class ReleaseSession(
         job =
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
-                    owner.unpublish(game.slug)
+                    accounts.unpublish(game.slug)
                     arcadeResult = ReleaseResult("Unpublished \"${game.title}\". Its play link no longer works.")
                 } catch (cancelled: CancellationException) {
                     arcadeResult = ReleaseResult("Cancelled. Check My games before trying again.")
@@ -134,11 +129,10 @@ private class ReleaseSession(
         update: ArcadeGame? = null,
     ) {
         if (active != null) return
-        val owner = accounts?.takeIf { it.signedIn }
+        if (destination == Destination.Arcade && !accounts.signedIn) return
         val snapshot = state.editor.saveSnapshot()
         val releaseTitle = title
         val start = sceneId
-        val arcade = address.trim()
         active = destination
         progress = "Checking your game…"
         if (destination == Destination.Web) webResult = null else arcadeResult = null
@@ -165,22 +159,14 @@ private class ReleaseSession(
                         Destination.Arcade -> {
                             progress = "Uploading your game…"
                             arcadeResult =
-                                when {
-                                    owner != null && update != null -> {
-                                        val game = owner.republish(update.slug, encoded)
-                                        ReleaseResult(
-                                            "Updated \"${update.title}\" on the Arcade. Its play link is the same.",
-                                            playUrl = game.playUrl,
-                                        )
-                                    }
-
-                                    owner != null -> {
-                                        ReleaseResult("Published to the Arcade as your game.", playUrl = owner.publish(encoded).playUrl)
-                                    }
-
-                                    else -> {
-                                        ReleaseResult("Published to the Arcade.", playUrl = platform.publish(arcade, encoded))
-                                    }
+                                if (update != null) {
+                                    val game = accounts.republish(update.slug, encoded)
+                                    ReleaseResult(
+                                        "Updated \"${update.title}\" on the Arcade. Its play link is the same.",
+                                        playUrl = game.playUrl,
+                                    )
+                                } else {
+                                    ReleaseResult("Published to the Arcade as your game.", playUrl = accounts.publish(encoded).playUrl)
                                 }
                         }
                     }
@@ -212,11 +198,14 @@ private class ReleaseSession(
 internal fun ReleaseManager(
     state: EditorState,
     platform: ReleasePlatform,
-    accounts: AccountState? = null,
+    accounts: AccountState,
+    visible: Boolean,
+    signIn: () -> Unit,
     close: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val session = remember(state, platform, scope, accounts) { ReleaseSession(state, platform, scope, accounts) }
+    if (!visible) return
     val browser = LocalUriHandler.current
     Dialog(
         onDismissRequest = { if (session.active == null) close() },
@@ -244,11 +233,11 @@ internal fun ReleaseManager(
                             if (expanded) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     WebCard(session, Modifier.weight(1f))
-                                    ArcadeCard(session, Modifier.weight(1f), browser::openUri)
+                                    ArcadeCard(session, Modifier.weight(1f), browser::openUri, signIn)
                                 }
                             } else {
                                 WebCard(session, Modifier.fillMaxWidth())
-                                ArcadeCard(session, Modifier.fillMaxWidth(), browser::openUri)
+                                ArcadeCard(session, Modifier.fillMaxWidth(), browser::openUri, signIn)
                             }
                             DestinationCard("Store builds", Modifier.fillMaxWidth()) {
                                 Text("These destinations require the planned Kotlin Toolchain build service.")
@@ -315,57 +304,53 @@ private fun ArcadeCard(
     session: ReleaseSession,
     modifier: Modifier,
     openLink: (String) -> Unit,
+    signIn: () -> Unit,
 ) {
-    val owner = session.accounts?.takeIf { session.signedIn }
-    // Signed in, publishing goes through the account's client, which works on every platform.
-    val enabled = (session.platform.available || owner != null) && session.active == null
-    val destination = owner?.server ?: session.address.trim()
+    val owner = session.accounts
+    val enabled = session.active == null
+    val destination = owner.server
     DestinationCard("SpawnKit Arcade", modifier) {
-        if (owner != null) {
-            Text("Publishing as ${owner.account?.displayName} to ${owner.server}. Anyone with the play link can open it.")
+        if (destination != null) {
+            Text("Publishing as ${owner.account?.displayName} to $destination. Anyone with the play link can open it.")
+            PublishButton(session, destination, enabled)
         } else {
-            Text("Publish your game to this server. Anyone with the play link can open it. Sign in with Project → Account to own it.")
-            OutlinedTextField(
-                session.address,
-                { session.address = it },
-                Modifier.fillMaxWidth().testTag("release-address"),
-                enabled = enabled,
-                singleLine = true,
-                label = { Text("Arcade server address") },
-                placeholder = { Text("https://arcade.example.org") },
-            )
-        }
-        var confirming by remember { mutableStateOf(false) }
-        Button(
-            { confirming = true },
-            Modifier.testTag("release-publish"),
-            enabled = enabled && destination.isNotBlank(),
-        ) { Text(if (owner != null) "Publish as a new game" else "Publish game") }
-        // Publishing is outward-facing, so it always needs an explicit confirmation (ADR-0009).
-        if (confirming) {
-            AlertDialog(
-                onDismissRequest = { confirming = false },
-                modifier = Modifier.testTag("publish-confirm"),
-                title = { Text("Publish to the Arcade?") },
-                text = { Text("Publish \"${session.title.trim()}\" to $destination? Anyone with the play link can play it.") },
-                confirmButton = {
-                    Button(
-                        {
-                            confirming = false
-                            session.release(Destination.Arcade)
-                        },
-                        Modifier.testTag("publish-confirm-yes"),
-                    ) { Text("Publish") }
-                },
-                dismissButton = { TextButton({ confirming = false }, Modifier.testTag("publish-confirm-no")) { Text("Cancel") } },
-            )
+            Text("Sign in to publish and manage your Arcade games.")
+            Button(signIn, Modifier.testTag("release-sign-in"), enabled = enabled) { Text("Sign in to publish") }
         }
         if (session.active == Destination.Arcade) ReleaseProgress(session.progress, session::cancel)
         session.arcadeResult?.let { result ->
             ResultText(result)
             result.playUrl?.let { PlayLink(it, openLink) }
         }
-        if (owner != null) MyGames(session, owner, enabled, openLink)
+        if (destination != null) MyGames(session, owner, enabled, openLink)
+    }
+}
+
+@Composable
+private fun PublishButton(
+    session: ReleaseSession,
+    destination: String,
+    enabled: Boolean,
+) {
+    var confirming by remember(destination, session.accounts.account?.id) { mutableStateOf(false) }
+    Button({ confirming = true }, Modifier.testTag("release-publish"), enabled = enabled) { Text("Publish as a new game") }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            modifier = Modifier.testTag("publish-confirm"),
+            title = { Text("Publish to the Arcade?") },
+            text = { Text("Publish \"${session.title.trim()}\" to $destination? Anyone with the play link can play it.") },
+            confirmButton = {
+                Button(
+                    {
+                        confirming = false
+                        session.release(Destination.Arcade)
+                    },
+                    Modifier.testTag("publish-confirm-yes"),
+                ) { Text("Publish") }
+            },
+            dismissButton = { TextButton({ confirming = false }, Modifier.testTag("publish-confirm-no")) { Text("Cancel") } },
+        )
     }
 }
 

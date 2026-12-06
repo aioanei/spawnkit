@@ -1,6 +1,5 @@
 package dev.spawnkit
 
-import dev.spawnkit.accounts.optionalAccount
 import dev.spawnkit.accounts.signedIn
 import dev.spawnkit.editing.GamePackage
 import dev.spawnkit.editing.GamePackageCodec
@@ -95,25 +94,24 @@ internal class PublishLimits(
 }
 
 /**
- * The Arcade: publish, list, fetch and play games. With [owners] (a server with a database), a game published while
- * signed in belongs to that account, which alone can republish or unpublish it, and existing game files are indexed
- * as unowned at startup.
+ * The Arcade: publish, list, fetch and play games. Publishing requires an account, and only the owner can republish
+ * or unpublish a game. Existing game files without an owner are indexed at startup.
  */
 internal fun Application.arcade(
     store: ArcadeStore,
     player: WebPlayerBundle,
     limits: PublishLimits = PublishLimits(),
-    owners: ArcadeOwners? = null,
+    owners: ArcadeOwners,
     adLimits: PublishLimits = PublishLimits(bytes = MAX_AD_EVENT_BYTES, perAddress = 30, perServer = 3_000),
 ) {
-    owners?.games?.importUnowned(store.list())
+    owners.games.importUnowned(store.list())
     routing {
         post("/api/games") {
             call.arcadeResponse {
-                val owner = owners?.let { optionalAccount(it.accounts) }
+                val owner = signedIn(owners.accounts).second
                 val game =
                     receiveGame(player, limits) { pkg, bytes ->
-                        store.publish(pkg.title, bytes).also { owners?.games?.record(it, owner?.id) }
+                        store.publish(pkg.title, bytes).also { owners.games.record(it, owner.id) }
                     }
                 response.header(HttpHeaders.Location, game.playUrl)
                 respondText(game.json().toString(), ContentType.Application.Json, HttpStatusCode.Created)
@@ -131,8 +129,8 @@ internal fun Application.arcade(
                 respondBytes(game, ContentType.Application.Json)
             }
         }
-        if (owners != null) ownerRoutes(store, player, limits, owners)
-        if (owners?.ads != null) adRoutes(store, owners, owners.ads, adLimits)
+        ownerRoutes(store, player, limits, owners)
+        if (owners.ads != null) adRoutes(store, owners, owners.ads, adLimits)
         get("/play/{slug}/{asset...}") {
             call.arcadeResponse {
                 val slug = pathParameters["slug"]
@@ -399,10 +397,10 @@ private fun tooLarge(limit: Int) =
 
 /** Notes that the player signed in to the Arcade page opened [slug], for My played games (C11c). */
 private suspend fun RoutingCall.recordPlay(
-    owners: ArcadeOwners?,
+    owners: ArcadeOwners,
     slug: String,
 ) {
-    val activity = owners?.activity ?: return
+    val activity = owners.activity ?: return
     val account = cookieAccount(owners.accounts)?.second ?: return
     withContext(Dispatchers.IO) { activity.played(account.id, slug) }
 }
