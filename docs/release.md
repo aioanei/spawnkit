@@ -73,6 +73,28 @@ when it refuses a release. Use a separate directory for smoke testing.
 Evidence (headless Chrome, 2026-11-20): the [sample game playing](media/web-player-game.png) and the
 [missing-game explanation](media/web-player-missing.png).
 
+## Web player performance
+
+[`tools/web-player-perf.py`](../tools/web-player-perf.py) serves each preset with the release web player, starts it in
+its first scene after the title, and measures headless Chrome. Every preset plays at the browser's 60 frames per
+second, even though headless Chrome draws without a GPU. The download is two Wasm files: `webPlayer.wasm` (10.0 MB)
+and `skiko.wasm` (8.6 MB).
+
+| Preset | First frame | Frames per second | JS heap |
+| --- | --- | --- | --- |
+| Aura Farmer | 1.3 s | 60.1 | 12.7 MB |
+| Coin Dash | 1.3 s | 60.0 | 15.2 MB |
+| Forest Quest | 1.3 s | 60.1 | 10.1 MB |
+| Maze Run | 1.2 s | 60.1 | 15.0 MB |
+| NPC Dodge | 1.3 s | 60.0 | 10.9 MB |
+| Sky Hopper | 1.6 s | 60.0 | 19.0 MB |
+| Star Defender | 1.4 s | 60.2 | 18.0 MB |
+| Tap Targets | 1.2 s | 60.1 | 12.9 MB |
+| Toaster Tycoon | 1.2 s | 60.1 | 13.8 MB |
+
+Measured 2026-12-06 on Windows 11 with Chrome, served from the same machine, so the first frame includes no network
+time. `PresetPackagesTest` checks that every preset packs and reads back, and writes the packages the script uses.
+
 ## Verification
 
 | Builder | Standalone player |
