@@ -101,6 +101,7 @@ class PresetGamesTest {
                 "maze-run",
                 "aura-farmer",
                 "npc-dodge",
+                "pixel-peaks",
                 "toaster-tycoon",
                 "sky-hopper",
                 "star-defender",

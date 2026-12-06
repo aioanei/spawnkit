@@ -209,6 +209,51 @@ class CompleteGamesTest {
     }
 
     @Test
+    fun aPixelPeaksHeroClimbsBothPeaks() {
+        val bot = Bot(template("pixel-peaks"))
+        bot.tap("Play button")
+        assertEquals("Meadow", bot.sceneName)
+        val seen = mutableListOf(bot.sceneName)
+        var press = false
+        var dialogue = false
+        var score = 0L
+        while (bot.sceneName != "Summit" && bot.ticks < 20_000) {
+            if (bot.sceneName != seen.last()) seen += bot.sceneName
+            score = maxOf(score, bot.number("score"))
+            // Pip's opening line pauses the game until the player closes it.
+            if (bot.session.line != null) {
+                dialogue = true
+                bot.session.nextLine()
+                bot.tick()
+                continue
+            }
+            val world = bot.session.scene.world
+            val hero = engine.gameplay.tagged(world, "player").singleOrNull()
+            if (hero == null) {
+                bot.hold(emptySet())
+                continue
+            }
+            val (x, _) = bot.tagged("player").single()
+            val grounded = world.get(hero, engine.gameplay.body)?.onGround == true
+            val meadow = bot.sceneName == "Meadow"
+            val ground = if (meadow) PresetRecipes.MEADOW_GROUND else PresetRecipes.NIGHT_GROUND
+            val spikes = if (meadow) PresetRecipes.MEADOW_SPIKES else PresetRecipes.NIGHT_SPIKES
+            // Jump from just before each gap's edge, and from just before the spikes, so the hero lands clear.
+            val atGap = ground.dropLast(1).any { (_, edge) -> x in edge - 0.9..edge - 0.3 }
+            val atSpikes = x in spikes - 1.9..spikes - 1.3
+            press = !press
+            val held = mutableSetOf(StandardActions.RIGHT)
+            if (grounded && press && (atGap || atSpikes)) held += StandardActions.JUMP
+            bot.hold(held)
+        }
+        assertEquals("Summit", bot.sceneName, "after ${bot.ticks} moments, reached ${seen.last()}")
+        seen += bot.sceneName
+        assertEquals(listOf("Meadow", "Night", "Summit"), seen)
+        assertTrue(dialogue, "Pip spoke at the start")
+        assertTrue(score > 0, "coins, the gem and stars added to the kept score: $score")
+    }
+
+    @Test
     fun aSkyHopperWhoWalksOffTheEdgeLosesEveryLife() {
         val bot = Bot(template("sky-hopper"))
         bot.tap("Play button")
