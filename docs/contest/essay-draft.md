@@ -1,7 +1,8 @@
 # Contest essay draft
 
 The project section is 262 words. Replace the bracketed paragraph with 38 words about your own education and
-development experience. Review the full 300-word essay in your own voice.
+development experience. Review the full 300-word essay in your own voice and commit the finished essay to the
+repository you submit.
 [Official contest rules](https://kotlinconf.com/contest-rules/).
 
 ---

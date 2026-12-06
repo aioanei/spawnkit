@@ -70,7 +70,8 @@ Use these if a segment runs short or you record a longer cut. Each fits in about
 
 ## Submission
 
-The official deadline is **7 December 2026 at 23:59 CET**. The entrant reviews the essay in their own words,
-records the screencast if including one, and submits the final repository link and essay. Tag the reviewed
-release commit as `v0.1.0-contest` once the release stack is merged. [Official contest rules](https://kotlinconf.com/contest-rules/) ·
-[Essay draft](essay-draft.md).
+The deadline is **7 December 2026 at 23:59 CET**. The entrant finishes and commits the 300-word essay, tags the
+reviewed release commit as `v0.1.0-contest`, and submits the link to the repository containing the code and essay.
+If including a video, the entrant reviews the recording and adds its link to the README.
+[Official contest rules](https://kotlinconf.com/contest-rules/) · [Essay draft](essay-draft.md) ·
+[Submission form](https://forms.gle/B4QsY1ZgiotK9ZqX8).
