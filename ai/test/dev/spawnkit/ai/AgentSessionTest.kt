@@ -101,6 +101,33 @@ class AgentSessionTest {
         replies,
     )
 
+    private suspend fun capture(
+        game: Game,
+        prompts: List<String>,
+        replies: List<ModelReply>,
+    ): RecordedSession {
+        val remaining = replies.iterator()
+        val scripted =
+            object : AgentModel {
+                override val info = ModelInfo("Scripted test model", "none", live = false, label = "Scripted test model")
+
+                override suspend fun reply(request: ModelRequest): ModelReply = remaining.next()
+            }
+        val run =
+            SessionRecorder(game.engine, game.editor, game.scene).record(
+                scripted,
+                prompts,
+                "2026-12-06",
+                "Captured from a scripted test model. No live model was called.",
+            )
+        assertEquals(prompts.map { ScriptStep("prompt", it) }, run.recording.script)
+        assertFalse(remaining.hasNext(), "The recorder consumed every scripted reply")
+        assertTrue(run.log.all { it.startsWith("Proposal:") || it.startsWith("Answer:") }, run.log.joinToString("\n"))
+        val decoded = RecordedSession.decode(RecordedSession.encode(run.recording))
+        assertEquals(run.recording, decoded)
+        return decoded
+    }
+
     private fun AgentSession.toolText(name: String): String =
         transcript
             .filterIsInstance<AgentMessage.ToolReplies>()
@@ -112,11 +139,13 @@ class AgentSessionTest {
     fun scoreAndCollectIsBuiltFromPromptsAloneAndMatchesTheManualRules() =
         runTest {
             val game = Game()
+            val original = Game()
             val collect = "When the player touches a coin, add 1 to the score, show it and remove the coin."
             val move = "Make the player move right while I hold Right."
             val recording =
-                fixture(
-                    listOf(ScriptStep("prompt", collect), ScriptStep("prompt", move)),
+                capture(
+                    original,
+                    listOf(collect, move),
                     replies(
                         listOf(call(AgentToolbox.LOOK)),
                         listOf(
@@ -143,11 +172,9 @@ class AgentSessionTest {
                         listOf(call(AgentToolbox.FINISH, """{"summary":"The player moves right while you hold Right."}""")),
                     ),
                 )
-            val decoded = RecordedSession.decode(RecordedSession.encode(recording))
-            assertEquals(recording, decoded, "Recordings round-trip")
-            val model = ReplayModel(decoded)
+            val model = ReplayModel(recording)
             assertFalse(model.info.live)
-            assertTrue(model.info.label.startsWith("Replay: Scripted fixture, recorded 2026-11-21"))
+            assertTrue(model.info.label.startsWith("Replay: Scripted test model, recorded 2026-12-06"))
             val session = AgentSession(game.engine, game.editor, game.scene, model)
             val events = mutableListOf<AgentEvent>()
 
@@ -197,6 +224,7 @@ class AgentSessionTest {
                 ),
             )
             assertEquals(manual.editor.project.copy(nextId = 0), game.editor.project.copy(nextId = 0))
+            assertEquals(original.editor.project, game.editor.project)
             assertEquals("Score: 1" to 1L, game.playHoldingRight(2))
             game.editor.undo()
             assertEquals(emptyList(), game.rules(game.player), "Each accepted proposal is one undo step")
@@ -205,16 +233,25 @@ class AgentSessionTest {
     @Test
     fun aNonFiringRuleIsExplainedFromATraceAndCoinsAreMadeWorthFive() =
         runTest {
-            val game = Game()
             val broken =
                 Rule(Condition.Touching("players"), actions = listOf(Action.ChangeNumber(Target.Tagged("score"), 1), Action.RemoveSelf))
             val move = Rule(Condition.KeyHeld(StandardActions.RIGHT), actions = listOf(Action.Move(Direction.Right, 3.0)))
-            game.editor.apply(EditOperation.SetRules(game.scene, game.coin, RuleBlocks.compile(listOf(broken))))
-            game.editor.apply(EditOperation.SetRules(game.scene, game.player, RuleBlocks.compile(listOf(move))))
+
+            fun withBrokenRule() =
+                Game().apply {
+                    assertIs<OperationResult.Applied>(editor.apply(EditOperation.SetRules(scene, coin, RuleBlocks.compile(listOf(broken)))))
+                    assertIs<OperationResult.Applied>(editor.apply(EditOperation.SetRules(scene, player, RuleBlocks.compile(listOf(move)))))
+                }
+
+            val original = withBrokenRule()
+            val game = withBrokenRule()
+            val why = "Why doesn't my coin rule fire?"
+            val repair = "Fix it and make coins worth 5."
             val explanation = "Your coin waits for an object tagged \"players\", but the player is tagged \"player\"."
             val recording =
-                fixture(
-                    listOf(ScriptStep("prompt", "Why doesn't my coin rule fire?"), ScriptStep("prompt", "Fix it and make coins worth 5.")),
+                capture(
+                    original,
+                    listOf(why, repair),
                     replies(
                         listOf(call(AgentToolbox.LOOK), call(AgentToolbox.TRACE, """{"seconds":2,"hold":[{"action":"input:right"}]}""")),
                     ) + ModelReply(explanation, emptyList()) +
@@ -233,17 +270,20 @@ class AgentSessionTest {
                             listOf(call(AgentToolbox.FINISH, """{"summary":"Coins now react to the player and are worth 5."}""")),
                         ),
                 )
-            val session = AgentSession(game.engine, game.editor, game.scene, ReplayModel(recording))
-            val answer = assertIs<AgentOutcome.Answer>(session.ask("Why doesn't my coin rule fire?"))
+            val model = ReplayModel(recording)
+            val session = AgentSession(game.engine, game.editor, game.scene, model)
+            val answer = assertIs<AgentOutcome.Answer>(session.ask(why))
             assertEquals(explanation, answer.text)
             val trace = session.toolText(AgentToolbox.TRACE)
             assertTrue("Rule 1 of Coin (When touching players) never ran: \"Touching players\" was never true." in trace, trace)
             assertTrue("Rule 1 of Player (When holding right) ran 120 times" in trace, trace)
             assertNull(session.changes, "An explanation stages nothing")
 
-            val fix = assertIs<AgentOutcome.Proposal>(session.ask("Fix it and make coins worth 5."))
+            val fix = assertIs<AgentOutcome.Proposal>(session.ask(repair))
             assertEquals(listOf("Change a block in rule 1 of Coin", "Change a block in rule 1 of Coin"), fix.steps)
             assertIs<AcceptResult.Accepted>(session.accept("Assistant: fix coins"))
+            assertTrue(model.finished)
+            assertEquals(original.editor.project, game.editor.project)
             assertEquals(5L, game.playHoldingRight(2).second)
         }
 
