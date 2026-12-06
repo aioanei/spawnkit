@@ -22,127 +22,169 @@ public sealed interface EditOperation {
 
     /** Adds an object with [components] (defaults unless values are given) under [parent], appended or at [index]. */
     public data class AddObject(
+        /** Scene to add the object to. */
         public val sceneId: String,
+        /** Creator-facing name of the new object. */
         public val name: String,
+        /** Object to add it under; `null` adds it at the top level. */
         public val parent: String? = null,
+        /** Components to give it, with any authored values. */
         public val components: List<ComponentDoc> = emptyList(),
+        /** Position among its siblings; -1 appends it. */
         public val index: Int = -1,
         override val label: String = "Add $name",
     ) : EditOperation
 
     /** Removes an object and all its descendants. */
     public data class RemoveObject(
+        /** Scene that holds the object. */
         public val sceneId: String,
+        /** Object to remove, with everything inside it. */
         public val objectId: String,
         override val label: String = "Delete object",
     ) : EditOperation
 
     /** Transfers a subtree to the top level of another scene, keeping its IDs and authored values. */
     public data class MoveObjectToScene(
+        /** Scene the object is in now. */
         public val sceneId: String,
+        /** Object to move, with everything inside it. */
         public val objectId: String,
+        /** Scene to move it to. */
         public val toSceneId: String,
         override val label: String = "Move object to another scene",
     ) : EditOperation
 
     /** Renames an object. */
     public data class RenameObject(
+        /** Scene that holds the object. */
         public val sceneId: String,
+        /** Object to rename. */
         public val objectId: String,
+        /** New creator-facing name. */
         public val name: String,
         override val label: String = "Rename to $name",
     ) : EditOperation
 
     /** Moves an object under [parent] (`null` = root); cycles are rejected. */
     public data class ReparentObject(
+        /** Scene that holds the object. */
         public val sceneId: String,
+        /** Object to move in the hierarchy. */
         public val objectId: String,
+        /** New parent object; `null` moves it to the top level. */
         public val parent: String?,
         override val label: String = "Move in hierarchy",
     ) : EditOperation
 
     /** Copies an object and its descendants with fresh IDs, placed right after the original. */
     public data class DuplicateObject(
+        /** Scene that holds the object. */
         public val sceneId: String,
+        /** Object to copy, with everything inside it. */
         public val objectId: String,
         override val label: String = "Duplicate",
     ) : EditOperation
 
     /** Adds a described component with default values. */
     public data class AddComponent(
+        /** Scene that holds the object. */
         public val sceneId: String,
+        /** Object to add the component to. */
         public val objectId: String,
+        /** Installed component ID, for example `gameplay:body`. */
         public val componentId: String,
         override val label: String = "Add component",
     ) : EditOperation
 
     /** Removes a component. */
     public data class RemoveComponent(
+        /** Scene that holds the object. */
         public val sceneId: String,
+        /** Object to remove the component from. */
         public val objectId: String,
+        /** Installed component ID to remove. */
         public val componentId: String,
         override val label: String = "Remove component",
     ) : EditOperation
 
     /** Sets one property value, validated by the property's value kind. */
     public data class SetProperty(
+        /** Scene that holds the object. */
         public val sceneId: String,
+        /** Object whose property changes. */
         public val objectId: String,
+        /** Component that owns the property. */
         public val componentId: String,
+        /** Property to set. */
         public val propertyId: String,
+        /** New value, checked against the property's value kind. */
         public val value: Any,
         override val label: String = "Change $propertyId",
     ) : EditOperation
 
     /** Adds an empty scene. */
     public data class AddScene(
+        /** Creator-facing name of the new scene. */
         public val name: String,
         override val label: String = "Add scene $name",
     ) : EditOperation
 
     /** Renames a scene. */
     public data class RenameScene(
+        /** Scene to rename. */
         public val sceneId: String,
+        /** New creator-facing name. */
         public val name: String,
         override val label: String = "Rename scene",
     ) : EditOperation
 
     /** Removes a scene with its objects. A game always keeps at least one scene. */
     public data class RemoveScene(
+        /** Scene to remove, with its objects. */
         public val sceneId: String,
         override val label: String = "Delete scene",
     ) : EditOperation
 
     /** Moves a scene to position [toIndex] (0-based). The first scene is where the game starts. */
     public data class MoveScene(
+        /** Scene to move. */
         public val sceneId: String,
+        /** Its new position, 0-based. */
         public val toIndex: Int,
         override val label: String = "Move scene",
     ) : EditOperation
 
     /** Changes where the game shows test ads (C12). */
     public data class SetAds(
+        /** Where test ads show and how often. */
         public val settings: AdSettings,
         override val label: String = "Change test ads",
     ) : EditOperation
 
     /** Adds a PNG image ([data] in Base64) to the project, checked against the limits of ADR-0012. */
     public data class AddImage(
+        /** Creator-facing name of the image. */
         public val name: String,
+        /** The PNG file, Base64-encoded. */
         public val data: String,
         override val label: String = "Import image $name",
+        /** Where a generated image came from (ADR-0013); `null` for pictures the creator imported. */
         public val provenance: String? = null,
     ) : EditOperation
 
     /** Renames an image. */
     public data class RenameImage(
+        /** Image to rename. */
         public val imageId: String,
+        /** New creator-facing name. */
         public val name: String,
         override val label: String = "Rename image",
     ) : EditOperation
 
     /** Removes an image that no sprite uses. */
     public data class RemoveImage(
+        /** Image to remove; no sprite may use it. */
         public val imageId: String,
         override val label: String = "Remove image",
     ) : EditOperation
@@ -152,14 +194,18 @@ public sealed interface EditOperation {
      * are still being built; worlds report their problems ([SceneWorld.diagnostics]).
      */
     public data class SetRules(
+        /** Scene that holds the object. */
         public val sceneId: String,
+        /** Object whose rules are replaced. */
         public val objectId: String,
+        /** The object's complete new list of rules. */
         public val rules: List<Handler>,
         override val label: String = "Change rules",
     ) : EditOperation
 
     /** Applies [operations] in order as one undoable step; any rejection rejects the whole batch. */
     public data class Batch(
+        /** Operations to apply in order. */
         public val operations: List<EditOperation>,
         override val label: String,
     ) : EditOperation
@@ -169,11 +215,13 @@ public sealed interface EditOperation {
 public sealed interface OperationResult {
     /** Applied; [createdIds] lists object or scene IDs created, in creation order. */
     public data class Applied(
+        /** IDs of the objects or scenes created, in creation order. */
         public val createdIds: List<String> = emptyList(),
     ) : OperationResult
 
     /** Rejected without changes, with a plain-language explanation. */
     public data class Rejected(
+        /** Why it was rejected, in plain language. */
         public val message: String,
     ) : OperationResult
 }

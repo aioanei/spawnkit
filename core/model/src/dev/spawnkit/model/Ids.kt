@@ -7,6 +7,7 @@ import kotlin.jvm.JvmInline
 @JvmInline
 @Serializable
 public value class ProjectId(
+    /** The identifier text, as stored in the document. */
     public val value: String,
 )
 
@@ -14,6 +15,7 @@ public value class ProjectId(
 @JvmInline
 @Serializable
 public value class SceneId(
+    /** The identifier text, as stored in the document. */
     public val value: String,
 )
 
@@ -21,6 +23,7 @@ public value class SceneId(
 @JvmInline
 @Serializable
 public value class EntityId(
+    /** The identifier text, as stored in the document. */
     public val value: String,
 )
 
@@ -28,6 +31,7 @@ public value class EntityId(
 @JvmInline
 @Serializable
 public value class PrefabId(
+    /** The identifier text, as stored in the document. */
     public val value: String,
 )
 
@@ -35,6 +39,7 @@ public value class PrefabId(
 @JvmInline
 @Serializable
 public value class AssetId(
+    /** The identifier text, as stored in the document. */
     public val value: String,
 )
 
@@ -42,6 +47,7 @@ public value class AssetId(
 @JvmInline
 @Serializable
 public value class VariableId(
+    /** The identifier text, as stored in the document. */
     public val value: String,
 )
 
@@ -49,5 +55,6 @@ public value class VariableId(
 @JvmInline
 @Serializable
 public value class LayerId(
+    /** The identifier text, as stored in the document. */
     public val value: String,
 )
