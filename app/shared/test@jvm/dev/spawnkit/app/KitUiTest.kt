@@ -3,9 +3,13 @@ package dev.spawnkit.app
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -54,6 +58,39 @@ class KitUiTest {
 
             assertEquals(1, onAllNodesWithTag("kit:slime").fetchSemanticsNodes().size, "still on Enemies")
             assertEquals(0, onAllNodesWithTag("kit:slime-top").fetchSemanticsNodes().size, "still filtered to Side")
+        }
+
+    @Test
+    fun kitLabelsFitTheirTilesOnADesktop() =
+        runDesktopComposeUiTest(width = 1440, height = 900) {
+            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(EditorState()) } }
+            val cut = mutableListOf<String>()
+            for (category in dev.spawnkit.gameplay.kit.KitCategory.entries) {
+                tap("kit-cat:${category.name}")
+                for (piece in dev.spawnkit.gameplay.kit.PixelKit.pieces
+                    .filter { it.category == category }) {
+                    val label = onNode(hasText(piece.name) and hasAnyAncestor(hasTestTag("kit:${piece.id}")), useUnmergedTree = true)
+                    val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    label
+                        .fetchSemanticsNode()
+                        .config[SemanticsActions.GetTextLayoutResult]
+                        .action
+                        ?.invoke(layouts)
+                    val layout = layouts.single()
+                    val text = piece.name
+                    // Cut means an ellipsis, or a line that ends inside a word ("Checkpo / int").
+                    val ellipsized =
+                        (0 until layout.lineCount).any { layout.isLineEllipsized(it) } ||
+                            layout.getLineEnd(layout.lineCount - 1, visibleEnd = true) < text.length
+                    val brokenWord =
+                        (0 until layout.lineCount - 1).any {
+                            val end = layout.getLineEnd(it)
+                            end in 1 until text.length && text[end - 1].isLetter() && text[end].isLetter()
+                        }
+                    if (ellipsized || brokenWord) cut += text
+                }
+            }
+            assertTrue(cut.isEmpty(), "labels cut off in the 208 dp column: $cut")
         }
 
     @Test
