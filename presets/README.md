@@ -14,6 +14,7 @@ project file, the same format the builder saves, embedded into the app by `core/
 | `star-defender` | Star Defender (complete game, C17): shoot spawned invaders across three waves; buy lives in the shop |
 | `toaster-tycoon` | Toaster Tycoon (complete game, C17): tap, buy upgrades, unlock the Bakery, reach 5000 toast in 3 minutes |
 | `forest-quest` | Forest Quest (C21): collect three coins, push a crate, and reach a flag in a top-down forest |
+| `pixel-peaks` | Pixel Peaks (complete game, good_ideas #10): two pixel-art levels built only from Kit pieces: hearts, a key and a door, a checkpoint, slimes, a bat, water, dialogue, a kept score and a test-purchase shop |
 
 Every scene of every preset has background music (#147): the Music kit piece (Spooky music for Star Defender), with a
 tempo and scale that suit the game; NPC Dodge plays it fast in a minor scale. The same song in every scene carries on across scene changes.

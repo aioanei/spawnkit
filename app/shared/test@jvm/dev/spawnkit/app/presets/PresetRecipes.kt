@@ -11,7 +11,10 @@ import dev.spawnkit.gameplay.Condition
 import dev.spawnkit.gameplay.Direction
 import dev.spawnkit.gameplay.Music
 import dev.spawnkit.gameplay.Rule
+import dev.spawnkit.gameplay.RuleItem
 import dev.spawnkit.gameplay.RuleOperations
+import dev.spawnkit.gameplay.SoundEffect
+import dev.spawnkit.gameplay.SoundPreset
 import dev.spawnkit.gameplay.SpawnPlace
 import dev.spawnkit.gameplay.StandardActions
 import dev.spawnkit.gameplay.Target
@@ -30,6 +33,7 @@ internal object PresetRecipes {
             "maze-run" to { withMusic(mazeRun(), "music", "scale" to Music.PENTATONIC, "tempo" to 100L) },
             "aura-farmer" to { withMusic(auraFarmer(), "music", "tempo" to 130L) },
             "npc-dodge" to { withMusic(npcDodge(), "music", "scale" to Music.MINOR, "tempo" to 150L) },
+            "pixel-peaks" to { withMusic(pixelPeaks(), "music", "scale" to Music.PENTATONIC, "tempo" to 120L) },
             "toaster-tycoon" to { withMusic(toasterTycoon(), "music", "tempo" to 110L) },
             "sky-hopper" to { withMusic(skyHopper(), "music", "scale" to Music.PENTATONIC, "tempo" to 130L) },
             "star-defender" to { withMusic(starDefender(), "music-spooky", "tempo" to 110L) },
@@ -140,6 +144,136 @@ internal object PresetRecipes {
                 listOf("Try this: change the camera", "view to Isometric 2.5D."),
             )
         }
+
+    /**
+     * Pixel Peaks (good_ideas #10): a two-level platformer made only of kit pieces, to show what the kit does together.
+     * The Meadow has gaps, a plank with a gem, a patrolling slime, a checkpoint, spikes and a key that opens the door
+     * before the flag; the Night has water in its gaps, a bat, stars and a chest. The hero has three hearts in both
+     * levels, the score is kept across them, and the shop sells score with a test purchase.
+     */
+    fun pixelPeaks(): Project =
+        Recipe("Pixel Peaks").run {
+            renameScene("Meadow")
+            val meadow = sceneId
+            val night = addScene("Night")
+            completeTitle(
+                0xFF37474F,
+                "Run, jump, find the key, reach the flag.",
+                listOf(
+                    "Left and Right walk; Jump jumps.",
+                    "Every piece came from the Kit.",
+                    "Three hearts: a slime, spikes",
+                    "or water take one each.",
+                    "The key opens the door.",
+                    "The checkpoint saves your place.",
+                    "Falling starts the level over.",
+                ),
+                listOf("Try this: paint more ground", "with the tile brush."),
+            )
+            val title =
+                state.project.scenes
+                    .first()
+                    .id
+            val win = endScene("Summit", "Summit reached!", "Both peaks climbed.", "Play again", title, 0xFF263238)
+
+            open(meadow)
+            // Raised so the hills stand just behind the ground rather than below it.
+            kit("sky", PEAKS_MIDDLE, -2.0)
+            for ((left, right) in MEADOW_GROUND) {
+                val ground = kit("grass-ground", (left + right) / 2, PEAKS_GROUND_Y)
+                set(ground, "graphics:sprite", "width", right - left)
+                // Earth under the grass, so the ground reads as land and the gaps as pits.
+                val earth = kit("dirt", (left + right) / 2, PEAKS_EARTH_Y)
+                set(earth, "graphics:sprite", "width", right - left)
+                set(earth, "graphics:sprite", "height", PEAKS_EARTH)
+            }
+            val hero = kit("hero-side", PEAKS_START, PEAKS_STAND_Y)
+            kit("hearts", 0.0, 0.0)
+            rule(hero, Rule(Condition.GameStarts, actions = listOf(Action.Say("Pip", "The key opens the door. Off we go!"))))
+            listOf(0.0, 1.5, 3.0, 10.0).forEach { kit("coin", it, PEAKS_ITEM_Y) }
+            keepScore()
+            kit("checkpoint", 9.0, PEAKS_STAND_Y)
+            kit("plank", 12.5, -0.6)
+            kit("gem", 12.5, -1.6)
+            kit("slime", 14.0, PEAKS_STAND_Y)
+            kit("key", 20.5, PEAKS_ITEM_Y)
+            kit("spikes", MEADOW_SPIKES, PEAKS_STAND_Y)
+            kit("coin", 25.0, PEAKS_ITEM_Y)
+            kit("door", 26.5, PEAKS_STAND_Y)
+            goal(kit("flag", 28.0, PEAKS_STAND_Y), night)
+
+            open(night)
+            kit("night", PEAKS_MIDDLE, 0.0)
+            for ((left, right) in NIGHT_GROUND) {
+                // Brick columns as deep as the Meadow's earth, with their top where the grass is.
+                val ground = kit("brick", (left + right) / 2, PEAKS_GROUND_Y + PEAKS_EARTH / 2)
+                set(ground, "graphics:sprite", "width", right - left)
+                set(ground, "graphics:sprite", "height", 1.0 + PEAKS_EARTH)
+            }
+            for ((left, right) in NIGHT_GROUND.zipWithNext { a, b -> a.second to b.first }) {
+                val water = kit("water", (left + right) / 2, PEAKS_GROUND_Y + 0.5)
+                set(water, "graphics:sprite", "width", right - left)
+            }
+            kit("hero-side", PEAKS_START, PEAKS_STAND_Y)
+            kit("hearts", 0.0, 0.0)
+            listOf(2.0, 9.0, 11.0, 13.0, 20.0, 22.0).forEach { kit("star", it, PEAKS_ITEM_Y) }
+            keepScore()
+            set(kit("bat", 12.0, -2.5), "gameplay:mover", "range", 3.0)
+            kit("spikes", NIGHT_SPIKES, PEAKS_STAND_Y)
+            goal(kit("flag", 27.0, PEAKS_STAND_Y), win)
+            kit("chest", 28.5, PEAKS_STAND_Y)
+
+            open(
+                state.project.scenes
+                    .single { it.name == "Shop" }
+                    .id,
+            )
+            kept("Score", "score", 0.0, -1.6, "Score: ", 0, 0.5, true)
+            val pack = box("Star pack", 0.0, 0.6, 4.4, 1.0, 0xFF5E35B1, tag = "star-pack")
+            label("Star pack label", 0.0, 0.6, "Star pack +10: $0.49", 0.42)
+            rule(pack, Rule(Condition.Tapped, actions = listOf(Action.TestPurchase("Star pack", 49, Target.Tagged("score"), 10))))
+            set(named("Shop text"), "graphics:text", "text", "Test purchases: no money is charged.")
+            set(named("Shop text"), "graphics:text", "size", 0.45)
+            set(named("Shop hint"), "graphics:text", "text", "Your score is kept between levels.")
+
+            open(win)
+            kept("Score", "score", 0.0, 0.8, "Score: ", 0, 0.5, true)
+            open(title)
+            state.editor.saveSnapshot()
+        }
+
+    /** Pixel Peaks' ground stretches in the Meadow, as left and right edges; the hero jumps the gaps between them. */
+    val MEADOW_GROUND = listOf(-5.0 to 6.0, 8.0 to 16.0, 18.0 to 29.0)
+
+    /** Pixel Peaks' brick stretches at Night; water fills the gaps. */
+    val NIGHT_GROUND = listOf(-5.0 to 5.0, 7.0 to 15.0, 17.0 to 29.0)
+
+    /** Where the spikes stand in each Pixel Peaks level. */
+    const val MEADOW_SPIKES = 23.0
+
+    /** Where the spikes stand at Night. */
+    const val NIGHT_SPIKES = 24.5
+
+    /** Centre height of Pixel Peaks' ground, which is one unit tall: its top is at y 1. */
+    private const val PEAKS_GROUND_Y = 1.5
+
+    /** How deep the earth (Meadow) and bricks (Night) go under the ground's top row. */
+    private const val PEAKS_EARTH = 3.0
+
+    /** Centre height of the earth under the Meadow's grass. */
+    private const val PEAKS_EARTH_Y = PEAKS_GROUND_Y + 0.5 + PEAKS_EARTH / 2
+
+    /** Centre height of a one-unit piece standing on the ground. */
+    private const val PEAKS_STAND_Y = 0.5
+
+    /** Centre height of pickups, a little above the ground. */
+    private const val PEAKS_ITEM_Y = 0.4
+
+    /** Where the hero starts in both levels. */
+    private const val PEAKS_START = -2.0
+
+    /** Centre of the backdrops, so they cover the whole level. */
+    private const val PEAKS_MIDDLE = 12.0
 
     private val keyMoves =
         listOf(
@@ -1069,6 +1203,22 @@ private class Recipe(
             ),
         )
         return id
+    }
+
+    /** Keeps the kit's Score across scenes and shows the kept value from the start (Pixel Peaks). */
+    fun keepScore() {
+        val score = named("Score")
+        set(score, "gameplay:number", "keep", true)
+        rule(score, Rule(Condition.Always, actions = listOf(Action.ShowNumber(Target.Self, "Score: "))))
+    }
+
+    /** Sends kit flag [flag] to [scene] with its power-up sound, whatever scene follows it in the list. */
+    fun goal(
+        flag: String,
+        scene: String,
+    ) {
+        val reached = listOf(Action.PlaySound(SoundEffect(SoundPreset.PowerUp)), Action.GoToScene(scene))
+        state.setRuleItems(flag, listOf(RuleItem.Blocks(Rule(Condition.Touching("player"), actions = reached))))
     }
 
     /** The object named [name] in the open scene. */

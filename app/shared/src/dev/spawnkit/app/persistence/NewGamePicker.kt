@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -265,7 +266,8 @@ internal fun Picture(
                 }.getOrNull()
             }
         }
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    // A level wider than the picture (Sky Hopper, Pixel Peaks) is cut at its edges rather than drawn over the card's text.
+    BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         if (preview == null) {
             Text("+", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
