@@ -106,8 +106,13 @@ class StudioLayoutUiTest {
         }
 
     @Test
-    fun largeTextKeepsThePhoneToolbarAndTabsUsable() =
-        runDesktopComposeUiTest(width = 320, height = 915) {
+    fun largeTextKeepsTheNarrowPhoneToolbarUsable() = checkPhoneToolbar(320)
+
+    @Test
+    fun enlargedTextGivesTheTitleMoreRoomOnAWiderPhone() = checkPhoneToolbar(480)
+
+    private fun checkPhoneToolbar(width: Int) =
+        runDesktopComposeUiTest(width = width, height = 915) {
             val session = ProjectSession(TestProjectFiles(), EditorState(project = Project.blank("My Forest Quest")))
             val secrets = MemorySecretStore().apply { write(CreatorMode.NAME, CreatorMode.Plain.id) }
             setContent {
@@ -116,14 +121,14 @@ class StudioLayoutUiTest {
                     EditorScreen(session.state, projectSession = session, secrets = secrets)
                 }
             }
-            onRoot().screenshot("phone-toolbar-large-text")
+            onRoot().screenshot("phone-toolbar-$width-large-text")
             val title = mutableListOf<TextLayoutResult>()
             onNodeWithTag("game-name").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(title) }
             assertFalse(title.single().hasVisualOverflow, "the game name fits in the toolbar")
             for (tag in listOf("project-menu", "play", "ask-ai", "undo", "redo", "object-menu")) {
                 val control = onNodeWithTag(tag).assertIsDisplayed().getBoundsInRoot()
                 assertTrue(control.right - control.left >= 48.dp && control.bottom - control.top >= 48.dp, "$tag keeps a full touch target")
-                assertTrue(control.left >= 0.dp && control.right <= 320.dp, "$tag fits the phone")
+                assertTrue(control.left >= 0.dp && control.right <= width.dp, "$tag fits a $width dp phone")
             }
             onNodeWithTag("tab:Rules").assertIsDisplayed()
             mainClock.autoAdvance = false

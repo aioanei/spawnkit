@@ -52,12 +52,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.spawnkit.ai.AccountClient
 import dev.spawnkit.ai.AccountService
 import dev.spawnkit.ai.AgentModel
@@ -105,7 +107,8 @@ private val CompactTabs = listOf("AI", "Add", "Scene", "Object", "Rules")
 
 /** Below this width the builder uses the compact (phone) layout. */
 private val CompactWidth = 880.dp
-private val StackedToolbarWidth = 480.dp
+private val ToolbarControlsWidth = 360.dp
+private val ToolbarTitleRoom = 120.sp
 
 /** The SpawnKit builder. One composable, two layouts: compact for phones and expanded for tablets and desktops. */
 @Composable
@@ -373,7 +376,7 @@ private fun CompactLayout(
         // Up to 40 % of the screen and 360 dp for every tab: the kit, the inspector and the rule editor hold forms that
         // need the room as much as the conversation does, and the stage keeps the larger share.
         val panelHeight = (maxHeight * 0.40f).coerceAtMost(360.dp)
-        val stackToolbar = maxWidth < StackedToolbarWidth
+        val stackToolbar = maxWidth < ToolbarControlsWidth + with(LocalDensity.current) { ToolbarTitleRoom.toDp() }
         Column(Modifier.fillMaxSize()) {
             Toolbar(state, compact = true, session, onAccount, onRelease, ai.askButton(), stackTools = stackToolbar)
             Stage(compact = true, marks = state.play == null, Modifier.weight(1f).fillMaxWidth()) {
