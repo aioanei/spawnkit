@@ -55,7 +55,7 @@ p, figure, h1, h2, h3, blockquote, dl, dd { margin: 0; }
     font-weight: 800;
     letter-spacing: -.07em;
 }
-.wordmark img { border-radius: .3rem; filter: grayscale(1); }
+.wordmark img { border-radius: .3rem; }
 .discover, .account-links, .actions {
     display: flex;
     align-items: center;
