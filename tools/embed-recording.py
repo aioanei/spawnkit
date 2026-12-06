@@ -6,7 +6,7 @@ Run from the repository root after the recording changes:
     python tools/embed-recording.py
 
 It writes ai/src/dev/spawnkit/ai/JungleBananaRunJson.kt from ai/recordings/jungle-banana-run.json. The JVM test
-WholeGameReplayTest fails while the two differ. A generated source keeps both builds (Gradle and the Kotlin Toolchain)
+WholeGameReplayTest fails while the two differ. A generated source keeps the build
 free of extra build logic; strings are split into short lines that stay under the 140-column lint limit.
 """
 

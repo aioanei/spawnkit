@@ -1,5 +1,5 @@
 # Compose Multiplatform toolchain (compiler plugin, runtime, resources). Keep the version aligned with
-# composeMultiplatform in gradle/libs.versions.toml while Gradle and the Kotlin Toolchain coexist.
+# composeMultiplatform in libs.versions.toml, which the Compose libraries listed there use.
 settings:
   compose:
     enabled: true

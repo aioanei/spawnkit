@@ -64,19 +64,25 @@ fun ktlintFormat(
 
 private fun ruleEngine(): KtLintRuleEngine = KtLintRuleEngine(ruleProviders = StandardRuleSetProvider().getRuleProviders())
 
-/** Every `.kt` and `.kts` file under [root], skipping excluded directories and nested modules' build outputs. */
+/**
+ * Every `.kt` and `.kts` file under [root] and the [Settings.alsoLint] directories, skipping excluded directories and
+ * nested modules' build outputs.
+ */
 internal fun kotlinFiles(
     root: Path,
     settings: Settings,
 ): List<Path> {
     val excluded = settings.excludedDirectories.toSet()
     val files = mutableListOf<Path>()
-    Files.walk(root).use { paths ->
-        paths
-            .filter { path -> !path.isDirectory() && path.extension in setOf("kt", "kts") }
-            .filter { path -> path.relativeTo(root).none { it.name in excluded } }
-            .sorted()
-            .forEach(files::add)
+    val scanned = listOf(root) + settings.alsoLint.map { root.resolve(it).normalize() }
+    scanned.forEach { top ->
+        Files.walk(top).use { paths ->
+            paths
+                .filter { path -> !path.isDirectory() && path.extension in setOf("kt", "kts") }
+                .filter { path -> path.relativeTo(top).none { it.name in excluded } }
+                .sorted()
+                .forEach(files::add)
+        }
     }
     return files
 }

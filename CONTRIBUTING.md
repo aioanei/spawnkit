@@ -9,9 +9,6 @@ Project rules for humans and coding agents are in [AGENTS.md](AGENTS.md). In sho
    - `./kotlin do ktlintFormat`
    - `./kotlin check ktlint`
    - `./kotlin test -p jvm -p android`, plus `-p mingwX64` on Windows when changing `core/*`.
-
-   While Gradle remains the required check, also run `./gradlew spotlessApply`, then separately
-   `./gradlew spotlessCheck allJvmAndWebTests` (and `./gradlew localNativeTests` on Windows for `core/*`).
 5. Open a focused pull request using the template and link the issue. The `build` check must pass.
 6. Merges into `main` are authorized by the repository owner.
 

@@ -1,5 +1,24 @@
 # SpawnKit progress
 
+## K4 Gradle retirement (updated 2026-12-06)
+
+- **Branch.** `chore/61-retire-gradle`, for [#61](https://github.com/aioanei/spawnkit/issues/61). The owner asked
+  for [PR #133](https://github.com/aioanei/spawnkit/pull/133) to merge only after the `v0.1.0-contest` tag.
+- **Owner decisions (2026-12-02).** Drop the Kotlin/JS target, the Gradle desktop installers and the Node Wasm test
+  run; the benchmark becomes a JVM app.
+- **Changed.**
+  - Deleted `build-logic`, every Gradle build file, the wrapper and `kotlin-js-store`.
+  - The catalog moved to `libs.versions.toml` at the root, without Gradle-only entries.
+  - CI: the Toolchain job is named `build` (the required check); the iOS workflow uses the Toolchain only.
+  - `tools/buildLint` lints the local plugins (ktlint `alsoLint`).
+  - Deploy: `tools/server-distribution.py` turns the Toolchain's server JAR into the layout the host installer
+    expects; checked by starting it with the systemd unit's classpath and `/health`.
+  - Docs describe Toolchain commands only.
+- **Render smoke.** `tools/render-smoke` needs a small fixture module. Its README describes the remaining work.
+- **Integration.** The branch includes the wizard previews, preset music, first-level guide fix, Android workspace
+  validation and iOS launch fallback. The player keeps the lifecycle dependency for background music and its Wasm
+  audio output. Android workspace builds can still use a revision whose dependency catalog predates K4. The December 6 refresh includes the phone play and editing fixes below.
+
 ## Current checkpoint — the judge's path, checked on a phone (2026-12-05)
 
 - **Method.** A fresh install of main on the Android emulator (API 36), following what a judge would try:
@@ -70,6 +89,7 @@
   It made the closed snapshot-paste attempt (#144) and the duplicate `move_to_scene` (#150) unnecessary.
 - **Wizard (PR #151).** The six game types show a picture of their example game. A parallel session added one
   accessible selection per card and an iOS launch fallback (#155) before the merge.
+- **First-level guide (PR #154).** Play counts once the creator plays the scene with ground, a hero and a coin.
 - **Evidence.** In every PR of this session:
   - Toolchain `check ktlint` and `test -p jvm -p android` passed, plus native where `core/*` changed.
   - A code review was done before merging, and its findings were fixed. The PRs list them.
@@ -77,9 +97,9 @@
   failed job after a pause.
 - **Parallel work.** Another session on the owner's account is active: it opened #153–#155 and pushed to these
   branches. Check `gh pr list --state all` and `origin/main` before starting each item.
-- **Next.** K4 (PR #133) after the `v0.1.0-contest` tag. Open: #154 (first-level guide Play per scene).
+- **Next.** K4 (PR #133) after the `v0.1.0-contest` tag.
 
-## Current checkpoint — game-making tools reviewed and merged (2026-12-04)
+## Checkpoint — game-making tools reviewed and merged (2026-12-04)
 
 - **Merged.** The tools [plan](docs/design/2026-12-02-game-tools-proposal.md) (PR #131) and its four PRs, in order:
   - game feel: sounds, screen effects, hearts (#137);
@@ -102,15 +122,14 @@
 - **Known limitations.**
   - Copy keeps a reference, not a snapshot, so copy, delete, paste does not work.
     - A snapshot paste (PR #144) was closed unmerged: it would be a builder-only path (ADR-0009).
-    - The proper fix is a catalog operation that both the builder and agents use, such as moving an object to
-      another scene.
   - The first-level guide is the same for every game type.
 - **Follow-ups merged the same day.**
   - Signing in from the wizard's last step keeps the choices (PR #143). The account screen's "Back to my game
     choices" reopens the wizard as it was.
   - The iOS `ios-app` launch step retries once, with a warning (PR #145). Its intermittent "not a known/supported
     destination" failure is not caused by the device choice.
-- **Next.** K4 (PR #133) after the `v0.1.0-contest` tag. Merge main into it first, then rerun CI.
+- **Later follow-ups.** The builder and AI tools can move an object and its children to another scene in one undo
+  step (PR #148). Games can play looping background music from the Music component (PR #149).
 
 ## Checkpoint — tools Bundle A, game feel (2026-12-02)
 
@@ -129,7 +148,6 @@
   ([design](docs/design/2026-12-02-two-ways-to-create.md)).
 - **Next.** The owner reviews and merges the stack #137, #138, #140 and #141 in order. Background music is planned
   next. The C8 contest steps and K4 (#133, after the tag) are unchanged.
-
 ## Current checkpoint — sign-in that stays signed in (2026-12-01)
 
 - **Branch.** `feat/sign-in-session`, stacked on `feat/98-grayscale` (C19). Design:

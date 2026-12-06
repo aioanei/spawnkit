@@ -14,7 +14,7 @@ on:
       - "presets/tap-targets/**"
       - "templates/**"
       - "toolchain/**"
-      - "gradle/libs.versions.toml"
+      - "libs.versions.toml"
       - "kotlin"
       - "kotlin.bat"
       - ".editorconfig"
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'gradle/libs.versions.toml', '**/module.yaml', 'toolchain/*.yaml') }}
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml', 'toolchain/*.yaml') }}
           restore-keys: kotlin-toolchain-${{ runner.os }}-
 
       - name: Test release workspace preparation

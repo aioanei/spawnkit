@@ -7,19 +7,19 @@ hosted AI proxy ([ADR-0011](adr/0011-hosted-ai-model-proxy.md)). Publishing and 
 ## Run it
 
 ```sh
-./gradlew :server:installDist
-SPAWNKIT_DATA_DIR=/srv/spawnkit server/build/install/server/bin/server
+./kotlin build -m webPlayer -v release
+./kotlin package -m server
+SPAWNKIT_DATA_DIR=/srv/spawnkit java -Dio.ktor.development=false -jar build/tasks/_server_executableJarJvm/*.jar
 ```
 
-The Toolchain builds the same server as a JAR: `./kotlin package -m server`. Build the web player first on a clean
-checkout (`./kotlin build -m webPlayer -v release`); the Gradle tasks do that themselves.
-
-`./gradlew :server:run` turns on Ktor's development mode, whose reloading class loader cannot read this project's
-Java 25 classes. Use the installed server, or set `-Dio.ktor.development=false`.
+Build the web player first on a clean checkout, and again after changing it: the server ships it. Keep
+`-Dio.ktor.development=false`: Ktor's development mode has a reloading class loader that cannot read this project's
+Java 25 classes. `python3 tools/server-distribution.py server.zip` turns the JAR into the `bin/` and `lib/` layout the
+host installs (below).
 
 For local development, copy `.env.example` to `.env` (ignored by git), fill in the keys and run
 `powershell -File tools/run-server-local.ps1`. It loads `.env` into the server's environment only, prints just the
-names it loaded, builds the installed server and starts it.
+names it loaded, builds the player and the server and starts it.
 
 ## Environment variables
 
@@ -120,11 +120,12 @@ reply. The agent and its tools stay on the device; the server only talks to the 
 One server, a reverse proxy for HTTPS, and a nightly copy of the data. The owner runs these steps on their host;
 nothing here needs a SpawnKit change. Paths and the domain are examples.
 
-1. **Build** on a machine with the repository, then copy `server/build/install/server/` to the host as
-   `/opt/spawnkit`:
+1. **Build** on a machine with the repository, then unpack `server.zip` on the host as `/opt/spawnkit`:
 
    ```sh
-   ./gradlew :server:installDist
+   ./kotlin build -m webPlayer -v release
+   ./kotlin package -m server
+   python3 tools/server-distribution.py server.zip
    ```
 
 2. **Settings** go in `/etc/spawnkit.env`, readable only by root (`chmod 600`). Never commit it.
@@ -240,7 +241,7 @@ reliable. `arcade.example.org` stands for the owner's domain.
      Resend, which have free plans): `SPAWNKIT_SMTP_HOST`, `SPAWNKIT_SMTP_PORT=587`, user, password and a `From`
      address on your domain. The service asks for DNS records (SPF, DKIM) on the domain so mail is not marked as spam.
 5. **The install command.** Builds reach `/opt/spawnkit` only through one root-owned script on the VM,
-   `/usr/local/bin/spawnkit-install-v2`. It reads a Gradle distribution ZIP from standard input, validates the
+   `/usr/local/bin/spawnkit-install-v2`. It reads a server distribution ZIP (`tools/server-distribution.py`) from standard input, validates the
    files in a private staging directory and switches the service to the new build. It restores the previous build
    if the new one fails its health check. `spawnkit-install-v2 --rollback` restores the previous build on demand.
    Copy it with `scp tools/host/spawnkit-install azureuser@arcade.example.org:spawnkit-install-v2`. On the VM, run
