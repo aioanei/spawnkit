@@ -32,10 +32,11 @@
 - **Fixed in a third pass (2026-12-06).**
   - **The Kit remembers its place (PR #170).** Play hid the shelf on a phone and reset it to All · Characters; the
     view and category are now kept across Play.
-  - **Kit pieces stay in view (PR #172).** New pieces stepped only to the right, so after a hero, a key and a door a
-    slime landed off a phone's screen. Steps now alternate right and left, taking the nearest clear spot.
+  - **Kit pieces land closer to the centre (PR #172).** New pieces stepped only to the right, so after a hero, a key
+    and a door a slime landed off a phone's screen. The search now alternates right and left and checks the ground
+    height at each position.
   - Also checked: keys and doors, hearts, and Play from here.
-  - CI's Spotless is stricter than the Toolchain's ktlint: run `./gradlew spotlessCheck` before pushing new files.
+  - Both CI lint checks flagged a long method chain in the first #172 revision. The merged test passes both checks.
 - **Seen, not changed.**
   - On phones, the top bar shortens the game's name ("My g…") in Build it myself, because seven controls share the row.
   - A static host must serve `.mjs` as JavaScript, or the Studio says it couldn't open. Caddy does this already.
