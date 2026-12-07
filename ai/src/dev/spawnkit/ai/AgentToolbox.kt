@@ -353,25 +353,34 @@ public class AgentToolbox(
                     "${scene.find(objectId)?.name ?: objectId}: " + problems.joinToString("; ") { it.message }
                 }
             }
-        val outside = offScreen(scene)
-        val wide = tooWide(scene)
-        var report = rules
-        if (outside.isNotEmpty()) {
-            report += "\nOff screen on a phone: ${outside.joinToString(", ")}. A phone held upright shows about x from " +
-                "-$PHONE_HALF_WIDTH to $PHONE_HALF_WIDTH and y from -$PHONE_HALF_HEIGHT to $PHONE_HALF_HEIGHT around the centre. " +
-                "Move them inside, or add a camera that follows the player for a bigger level."
-        }
-        if (wide.isNotEmpty()) {
-            report += "\nToo wide for a phone: ${wide.joinToString(", ")}. A line of text is about size × $LETTER_WIDTH × its " +
-                "letters wide. Keep it within ${place(PHONE_TEXT_WIDTH)} units. " +
-                "Use a smaller size, shorten the text or split it across separate Text objects."
-        }
+        var report = rules + phoneLayout(scene)
         // Whether a level can be played to its end (#9), searched in the real engine with the staged changes.
         val project = staged.project
         runCatching { Reachability.check(engine, project, id) }.getOrNull()?.let { reach ->
             Reachability.describe(reach) { scene -> project.scene(scene)?.name ?: scene }?.let { report += "\n$it" }
         }
         return report
+    }
+
+    /**
+     * The lines check_game adds about [scene] on a phone held upright (C13c): objects it would not show and text too
+     * wide for it, each on a new line; empty when the scene fits.
+     */
+    internal fun phoneLayout(scene: SceneDoc): String {
+        val outside = offScreen(scene)
+        val wide = tooWide(scene)
+        var lines = ""
+        if (outside.isNotEmpty()) {
+            lines += "\nOff screen on a phone: ${outside.joinToString(", ")}. A phone held upright shows about x from " +
+                "-$PHONE_HALF_WIDTH to $PHONE_HALF_WIDTH and y from -$PHONE_HALF_HEIGHT to $PHONE_HALF_HEIGHT around the centre. " +
+                "Move them inside, or add a camera that follows the player for a bigger level."
+        }
+        if (wide.isNotEmpty()) {
+            lines += "\nToo wide for a phone: ${wide.joinToString(", ")}. A line of text is about size × $LETTER_WIDTH × its " +
+                "letters wide. Keep it within ${place(PHONE_TEXT_WIDTH)} units. " +
+                "Use a smaller size, shorten the text or split it across separate Text objects."
+        }
+        return lines
     }
 
     /** Lines of text wider than a phone held upright shows, with their width; templates included, since copies show. */
