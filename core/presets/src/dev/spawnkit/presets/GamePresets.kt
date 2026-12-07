@@ -155,6 +155,7 @@ public object GamePresets {
                 "Shoot the invaders across three waves; buy extra lives in the shop.",
                 listOf(
                     "Holding a key",
+                    "Pressing a key",
                     "Spawn a copy",
                     "Touching",
                     "Leaves the play area",
