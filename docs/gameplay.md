@@ -737,3 +737,31 @@ The tools plan left music for a second step after sound effects: a tiny step seq
 - `MusicUiTest` (2, phone and desktop): a creator adds the Music piece, sets a melody step and a drum step, undoes
   one and listens.
 - `OperationParityTest`: adding the Music component, and a melody step by hand and by agent tool.
+
+## Can it be finished? (#9)
+
+`Reachability.check` (core/gameplay) plays a scene headlessly in the real engine and searches for inputs that make a
+rule take the player to another scene: a flag, an open door, a collected set of coins.
+
+- **The search.** Short moves: walk, jump while walking, jump in place, climb and wait.
+  - The world is saved after each move, and every move is tried again from the most promising new place first: the one
+    farthest to the right.
+  - Only the keys the scene reads are tried (`InputUse`).
+  - Places differ by the player's half-unit cell, whether it stands, how many objects remain, and where solids are.
+    Collecting a coin, a lift moving or a crate being pushed each make a new place.
+  - A move that starts the scene over ends that branch.
+- **The answer.** It names the scene the player reaches, so a way out that only leads to a losing scene shows as one.
+  Otherwise it says how far right the player stood. Moves have fixed lengths, so "no way found" is not proof that
+  there is none.
+- **Who uses it.** It is one capability for hands and agents (ADR-0009):
+  - **Creators:** the **Can it be finished?** action in the Scene tools runs the search off the main thread and shows
+    the answer.
+  - **AI:** `check_game` adds the same sentence for every scene with a player. The Game Architect is told to fix levels
+    it cannot finish, and to check that the way out leads to the next level.
+- **Evidence.**
+  - `ReachabilityTest`: a jumpable gap, a gap too wide, a ledge that needs a ladder, a scene without a player.
+  - `PresetReachabilityTest`: every keyboard level of Coin Dash, Maze Run, Pixel Peaks, Sky Hopper and Forest Quest
+    leads to its next scene, in 0.03 to 1.2 s each on a desktop JVM. NPC Dodge's quickest way out is being caught, and
+    the answer says so.
+  - `FinishableUiTest`: the Scene tools' answer on a phone equals `check_game`'s.
+

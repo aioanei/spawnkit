@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,9 @@ import dev.spawnkit.app.ui.Button
 import dev.spawnkit.app.ui.TextButton
 import dev.spawnkit.app.ui.listRow
 import dev.spawnkit.editing.OperationResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The game's scenes (C9): tap one to edit it. The first scene is the start scene players see first; "Make start"
@@ -42,6 +46,8 @@ internal fun SceneList(
 ) {
     var renaming by remember { mutableStateOf(false) }
     var choosingLayout by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val scenes = state.project.scenes
     val index = scenes.indexOfFirst { it.id == state.sceneId }
     val editing = state.play == null
@@ -86,6 +92,16 @@ internal fun SceneList(
                 state.applyCatalog("remove_scene", mapOf("scene" to state.sceneId))
             }
             SceneAction("+ Title screen", "title-add", editing) { choosingLayout = true }
+            // Plays the level headlessly to its end (#9), off the main thread; the same check as the AI's check_game.
+            SceneAction(if (checking) "Checking…" else "Can it be finished?", "scene-finishable", editing && !checking) {
+                checking = true
+                val project = state.project
+                val scene = state.sceneId
+                scope.launch {
+                    state.message = withContext(Dispatchers.Default) { state.finishableText(project, scene) }
+                    checking = false
+                }
+            }
         }
     }
     if (renaming) RenameScene(state) { renaming = false }
