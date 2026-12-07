@@ -19,6 +19,10 @@ class PresetReachabilityTest {
             "coin-dash" to mapOf("Level" to "You win"),
             "maze-run" to mapOf("Maze" to "You escaped"),
             "pixel-peaks" to mapOf("Meadow" to "Night", "Night" to "Summit"),
+            "haunted-manor" to mapOf("Hall" to "Library", "Library" to "Cellar", "Cellar" to "Escaped"),
+            "gem-mine" to mapOf("Shaft" to "Caverns", "Caverns" to "Flooded mine", "Flooded mine" to "Mother lode"),
+            "village-errands" to mapOf("Farm" to "Market", "Market" to "Festival square", "Festival square" to "Festival"),
+            "slime-stampede" to mapOf("Wave 1" to "Wave 2", "Wave 2" to "Wave 3", "Wave 3" to "Champion"),
             "sky-hopper" to mapOf("Level 1" to "Level 2", "Level 2" to "Level 3", "Level 3" to "Sky champion"),
             "forest-quest" to mapOf("Forest" to "Win"),
         )

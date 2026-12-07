@@ -11,6 +11,7 @@ import dev.spawnkit.presets.GamePresets
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -21,12 +22,14 @@ import kotlin.test.assertTrue
 class PhoneLayoutCheckTest {
     private val engine = StandardEngine()
 
-    private fun check(project: Project): String {
+    private fun toolbox(project: Project): AgentToolbox {
         val editor = Editor(engine.runtime, programs = engine.programs)
         editor.load(project)
-        val toolbox = AgentToolbox(engine, StagedChanges(editor), project.scenes.first().id)
-        return toolbox.call(AgentToolbox.CHECK, Json.parseToJsonElement("""{"scene":"all"}""").jsonObject).text
+        return AgentToolbox(engine, StagedChanges(editor), project.scenes.first().id)
     }
+
+    private fun check(project: Project): String =
+        toolbox(project).call(AgentToolbox.CHECK, Json.parseToJsonElement("""{"scene":"all"}""").jsonObject).text
 
     private fun placed(
         id: String,
@@ -44,12 +47,27 @@ class PhoneLayoutCheckTest {
 
     private fun level(vararg objects: ObjectDoc) = Project("Space", listOf(SceneDoc("scene-1", "Level 1", objects.toList())), nextId = 50)
 
+    /**
+     * Only check_game's phone lines: its full report also searches every level for a way to finish (#9), which
+     * `PresetReachabilityTest` covers, and on Kotlin/JS and Wasm that search passes the runner's limit for one test.
+     */
     @Test
     fun everyPresetFitsAPhone() {
         for (preset in GamePresets.all) {
-            val report = check(preset.project())
-            assertFalse("Off screen" in report || "Too wide" in report, "${preset.name}: $report")
+            val project = preset.project()
+            val toolbox = toolbox(project)
+            for (scene in project.scenes) {
+                val lines = toolbox.phoneLayout(scene)
+                assertEquals("", lines, "${preset.name} / ${scene.name}: $lines")
+            }
         }
+    }
+
+    @Test
+    fun checkGameReportsThePhoneLines() {
+        val project = level(placed("obj-1", "Rocket", -6.5, 0.0))
+        val lines = toolbox(project).phoneLayout(project.scenes.single())
+        assertTrue(lines.isNotEmpty() && lines in check(project), check(project))
     }
 
     @Test
