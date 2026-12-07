@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,30 +50,35 @@ class MyGamesUiTest {
         waitForIdle()
     }
 
-    private fun ComposeUiTest.confirm(tag: String) {
+    private fun ComposeUiTest.confirm(
+        tag: String,
+        successMessage: String,
+    ) {
         onNodeWithTag(tag).performClick()
-        waitForIdle()
+        waitUntil(timeoutMillis = 10_000) {
+            onAllNodesWithText(successMessage, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun ComposeUiTest.publishAndUpdateTheChosenGame() {
         onNodeWithText("Publishing as Ada", substring = true).performScrollTo().assertIsDisplayed()
-        tap("release-publish")
-        confirm("publish-confirm-yes")
-        tap("release-publish")
-        confirm("publish-confirm-yes")
+        repeat(2) {
+            tap("release-publish")
+            confirm("publish-confirm-yes", "Published to the Arcade as your game.")
+        }
         assertEquals(2, server.published.size)
         onNodeWithTag("release-link").performScrollTo().assertIsDisplayed()
         assertEquals(2, onAllNodesWithTag("my-game", useUnmergedTree = true).fetchSemanticsNodes().size)
 
-        val second = server.published[1].slug
-        tap("my-game-update-$second")
-        confirm("update-confirm-yes")
-        assertEquals(listOf(second), server.republished, "only the game the creator picked is replaced")
+        val second = server.published[1]
+        tap("my-game-update-${second.slug}")
+        confirm("update-confirm-yes", "Updated \"${second.title}\" on the Arcade.")
+        assertEquals(listOf(second.slug), server.republished, "only the game the creator picked is replaced")
 
-        tap("my-game-unpublish-$second")
-        confirm("unpublish-confirm-yes")
+        tap("my-game-unpublish-${second.slug}")
+        confirm("unpublish-confirm-yes", "Its play link no longer works.")
         assertEquals(1, server.published.size)
-        assertTrue(server.published.none { it.slug == second })
+        assertTrue(server.published.none { it.slug == second.slug })
     }
 
     @Test
