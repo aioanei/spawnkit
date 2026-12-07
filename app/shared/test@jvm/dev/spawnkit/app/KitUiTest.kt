@@ -2,7 +2,9 @@ package dev.spawnkit.app
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,6 +18,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Density
+import dev.spawnkit.app.assistant.MemorySecretStore
 import dev.spawnkit.app.editor.EditorScreen
 import dev.spawnkit.app.editor.EditorState
 import dev.spawnkit.gameplay.StandardActions
@@ -61,9 +65,19 @@ class KitUiTest {
         }
 
     @Test
-    fun kitLabelsFitTheirTilesOnADesktop() =
+    fun kitLabelsFitTheirTilesOnADesktop() = checkKitLabels(1f)
+
+    @Test
+    fun kitLabelsFitTheirTilesAtDoubleTextSize() = checkKitLabels(2f)
+
+    private fun checkKitLabels(fontScale: Float) =
         runDesktopComposeUiTest(width = 1440, height = 900) {
-            setContent { MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(EditorState()) } }
+            val secrets = MemorySecretStore()
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+                    MaterialTheme(colorScheme = darkColorScheme()) { EditorScreen(EditorState(), secrets = secrets) }
+                }
+            }
             val cut = mutableListOf<String>()
             for (category in dev.spawnkit.gameplay.kit.KitCategory.entries) {
                 tap("kit-cat:${category.name}")
@@ -87,10 +101,14 @@ class KitUiTest {
                             val end = layout.getLineEnd(it)
                             end in 1 until text.length && text[end - 1].isLetter() && text[end].isLetter()
                         }
-                    if (ellipsized || brokenWord) cut += text
+                    if (layout.hasVisualOverflow || ellipsized || brokenWord) cut += text
                 }
             }
             assertTrue(cut.isEmpty(), "labels cut off in the 208 dp column: $cut")
+            if (fontScale == 2f) {
+                tap("kit-cat:Characters")
+                screenshot("kit-labels-large-text.png")
+            }
         }
 
     @Test
