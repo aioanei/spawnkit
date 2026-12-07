@@ -11,6 +11,7 @@ import dev.spawnkit.presets.GamePresets
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -44,13 +45,50 @@ class PhoneLayoutCheckTest {
 
     private fun level(vararg objects: ObjectDoc) = Project("Space", listOf(SceneDoc("scene-1", "Level 1", objects.toList())), nextId = 50)
 
-    @Test
-    fun everyPresetFitsAPhone() {
-        for (preset in GamePresets.all) {
+    /**
+     * The presets in groups, one test each: check_game also searches every level for a way to finish (#9), and on
+     * Kotlin/JS the whole catalogue would pass the test runner's time limit for one test.
+     */
+    private val groups =
+        mapOf(
+            "starters" to listOf("coin-dash", "tap-targets", "maze-run", "aura-farmer", "npc-dodge", "forest-quest"),
+            "complete" to listOf("pixel-peaks", "toaster-tycoon", "sky-hopper", "star-defender"),
+            "haunted-manor" to listOf("haunted-manor"),
+            "gem-mine" to listOf("gem-mine"),
+            "village-errands" to listOf("village-errands"),
+            "slime-stampede" to listOf("slime-stampede"),
+        )
+
+    private fun fitsAPhone(group: String) {
+        for (id in groups.getValue(group)) {
+            val preset = GamePresets.all.single { it.id == id }
             val report = check(preset.project())
             assertFalse("Off screen" in report || "Too wide" in report, "${preset.name}: $report")
         }
     }
+
+    @Test
+    fun everyPresetIsInAGroup() {
+        assertEquals(GamePresets.all.map { it.id }.sorted(), groups.values.flatten().sorted())
+    }
+
+    @Test
+    fun theStarterPresetsFitAPhone() = fitsAPhone("starters")
+
+    @Test
+    fun theFirstCompleteGamesFitAPhone() = fitsAPhone("complete")
+
+    @Test
+    fun hauntedManorFitsAPhone() = fitsAPhone("haunted-manor")
+
+    @Test
+    fun gemMineFitsAPhone() = fitsAPhone("gem-mine")
+
+    @Test
+    fun villageErrandsFitsAPhone() = fitsAPhone("village-errands")
+
+    @Test
+    fun slimeStampedeFitsAPhone() = fitsAPhone("slime-stampede")
 
     @Test
     fun textTooWideForAPhoneIsNamed() {

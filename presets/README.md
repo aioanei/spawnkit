@@ -15,6 +15,15 @@ project file, the same format the builder saves, embedded into the app by `core/
 | `toaster-tycoon` | Toaster Tycoon (complete game, C17): tap, buy upgrades, unlock the Bakery, reach 5000 toast in 3 minutes |
 | `forest-quest` | Forest Quest (C21): collect three coins, push a crate, and reach a flag in a top-down forest |
 | `pixel-peaks` | Pixel Peaks (complete game, good_ideas #10): two pixel-art levels built only from Kit pieces: hearts, a key and a door, a checkpoint, slimes, a bat, water, dialogue, a kept score and a test-purchase shop |
+| `haunted-manor` | Haunted Manor (complete game, good_ideas #3): a top-down escape through the Hall, the Library and the Cellar: keys and doors, chasing ghosts, a checkpoint and the cellar clock |
+| `gem-mine` | Gem Mine (complete game, good_ideas #3): a side-view dig: a ladder up a cliff, a crate to push against a wall, spikes, water, a plank, bats, a tall key door and the treasure chest |
+| `village-errands` | Village Errands (complete game, good_ideas #3): give lost keys back to villagers, who tell you what they lost and thank you, on the Farm, at the Market and in the Festival square against the clock |
+| `slime-stampede` | Slime Stampede (complete game, good_ideas #3): grab every star on a ranch while a herd of slimes stampedes along lanes, three waves, each bigger and faster |
+
+The four good_ideas #3 games share one shape (`KitGames.kt`): hearts in every level and Lives kept across levels.
+Running out of hearts, falling or a clock reaching 0 costs a life and starts the level again at its checkpoint; with
+no lives left the game goes to Game over. Their endings show the kept score and start the next run fresh, and their
+shops sell an extra life as a test purchase or for 30 score. `KitGamesTest` plays each one to its win scene and loses it.
 
 Every scene of every preset has background music (#147): the Music kit piece (Spooky music for Star Defender), with a
 tempo and scale that suit the game; NPC Dodge plays it fast in a minor scale. The same song in every scene carries on across scene changes.

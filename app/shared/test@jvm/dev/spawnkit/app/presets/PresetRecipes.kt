@@ -34,6 +34,10 @@ internal object PresetRecipes {
             "aura-farmer" to { withMusic(auraFarmer(), "music", "tempo" to 130L) },
             "npc-dodge" to { withMusic(npcDodge(), "music", "scale" to Music.MINOR, "tempo" to 150L) },
             "pixel-peaks" to { withMusic(pixelPeaks(), "music", "scale" to Music.PENTATONIC, "tempo" to 120L) },
+            "haunted-manor" to { withMusic(KitGames.hauntedManor(), "music-spooky", "tempo" to 96L) },
+            "gem-mine" to { withMusic(KitGames.gemMine(), "music", "scale" to Music.MINOR, "tempo" to 124L) },
+            "village-errands" to { withMusic(KitGames.villageErrands(), "music", "scale" to Music.PENTATONIC, "tempo" to 112L) },
+            "slime-stampede" to { withMusic(KitGames.slimeStampede(), "music", "tempo" to 150L) },
             "toaster-tycoon" to { withMusic(toasterTycoon(), "music", "tempo" to 110L) },
             "sky-hopper" to { withMusic(skyHopper(), "music", "scale" to Music.PENTATONIC, "tempo" to 130L) },
             "star-defender" to { withMusic(starDefender(), "music-spooky", "tempo" to 110L) },
@@ -1018,7 +1022,7 @@ internal object PresetRecipes {
 }
 
 /** The builder, driven through the same calls its controls make. Any rejection stops the recipe with its message. */
-private class Recipe(
+internal class Recipe(
     name: String,
 ) {
     val state = EditorState()
