@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  * exactly the game the live session made. It breaks when a tool changes in a way the recording no longer fits.
  */
 class WholeGameReplayTest {
-    /** Gradle runs tests in the module directory and the Kotlin Toolchain in the repository root. */
+    /** Tests may run in the module directory or in the repository root. */
     private fun file(name: String): File = listOf(File("recordings/$name"), File("ai/recordings/$name")).first { it.exists() }
 
     private val recording = RecordedSession.decode(file("jungle-banana-run.json").readText())

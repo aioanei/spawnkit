@@ -68,6 +68,17 @@ def check_closed(commit):
             raise ValueError(f"{module} depends on {', '.join(missing)}; add it to MODULES in tools/android-release/workspace.py")
 
 
+def catalog_path(commit):
+    paths = ("libs.versions.toml", "gradle/libs.versions.toml")
+    available = subprocess.check_output(
+        ["git", "ls-tree", "--name-only", commit, "--", *paths], cwd=ROOT, text=True
+    ).splitlines()
+    for path in paths:
+        if path in available:
+            return path
+    raise ValueError("The chosen SpawnKit revision has no dependency catalog")
+
+
 def prepare_release(workspace):
     """Runs the release check, which validates the game and writes the launcher resources the Android build needs.
 
@@ -99,7 +110,7 @@ def create_workspace(output, game_file, icon_file, application_id, name, version
     source = subprocess.check_output(
         [
             "git", "archive", "--format=tar", commit, "--", *MODULES, PLAYER_TEMPLATE,
-            "kotlin", "kotlin.bat", "toolchain", "templates", "gradle/libs.versions.toml",
+            "kotlin", "kotlin.bat", "toolchain", "templates", catalog_path(commit),
             ".editorconfig", "LICENSE", "docs/THIRD_PARTY.md",
         ],
         cwd=ROOT,

@@ -101,15 +101,12 @@ measures the following cases:
 
 Before measuring, one discarded pass runs every case at every size. Each case then gets 5 warm-up runs and
 9 samples; the table reports the median. Allocation per operation is reported only on JVM, through HotSpot
-`ThreadMXBean.getCurrentThreadAllocatedBytes`. Other targets report `n/a` rather than an estimate.
+`ThreadMXBean.getThreadAllocatedBytes` for the current thread. Since K4 the benchmark runs on the JVM only.
 
 Commands (from the repository root):
 
 ```text
-./gradlew :benchmarks:runtimeStorage:jvmRun
-./gradlew :benchmarks:runtimeStorage:jsNodeProductionRun
-./gradlew :benchmarks:runtimeStorage:wasmJsNodeProductionRun
-./gradlew :benchmarks:runtimeStorage:runReleaseExecutableMingwX64
+./kotlin run -m runtimeStorage
 ```
 
 Environment:

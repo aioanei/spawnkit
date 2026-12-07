@@ -34,7 +34,7 @@ Return to the editor to correct a reported scene or object and try again.
 On a clean developer checkout, first run `./kotlin build -m webPlayer -v release`; the optimized player is what exports and the Arcade ship. Repeat this step after changes to the player
 or its dependencies. The pinned Toolchain exposes its final Wasm distribution separately from JVM artifacts.
 CI builds that distribution first. The `web-player-bundle` plugin then archives it at `spawnkit/web-player.zip` in
-the Android APK, desktop executable JAR and Arcade JAR. The Gradle compatibility build runs the same two steps.
+the Android APK, desktop executable JAR and Arcade JAR.
 
 ## Run an Arcade
 

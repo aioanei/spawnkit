@@ -1,6 +1,6 @@
 product: jvm/app
 
-# Keeps Gradle's src/main/kotlin layout while both builds coexist (issue #58).
+# Keeps the src/main/kotlin layout from before the Toolchain.
 layout: maven-like
 
 apply:

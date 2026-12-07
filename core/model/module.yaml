@@ -1,6 +1,6 @@
 product:
   type: kmp/lib
-  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, js, wasmJs, mingwX64, linuxX64 ]
+  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, wasmJs, mingwX64, linuxX64 ]
 
 apply:
   - //toolchain/kotlin.module-template.yaml
@@ -15,6 +15,6 @@ settings:
   kotlin:
     serialization:
       enabled: true
-      version: 1.13.0 # keep aligned with kotlinx-serialization in gradle/libs.versions.toml
+      version: 1.13.0 # keep aligned with kotlinx-serialization in libs.versions.toml
   android:
     namespace: dev.spawnkit.core.model

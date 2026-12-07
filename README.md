@@ -33,7 +33,8 @@ cd spawnkit
 ```
 
 The pinned Kotlin Toolchain wrapper downloads the CLI and its build tools on first use. Run the commands from the
-repository root. On Windows, replace `./kotlin` with `.\kotlin.bat` and `./gradlew` with `.\gradlew.bat`.
+repository root. On Windows, replace `./kotlin` with `.\kotlin.bat`. The Kotlin Toolchain is the
+only build; there is no Gradle.
 
 Prepare the shared browser player before running the Android creator, desktop creator or server. Build it again
 after changes to the player or its dependencies.
@@ -50,8 +51,8 @@ after changes to the player or its dependencies.
 | **Web (WebAssembly)** | Run `./kotlin run -m webApp` and open the local address it prints in a current desktop browser. Choose **Start creating** for the editor. Use `./kotlin build -m webApp -v release` to build a static directory for hosting. |
 | **Arcade server** | Run `./kotlin run -m server` and open `http://localhost:8080/`. The Arcade and its SQLite data run locally. Local email-account testing and optional live AI setup are in the [hosting guide](docs/arcade-hosting.md). |
 
-Run `./kotlin check ktlint` and `./kotlin test -p jvm -p android` for the Kotlin Toolchain checks. Gradle runs the
-required GitHub check. [Build details and platform tests](docs/kotlin-toolchain.md).
+Run `./kotlin check ktlint` and `./kotlin test -p jvm -p android` before pushing; CI also runs the Wasm, linuxX64
+and iOS tests. [Build details and platform tests](docs/kotlin-toolchain.md).
 
 ## Create, test, and release
 
