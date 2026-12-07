@@ -33,14 +33,14 @@ internal object PresetRecipes {
             "maze-run" to { withMusic(mazeRun(), "music", "scale" to Music.PENTATONIC, "tempo" to 100L) },
             "aura-farmer" to { withMusic(auraFarmer(), "music", "tempo" to 130L) },
             "npc-dodge" to { withMusic(npcDodge(), "music", "scale" to Music.MINOR, "tempo" to 150L) },
-            "pixel-peaks" to { withMusic(pixelPeaks(), "music", "scale" to Music.PENTATONIC, "tempo" to 120L) },
             "haunted-manor" to { withMusic(KitGames.hauntedManor(), "music-spooky", "tempo" to 96L) },
-            "gem-mine" to { withMusic(KitGames.gemMine(), "music", "scale" to Music.MINOR, "tempo" to 124L) },
             "village-errands" to { withMusic(KitGames.villageErrands(), "music", "scale" to Music.PENTATONIC, "tempo" to 112L) },
             "slime-stampede" to { withMusic(KitGames.slimeStampede(), "music", "tempo" to 150L) },
-            "toaster-tycoon" to { withMusic(toasterTycoon(), "music", "tempo" to 110L) },
+            "pixel-peaks" to { withMusic(pixelPeaks(), "music", "scale" to Music.PENTATONIC, "tempo" to 120L) },
+            "gem-mine" to { withMusic(KitGames.gemMine(), "music", "scale" to Music.MINOR, "tempo" to 124L) },
             "sky-hopper" to { withMusic(skyHopper(), "music", "scale" to Music.PENTATONIC, "tempo" to 130L) },
             "star-defender" to { withMusic(starDefender(), "music-spooky", "tempo" to 110L) },
+            "toaster-tycoon" to { withMusic(toasterTycoon(), "music", "tempo" to 110L) },
             "forest-quest" to { withMusic(forestQuest(), "music", "scale" to Music.PENTATONIC, "tempo" to 100L) },
         )
 

@@ -27,7 +27,7 @@ public class GamePreset(
         ProjectCodec.decode(EmbeddedPresets.all[id] ?: throw IllegalArgumentException("Preset '$id' is missing"))
 }
 
-/** The preset games, in the order the New game picker lists them. */
+/** The preset games, in the order the New game picker lists them: within each group, the most striking first. */
 public object GamePresets {
     /** Every preset. */
     public val all: List<GamePreset> =
@@ -63,23 +63,6 @@ public object GamePresets {
                 listOf("Holding a key", "Touching", "Number is", "Set a number", "Every … seconds", "Go to scene"),
             ),
             GamePreset(
-                "pixel-peaks",
-                "Pixel Peaks",
-                "Two pixel-art levels: hearts, a key and a door, a checkpoint, slimes, a bat and water. Every piece came from the Kit.",
-                listOf(
-                    "Controls",
-                    "Animate",
-                    "Mover",
-                    "Touching",
-                    "Take damage",
-                    "Save a checkpoint here",
-                    "Say",
-                    "Test purchase",
-                    "Music",
-                ),
-                complete = true,
-            ),
-            GamePreset(
                 "haunted-manor",
                 "Haunted Manor",
                 "Escape three haunted rooms: find keys, open doors and dodge ghosts before the cellar clock runs out.",
@@ -94,13 +77,6 @@ public object GamePresets {
                     "Test purchase",
                     "Music",
                 ),
-                complete = true,
-            ),
-            GamePreset(
-                "gem-mine",
-                "Gem Mine",
-                "Climb a ladder, push a crate, jump the water and dodge bats to reach the treasure in three mines.",
-                listOf("Controls", "Animate", "Mover", "Touching", "Take damage", "Save a checkpoint here", "Test purchase", "Music"),
                 complete = true,
             ),
             GamePreset(
@@ -127,19 +103,27 @@ public object GamePresets {
                 complete = true,
             ),
             GamePreset(
-                "toaster-tycoon",
-                "Toaster Tycoon",
-                "Toast, buy upgrades, unlock the Bakery and build a toast empire before the shift ends.",
+                "pixel-peaks",
+                "Pixel Peaks",
+                "Two pixel-art levels: hearts, a key and a door, a checkpoint, slimes, a bat and water. Every piece came from the Kit.",
                 listOf(
-                    "Tapped",
-                    "Every … seconds",
-                    "Add one number to another",
-                    "Add to a number",
-                    "Number is",
+                    "Controls",
+                    "Animate",
+                    "Mover",
+                    "Touching",
+                    "Take damage",
+                    "Save a checkpoint here",
+                    "Say",
                     "Test purchase",
-                    "Game starts",
-                    "Go to scene",
+                    "Music",
                 ),
+                complete = true,
+            ),
+            GamePreset(
+                "gem-mine",
+                "Gem Mine",
+                "Climb a ladder, push a crate, jump the water and dodge bats to reach the treasure in three mines.",
+                listOf("Controls", "Animate", "Mover", "Touching", "Take damage", "Save a checkpoint here", "Test purchase", "Music"),
                 complete = true,
             ),
             GamePreset(
@@ -162,6 +146,22 @@ public object GamePresets {
                     "Test purchase",
                     "Go to scene",
                     "Music",
+                ),
+                complete = true,
+            ),
+            GamePreset(
+                "toaster-tycoon",
+                "Toaster Tycoon",
+                "Toast, buy upgrades, unlock the Bakery and build a toast empire before the shift ends.",
+                listOf(
+                    "Tapped",
+                    "Every … seconds",
+                    "Add one number to another",
+                    "Add to a number",
+                    "Number is",
+                    "Test purchase",
+                    "Game starts",
+                    "Go to scene",
                 ),
                 complete = true,
             ),
