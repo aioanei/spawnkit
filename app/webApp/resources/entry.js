@@ -38,12 +38,14 @@ function configuredServer() {
 
 async function loadStudio() {
     const loading = document.getElementById("studio-loading");
-    const fail = () => {
+    const showLoadingMessage = (message) => {
         if (loading.hidden) return;
-        document.getElementById("studio-message").textContent = "Studio couldn’t open. Check your connection or try a browser with WebAssembly support.";
+        document.getElementById("studio-message").textContent = message;
         document.getElementById("studio-retry").hidden = false;
     };
-    const timeout = setTimeout(fail, 45000);
+    const timeout = setTimeout(() => {
+        showLoadingMessage("Studio is still loading. The first download can take longer on a slow connection.");
+    }, 45000);
     try {
         const scripts = document.getElementById("studio-scripts").content.querySelectorAll("script");
         if (!scripts.length) throw new Error("Studio bundle is missing");
@@ -60,6 +62,6 @@ async function loadStudio() {
         }
     } catch {
         clearTimeout(timeout);
-        fail();
+        showLoadingMessage("Studio couldn’t open. Check your connection or try a browser with WebAssembly support.");
     }
 }
